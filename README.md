@@ -4,13 +4,13 @@
 
 Jackal runs a human-focused offensive engagement end to end — **recon → legend → campaign → detection mirror → debrief** — with provable authorization at its spine and a tamper-evident audit log over every action. It emulates the *modern* attack chain (AiTM token theft, device-code and OAuth-consent phishing) and mirrors each step with real Entra ID / M365 detection, all offline against synthetic data. Everything maps to MITRE ATT&CK.
 
-> ⚠️ **Authorized use only.** Jackal is a tool for *simulating and detecting* social-engineering attacks during authorized engagements. It does **not** capture credentials, clone real people, or touch any real tenant — see [Safety & scope](#-safety--scope). It is designed to be run against the bundled fictional target, not real people.
+> ⚠️ **Authorized use only.** Jackal is a tool for *simulating and detecting* social-engineering attacks during authorized engagements. It does **not** capture credentials, clone real people, or touch any real tenant — see [Safety & scope](#safety-and-scope). It is designed to be run against the bundled fictional target, not real people.
 
 ---
 
 ## Why it's different
 
-Most tools in this space are either *delivery* (GoPhish, SET) or *host-level TTP execution* (CALDERA, Atomic Red Team). Jackal owns a different lane: **human + identity attack emulation, governed by authorization and mirrored by detection** — fully offline and auditable. It exports ATT&CK Navigator layers, so it *interoperates* with that ecosystem rather than competing with it.
+Most tools in this space are either *delivery* (GoPhish, SET) or *host-level TTP execution* (CALDERA, Atomic Red Team). Jackal owns a different lane: **human + identity attack emulation, governed by authorization and mirrored by detection** — fully offline and auditable. It is built to *interoperate* with that ecosystem rather than compete with it — ATT&CK Navigator layer export is next on the [roadmap](#roadmap).
 
 The design choice that defines it: Jackal orchestrates, simulates, and **detects** — it never ships a live credential or token harvester. For identity attacks the detection is the hard, senior part, and that's where Jackal goes deep.
 
@@ -43,20 +43,35 @@ Every token-theft stage is **emulated only** — no proxy is stood up, no real t
 
 ```bash
 # clone, then from the repo root:
-docker compose up --build
-make reset && make demo        # loads the fictional "Grey Holdings" engagement
+make demo        # build, boot API + UI, migrate, and seed the fictional "Grey Holdings" engagement
+# without make:  docker compose --profile demo up --build -d
 
-# open the UI (default port is configurable via JACKAL_UI_PORT / JACKAL_API_PORT)
-# http://localhost:8080
+# open the UI
+# http://localhost:8088     (API on :8000; override with JACKAL_UI_PORT / JACKAL_API_PORT)
 ```
 
-**Demo sign-in:** `lead@jackal.local` / `jackal-demo`
+**Demo sign-in** (password `jackal-demo` for all): `lead@jackal.local` · `operator@jackal.local` · `observer@jackal.local`
 
-Runs fully offline — no external network calls, no real targets.
+Runs fully offline — no external network calls, no real targets. Copy `.env.example` to `.env` to change
+settings; the built-in JWT and commission-signing secrets are dev-only placeholders, so set
+`JACKAL_JWT_SECRET` and `JACKAL_SIGNING_KEY` for anything beyond a local demo.
+
+| Make target | What it does |
+| --- | --- |
+| `make demo` | Build, boot API + UI, and load the seeded engagement |
+| `make up` | Boot API + UI without seeding |
+| `make seed` | (Re)load the fictional engagement — idempotent |
+| `make down` | Stop containers, keep data |
+| `make reset` | Stop and drop the database volume (then `make demo` for a fresh start) |
+| `make logs` | Follow backend + frontend logs |
+| `make test` | Backend tests (`pytest`) + frontend type-check/build — run locally, not in Docker |
+| `make lint` | `ruff`, `black --check`, `mypy` on the backend |
+
+**Status:** all tests passing — 173 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
 
 ---
 
-## The 6-minute demo
+## The 7-minute demo
 
 1. **Commission** — the signed authorization, time window, allowlist, kill-switch, and "Verify chain."
 2. **Approach** — run recon on a target; the dossier fills with sourced, expiring, confidence-scored items.
@@ -77,18 +92,20 @@ Runs fully offline — no external network calls, no real targets.
 - **Frontend:** React · Vite · TypeScript · Tailwind
 - **Delivery:** Docker + docker-compose
 - **Auth:** JWT with RBAC (`operator` / `lead` / `client_observer`); operator passwords hashed with Argon2id
-- **Standards:** MITRE ATT&CK throughout; Sigma + KQL/Sentinel detections; ATT&CK Navigator export
+- **Standards:** MITRE ATT&CK throughout; Sigma + KQL/Sentinel detections (Navigator export on the roadmap)
 
 Connectors for OSINT (SpiderFoot, BBOT, theHarvester) and Burp Suite sit behind interfaces, with mock implementations so the whole platform builds and demos with no external calls.
 
 ---
+
+<a id="safety-and-scope"></a>
 
 ## 🛡️ Safety & scope
 
 Jackal is built so it's **client-grade for regulated environments** — the guardrails are architectural, enforced by tests:
 
 - **No credential capture.** The simulation engine has no credential field and no capture endpoint, by design.
-- **No real-person cloning.** The deepfake/vishing trainer is detection + training only — synthetic/consented samples with recorded provenance, no generation.
+- **No real-person cloning.** The deepfake/vishing trainer is detection + training only, on fictional annotated transcripts. No voice, face or likeness is generated and there are no media routes; any audio sample added later must ship with recorded provenance (a test enforces it).
 - **Fictional personas only.** No real-identity import path exists.
 - **No live token theft.** Identity kill-chain stages are emulated; no proxy, no real device code or consent, no tenant interaction — only synthetic log events.
 - **Authorization-gated + audited.** Every operational action is checked against a signed commission and written to a hash-chained audit log.
@@ -107,5 +124,4 @@ Use Jackal only within the scope of a signed, authorized engagement, and only ag
 
 ## License
 
-<!-- TODO: choose a license (MIT is a reasonable default) and add a LICENSE file. -->
-Released under the MIT License. Provided for authorized security testing and education only; the authors accept no liability for misuse.
+Released under the [MIT License](LICENSE). Provided for authorized security testing and education only; the authors accept no liability for misuse.

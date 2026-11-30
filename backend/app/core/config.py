@@ -37,7 +37,7 @@ class Settings:
     )
     cors_origins: list[str] = field(
         default_factory=lambda: _env(
-            "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8080"
+            "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8088"
         ).split(",")
     )
     # Watchlist of hosting/VPS ASNs for the `det-hosting-asn` identity detection (its KQL leaves
