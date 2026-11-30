@@ -12,12 +12,16 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 import app.models  # noqa: F401
+from app.core import security
 from app.core.clock import get_now, utcnow
 from app.core.db import get_session
 from app.core.security import create_access_token, hash_password
 from app.main import create_app
 from app.models.enums import Role
 from app.models.user import User
+
+# Fast password hashing in tests; production keeps the full PBKDF2 work factor.
+security._ITERATIONS = 1_000
 
 
 @dataclass

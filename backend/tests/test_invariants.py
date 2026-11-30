@@ -34,8 +34,13 @@ def _gate_check(client: TestClient, users: Users, world: World, target_id: int) 
     )
 
 
+def _osint_collect(client: TestClient, users: Users, world: World, target_id: int) -> Response:
+    return client.post(f"/targets/{target_id}/collect", headers=users.headers("operator"))
+
+
 OPERATIONAL_CASES: dict[tuple[str, str], OpCase] = {
     ("post", "/gate/check"): OpCase(_gate_check),
+    ("post", "/targets/{target_id}/collect"): OpCase(_osint_collect),
 }
 
 
