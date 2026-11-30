@@ -92,3 +92,15 @@
 - UI: one-click "Generate debrief", preview / Markdown view, report history, .md and PDF download.
 - Tests: 129 passing (sections present, funnel + time-to-detect maths, seeded metrics match SimEvents, PDF
   xref/structure valid, snapshot immutability, RBAC, empty engagement).
+
+## 2026-11-29 — M7 Demo polish
+- `make demo` / `docker compose --profile demo up --build -d` builds, boots API + UI, migrates and seeds in one go.
+  Other targets: `seed`, `down`, `reset`, `logs`, `test`, `lint`.
+- README rewritten: invariant → guarding-test map, quick start, logins, the 6-minute demo script as a table,
+  architecture sketch, and screenshots of every step (`docs/screenshots/`, captured by driving the real UI).
+- BLOCKERS.md now lists deferred items (real connectors, production SSO/MFA + KMS signing, real delivery) and
+  maintainer-owned items (trainer audio with provenance, detection catalog).
+- Fresh-clone verification: cloned the branch into a scratch dir, `--profile demo up --build` as a separate
+  compose project; seed exited 0, then recon (score 61), out-of-scope refusal, zero inputs on the training
+  page, Bianca mirror, debrief + PDF, and audit-chain verification all passed with no external calls.
+- Gates: 129 tests, ruff, black, mypy, frontend build — all green.
