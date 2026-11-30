@@ -2,7 +2,7 @@
 # Without make: use the `docker compose` commands shown in each target.
 
 COMPOSE ?= docker compose
-UI_PORT ?= $(or $(JACKAL_UI_PORT),8080)
+UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
 .PHONY: demo up seed down reset logs test lint
 
