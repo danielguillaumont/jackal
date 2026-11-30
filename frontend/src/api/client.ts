@@ -91,6 +91,24 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 }
 
 export const get = <T>(path: string) => request<T>(path);
+
+/** Fetch an authenticated file and hand it to the browser as a download. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(`${API_BASE}${path}`, { headers });
+  if (!res.ok) throw new ApiError(res.status, await res.text());
+  const disposition = res.headers.get("Content-Disposition") ?? "";
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 export const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -433,6 +451,94 @@ export interface TrainerStats {
   mean_score: number;
 }
 
+export type Severity = "high" | "medium" | "low" | "positive";
+
+export interface DebriefFinding {
+  id: string;
+  title: string;
+  severity: Severity;
+  detail: string;
+  evidence: string[];
+  techniques: string[];
+}
+
+export interface DebriefFunnel {
+  recipients: number;
+  sent: number;
+  opened: number;
+  clicked: number;
+  reported: number;
+  trained: number;
+  open_rate: number;
+  click_rate: number;
+  report_rate: number;
+  median_minutes_to_report: number | null;
+  minutes_to_first_report: number | null;
+  median_minutes_to_click: number | null;
+}
+
+export interface DebriefContent {
+  engagement: { id: number; name: string; client_name: string; status: string };
+  generated_at: string;
+  generated_by: string | null;
+  commission: {
+    id: number;
+    status: string;
+    signed_by: string | null;
+    signature_hash: string | null;
+    valid_from: string;
+    valid_to: string;
+    channels: string[];
+    targets_in_scope: number;
+    kill_switch_engaged: boolean;
+    summary: string;
+    objectives: string[];
+    exclusions: string[];
+  } | null;
+  executive_summary: string[];
+  metrics: DebriefFunnel & {
+    campaigns_launched: number;
+    trainer_attempts: number;
+    trainer_pass_rate: number | null;
+  };
+  campaigns: (DebriefFunnel & { campaign_id: number; name: string; channel: string })[];
+  departments: {
+    department: string;
+    recipients: number;
+    clicked: number;
+    reported: number;
+    click_rate: number;
+    report_rate: number;
+  }[];
+  findings: DebriefFinding[];
+  remediation: { priority: number; action: string; rationale: string; owner: string; addresses: string[] }[];
+  coverage: Coverage;
+  exposure: { target_name: string; items: number; score: number }[];
+  integrity: {
+    audit_events: number;
+    chain_valid: boolean;
+    first_break_id: number | null;
+    chain_head: string | null;
+    gate_refusals: number;
+    refusals_by_reason: Record<string, number>;
+  };
+  safety_statement: string[];
+}
+
+export interface DebriefSummary {
+  id: number;
+  engagement_id: number;
+  generated_at: string;
+  generated_by: string | null;
+  sha256: string;
+  findings: number;
+}
+
+export interface DebriefRead extends DebriefSummary {
+  report: DebriefContent;
+  markdown: string;
+}
+
 // --- endpoints -------------------------------------------------------------
 
 export const api = {
@@ -521,6 +627,12 @@ export const api = {
       engagement_id,
     }),
   trainerStats: (eid: number) => get<TrainerStats>(`/bianca/engagements/${eid}/trainer/stats`),
+
+  debriefs: (eid: number) => get<DebriefSummary[]>(`/engagements/${eid}/debriefs`),
+  generateDebrief: (eid: number) => post<DebriefRead>(`/engagements/${eid}/debriefs`),
+  debrief: (id: number) => get<DebriefRead>(`/debriefs/${id}`),
+  downloadDebrief: (id: number, kind: "md" | "pdf") =>
+    download(`/debriefs/${id}/report.${kind}`, `jackal-debrief-${id}.${kind}`),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
