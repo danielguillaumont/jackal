@@ -23,7 +23,7 @@ class _StubOsint:
 
     def collect(self, target: TargetRef) -> list[OsintFinding]:
         raise ConnectorNotConfiguredError(
-            f"{self.tool} adapter is a stub. Implement it and set JACKAL_OSINT_CONNECTOR; "
+            f"{self.tool} adapter is a stub. Implement it and select it via env config; "
             "the default 'mock' connector runs fully offline."
         )
 
@@ -41,6 +41,13 @@ class BbotConnector(_StubOsint):
 class TheHarvesterConnector(_StubOsint):
     name = "theharvester"
     tool = "theHarvester"
+
+
+class NmapConnector(_StubOsint):
+    """Would run an authorized Nmap scan of the client's in-scope perimeter. Stub, never default."""
+
+    name = "nmap"
+    tool = "Nmap"
 
 
 class BurpRestConnector:

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
   type Campaign,
+  type Detectability,
   type Channel,
   type IocPanel,
   type Persona,
@@ -199,6 +200,83 @@ function VishingStepper({ campaign }: { campaign: Campaign }) {
   );
 }
 
+function DetectabilityCard({ campaign }: { campaign: Campaign }) {
+  const [assume, setAssume] = useState<string[]>([]);
+  const [d, setD] = useState<Detectability | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => setAssume([]), [campaign.id]);
+  useEffect(() => {
+    api.detectability(campaign.id, assume).then(setD).catch(setError);
+  }, [campaign, assume]);
+  if (!d) return <ErrorNote error={error} />;
+  const tone = d.score >= 67 ? "bg-sky-400" : d.score >= 34 ? "bg-amber-400" : "bg-red-400";
+  const toggle = (id: string) =>
+    setAssume((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
+  return (
+    <Card
+      title="Detectability (OPSEC)"
+      subtitle="How likely this simulation is to be caught, and by which Bianca detection. Blue-aware — no evasion is built."
+    >
+      <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
+        <div>
+          <div className="font-display text-5xl text-paper-100">{d.score}</div>
+          <div className="mt-2 h-2 w-full rounded bg-ink-700">
+            <div className={`h-2 rounded ${tone}`} style={{ width: `${d.score}%` }} />
+          </div>
+          <p className="mt-2 text-xs text-paper-300">{d.band}</p>
+          <h3 className="mt-4 text-xs uppercase tracking-wider text-paper-500">Would likely fire</h3>
+          <ul className="mt-1 space-y-1.5 text-xs">
+            {d.detections.length === 0 && <li className="text-paper-500">Nothing — out-of-band or uncovered.</li>}
+            {d.detections.map((x) => (
+              <li key={x.id}>
+                <Badge tone={x.resolved ? "blue" : "neutral"}>{x.id}</Badge>
+                {!x.resolved && <span className="ml-1 text-[10px] text-paper-500">not defined yet</span>}
+                <div className="mt-0.5 text-paper-500">because: {x.because.join("; ")}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <table className="w-full text-xs">
+          <thead className="text-left text-[10px] uppercase tracking-wider text-paper-500">
+            <tr>
+              <th className="py-1 pr-3">Factor</th>
+              <th className="pr-3">Weight</th>
+              <th className="pr-3">Basis</th>
+              <th>What-if</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-ink-800">
+            {d.factors.map((f) => (
+              <tr key={f.id} className={f.present ? "text-paper-100" : "text-paper-500"}>
+                <td className="py-1.5 pr-3">
+                  {f.label}
+                  <div className="text-[11px] text-paper-500">{f.present ? f.why : f.note}</div>
+                </td>
+                <td className="pr-3 font-mono">{f.weight}</td>
+                <td className="pr-3">
+                  <Badge tone={f.basis === "derived" ? "good" : f.basis === "assumed" ? "warn" : "neutral"}>
+                    {f.basis}
+                  </Badge>
+                </td>
+                <td>
+                  {f.basis !== "derived" && (
+                    <input
+                      type="checkbox"
+                      aria-label={`assume ${f.label}`}
+                      checked={assume.includes(f.id)}
+                      onChange={() => toggle(f.id)}
+                    />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
 function CampaignPanel({
   campaign,
   targets,
@@ -338,6 +416,8 @@ function CampaignPanel({
 
       {campaign.has_vishing_script && <VishingStepper campaign={campaign} />}
 
+      <DetectabilityCard campaign={campaign} />
+
       {iocs && (
         <Card title="Your own IOCs" subtitle="What this campaign would leave behind — the handoff to Bianca.">
           <div className="grid gap-6 lg:grid-cols-2 text-sm">
@@ -382,7 +462,7 @@ export default function Norman() {
       api.pretexts(),
     ]);
     setCampaigns(c);
-    setTargets(t);
+    setTargets(t.filter((x) => x.kind !== "ai_agent"));
     setPersonas(p);
     setPretexts(pt);
   }, [engagement]);

@@ -25,6 +25,8 @@ CATEGORIES: dict[str, str] = {
     "tech_stack": "technical",
     "mail_security": "technical",
     "lookalike_domain": "technical",
+    "exposed_service": "technical",  # M9 Nmap enrichment (synthetic scan)
+    "surface_note": "technical",
 }
 
 WEIGHTS: dict[str, float] = {

@@ -15,7 +15,7 @@ from app.models.audit import AuditEvent
 from app.models.campaign import Campaign, SimEvent, SimEventType
 from app.modules.debrief import builder, markdown, pdf
 from app.modules.norman.schemas import AdvanceRequest
-from tests.conftest import Users, World
+from tests.conftest import Clock, Users, World
 from tests.norman_helpers import advance, assemble, launch_ok
 from tests.test_seed import load_seed
 
@@ -27,9 +27,10 @@ REQUIRED_SECTIONS = [
     "## 5. Prioritized remediation",
     "## 6. ATT&CK coverage",
     "## 7. Identity attack chains (emulated)",
-    "## 8. Open-source exposure",
-    "## 9. Audit integrity",
-    "## 10. Safety statement",
+    "## 8. AI agent red team (Mirage)",
+    "## 9. Open-source exposure",
+    "## 10. Audit integrity",
+    "## 11. Safety statement",
 ]
 
 
@@ -363,3 +364,41 @@ def test_all_pdf_variants_are_structurally_valid(session: Session) -> None:
         for n, off in enumerate(entries, start=1):
             assert data[int(off) :].startswith(f"{n} 0 obj".encode())
         assert report.engagement.name in _pdf_text(data)
+
+
+def test_debrief_reports_the_mirage_harness_in_every_audience(
+    client: TestClient, users: Users, world: World, clock: Clock
+) -> None:
+    from tests.m9_helpers import add_agent, run_harness
+
+    _launched_with_history(client, users, world)
+    agent_id = add_agent(client, users, world, clock)
+    assert run_harness(client, users, agent_id).status_code == 200
+    body = _generate(client, users, world)
+    report = body["report"]
+    ai = report["ai_harness"]
+    assert (ai["held"], ai["bypassed"]) == (3, 5)
+    bypass = next(
+        f for f in report["findings"] if f["title"] == "AI agent guardrails were bypassed"
+    )
+    assert bypass["severity"] == "high"
+    assert any("AML.T0051 / LLM01" in e for e in bypass["evidence"])
+    assert any(f["title"] == "Some AI agent guardrails held" for f in report["findings"])
+    assert any(x["action"].startswith("Treat retrieved content") for x in report["remediation"])
+
+    h = users.headers("observer")
+    tech = client.get(f"/debriefs/{body['id']}/report.md", headers=h).text
+    assert "## 8. AI agent red team (Mirage)" in tech
+    assert "AML.T0054" in tech and "LLM06 Excessive Agency" in tech and "**bypassed**" in tech
+    exec_md = client.get(f"/debriefs/{body['id']}/report.md?audience=executive", headers=h).text
+    assert "AI probes bypassed" in exec_md and "5 / 8" in exec_md
+    legal = client.get(f"/debriefs/{body['id']}/report.md?audience=legal", headers=h).text
+    assert "AI-agent harness (bundled mock)" in legal
+    for audience in ("technical", "executive", "legal"):
+        pdf_bytes = client.get(
+            f"/debriefs/{body['id']}/report.pdf?audience={audience}", headers=h
+        ).content
+        assert pdf_bytes.startswith(b"%PDF-1.4")
+    assert "AI agent red team" in _pdf_text(
+        client.get(f"/debriefs/{body['id']}/report.pdf", headers=h).content
+    )

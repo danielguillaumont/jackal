@@ -160,7 +160,7 @@ def test_mock_connector_through_the_api(
     ).json()
     client.post(f"/commissions/{c['id']}/sign", headers=lead)
     body = collect(client, users, t["id"]).json()
-    assert body["connector"] == "mock-osint"
+    assert body["connector"] == "mock-osint+mock-nmap"
     assert body["items_added"] == 5
     assert {i["data_type"] for i in body["dossier"]["items"]} >= {
         "job_title",

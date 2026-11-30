@@ -9,15 +9,19 @@ import CommissionView from "./routes/Commission";
 import Legend from "./routes/Legend";
 import Norman from "./routes/Norman";
 import Login from "./routes/Login";
+import Mirage from "./routes/Mirage";
+import Sniper from "./routes/Sniper";
 import Placeholder from "./routes/Placeholder";
 import { SessionProvider, useSession } from "./session";
 
 const VIEWS: Record<string, ReactNode> = {
   "/commission": <CommissionView />,
   "/approach": <Approach />,
+  "/sniper": <Sniper />,
   "/legend": <Legend />,
   "/norman": <Norman />,
   "/killchain": <KillChain />,
+  "/mirage": <Mirage />,
   "/bianca": <Bianca />,
   "/debrief": <Debrief />,
 };

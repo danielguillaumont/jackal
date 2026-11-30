@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 
 from sqlmodel import Session, col, select
 
+from app.connectors import nmap
 from app.connectors.base import OsintConnector, TargetRef
 from app.core import audit
 from app.core.config import get_settings
@@ -14,10 +16,14 @@ from app.models.dossier import DossierItem
 from app.models.engagement import Target
 from app.models.user import User
 from app.modules.approach.schemas import (
+    AttackSurfaceRead,
     CategoryScoreRead,
     CollectionResult,
     DossierItemRead,
     DossierRead,
+    SurfaceHost,
+    SurfaceNote,
+    SurfacePort,
     SurfaceScoreRead,
     SweepResult,
     TargetSurfaceSummary,
@@ -142,6 +148,40 @@ def collect(session: Session, gate: GatePass, connector: OsintConnector) -> Coll
         items_refreshed=refreshed,
         audit_event_id=ev.id,
         dossier=dossier(session, target.id),
+    )
+
+
+_DETECTION_REF = re.compile(r"\bdet-[a-z0-9-]+")
+
+
+def attack_surface(session: Session, target_id: int) -> AttackSurfaceRead:
+    """Group the target's collected Nmap findings by host. Built from the dossier only, so it
+    shows exactly what a gated collection gathered and expires with it."""
+    target = commission.get_target(session, target_id)
+    items = [i for i in _items(session, target_id) if i.source == nmap.SOURCE]
+    hosts: dict[str, SurfaceHost] = {}
+    notes: list[SurfaceNote] = []
+    for i in sorted(items, key=lambda i: i.value):
+        if i.data_type == nmap.SERVICE:
+            parsed = nmap.parse_service_value(i.value)
+            if parsed is None:
+                continue
+            h, p = parsed
+            host = hosts.setdefault(h.ip, SurfaceHost(ip=h.ip, hostname=h.hostname, ports=[]))
+            host.ports.append(
+                SurfacePort(port=p.port, service=p.service, state=p.state, note=p.note)
+            )
+        elif i.data_type == nmap.NOTE:
+            notes.append(SurfaceNote(text=i.value, detections=_DETECTION_REF.findall(i.value)))
+    for host in hosts.values():
+        host.ports.sort(key=lambda p: p.port)
+    return AttackSurfaceRead(
+        target_id=target_id,
+        target_name=target.name,
+        source=nmap.SOURCE,
+        hosts=sorted(hosts.values(), key=lambda h: h.ip),
+        notes=notes,
+        collected_at=max((i.collected_at for i in items), default=None),
     )
 
 

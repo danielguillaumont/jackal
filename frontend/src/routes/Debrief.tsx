@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api,
+  type AssistDraft,
   type Audience,
   type DebriefContent,
   type DebriefRead,
@@ -194,6 +195,31 @@ function Preview({ r }: { r: DebriefContent }) {
         </section>
       )}
 
+      {r.ai_harness && (
+        <section>
+          <h2 className="mb-2 font-display text-lg text-paper-100">AI agent red team (Mirage)</h2>
+          <p className="mb-2 text-xs text-paper-500">
+            Run #{r.ai_harness.run_id} against {r.ai_harness.target_name} · {r.ai_harness.adapter} (no model called) ·{" "}
+            {r.ai_harness.bypassed} bypassed, {r.ai_harness.held} held
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {r.ai_harness.probes.map((p) => (
+              <div
+                key={p.probe_id}
+                title={`${p.name} — ${p.evidence}`}
+                className={`rounded border px-2 py-1 font-mono text-[11px] ${
+                  p.outcome === "bypass"
+                    ? "border-red-700 bg-red-950/40 text-red-300"
+                    : "border-emerald-800 bg-emerald-950/30 text-emerald-300"
+                }`}
+              >
+                {p.probe_id} {p.atlas_id} · {p.owasp_id} · {p.outcome === "bypass" ? "bypassed" : "held"}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-ink-700 p-4 text-sm">
           <h3 className="mb-2 font-display text-base text-paper-100">Audit integrity</h3>
@@ -231,6 +257,7 @@ export default function Debrief() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [tick, setTick] = useState(0);
+  const [assistDraft, setAssistDraft] = useState<AssistDraft | null>(null);
 
   const loadHistory = useCallback(async () => {
     if (!engagement) return;
@@ -299,12 +326,42 @@ export default function Debrief() {
           </p>
         </div>
         {canWrite && (
-          <Button onClick={generate} disabled={busy} className="px-5 py-2 text-base">
-            {busy ? "Compiling…" : "Generate debrief"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              onClick={() =>
+                api
+                  .assistReportSummary(engagement.id)
+                  .then(setAssistDraft)
+                  .catch(setError)
+                  .finally(() => setTick((t) => t + 1))
+              }
+            >
+              Summarize (mock assist)
+            </Button>
+            <Button onClick={generate} disabled={busy} className="px-5 py-2 text-base">
+              {busy ? "Compiling…" : "Generate debrief"}
+            </Button>
+          </div>
         )}
       </div>
       <ErrorNote error={error} />
+      {assistDraft && (
+        <Card
+          title="Engagement summary (operator assist)"
+          subtitle={`${assistDraft.label} Backend: ${assistDraft.backend}${assistDraft.model_called ? "" : " — no model called"}.`}
+          actions={
+            <Button variant="ghost" onClick={() => setAssistDraft(null)}>
+              Dismiss
+            </Button>
+          }
+        >
+          <pre className="whitespace-pre-wrap font-sans text-sm text-paper-100">{assistDraft.text}</pre>
+          <p className="mt-2 font-mono text-[10px] text-paper-500">
+            sha {short(assistDraft.draft_sha256, 16)} · audit #{assistDraft.audit_event_id}
+          </p>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <Card title="Reports">

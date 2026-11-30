@@ -1,0 +1,31 @@
+{
+  "schema": "jackal.osint.synthetic_nmap.v1",
+  "note": "Synthetic attack-surface scan for the M9 Nmap recon connector (feature C). Fictional Grey Holdings infrastructure (RFC 5737 documentation IPs). Offline enrichment for the Approach module's attack-surface view — not a live scan and not a network-pentest capability.",
+  "target": "greyholdings.example",
+  "hosts": [
+    {
+      "ip": "203.0.113.10", "hostname": "mail.greyholdings.example",
+      "ports": [
+        { "port": 25, "service": "smtp", "state": "open", "note": "SPF present, DMARC p=none — spoofable (feeds impersonation risk)" },
+        { "port": 443, "service": "https", "state": "open", "note": "OWA login portal" }
+      ]
+    },
+    {
+      "ip": "203.0.113.11", "hostname": "vpn.greyholdings.example",
+      "ports": [
+        { "port": 443, "service": "https", "state": "open", "note": "SSL VPN portal — no visible MFA banner" }
+      ]
+    },
+    {
+      "ip": "203.0.113.12", "hostname": "www.greyholdings.example",
+      "ports": [
+        { "port": 80, "service": "http", "state": "open", "note": "redirects to 443" },
+        { "port": 443, "service": "https", "state": "open", "note": "public site; /careers and /team pages expose employee names (feeds OSINT)" }
+      ]
+    }
+  ],
+  "surface_notes": [
+    "DMARC p=none on the mail domain raises impersonation feasibility — link to det-impersonation.",
+    "Public /team page increases human attack surface — feeds the Approach dossier and surface score."
+  ]
+}

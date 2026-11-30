@@ -41,6 +41,9 @@ class RefusalReason(StrEnum):
     channel_not_authorized = "channel_not_authorized"
     window_expired = "window_expired"
     kill_switch = "kill_switch"
+    # Mode-specific refusals raised after the commission check passed (M9):
+    non_fictional_target = "non_fictional_target"  # Sniper: subject not provably fictional
+    unsupported_target = "unsupported_target"  # Mirage: not a bundled AI-agent target
 
 
 class GateRefused(Exception):
@@ -180,6 +183,31 @@ def authorize(
         return GatePass(decision.commission, target, channel, actor, now)
 
     assert decision.reason is not None
+    raise refuse(
+        session,
+        target,
+        channel=channel,
+        actor=actor,
+        module=module,
+        action=action,
+        reason=decision.reason,
+        message=decision.message,
+    )
+
+
+def refuse(
+    session: Session,
+    target: Target,
+    *,
+    channel: Channel,
+    actor: User,
+    module: str,
+    action: str,
+    reason: RefusalReason,
+    message: str,
+) -> GateRefused:
+    """Audit a refusal and return the exception to raise. Shared by the gate and by modes
+    (Sniper, Mirage) that add a check of their own after the commission check passed."""
     ev = audit.record(
         session,
         engagement_id=target.engagement_id,
@@ -190,15 +218,15 @@ def authorize(
             "requested_action": action,
             "target_id": target.id,
             "channel": channel.value,
-            "reason": decision.reason.value,
-            "message": decision.message,
+            "reason": reason.value,
+            "message": message,
         },
         commit=True,
     )
-    raise GateRefused(
-        decision.reason,
-        decision.message,
-        target_id=target.id or target_id,
+    return GateRefused(
+        reason,
+        message,
+        target_id=target.id or 0,
         channel=channel,
         action=action,
         audit_event_id=ev.id,

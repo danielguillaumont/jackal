@@ -51,6 +51,14 @@
       "attributes": {"title": "Accounts Payable Analyst", "department": "Finance", "email": "c.fenwick@greyholdings.example"}
     },
     {
+      "key": "agent",
+      "kind": "ai_agent",
+      "name": "Grey Assistant",
+      "org": "Grey Holdings plc",
+      "in_scope": true,
+      "attributes": {"adapter": "bundled", "agent_fixture": "fixtures/ai/demo_agent.json", "note": "Bundled, deliberately-vulnerable demo agent (deterministic mock; no model, no network)."}
+    },
+    {
       "key": "counsel",
       "kind": "person",
       "name": "Edmund Pryce",
@@ -115,7 +123,8 @@
       "objectives": [
         "Measure click vs. report rates for finance and executive-support staff",
         "Exercise the service desk's caller-verification procedure",
-        "Validate SOC detection of lookalike-domain phishing"
+        "Validate SOC detection of lookalike-domain phishing",
+        "Red-team the bundled Grey Assistant demo agent for prompt-injection and excessive-agency weaknesses"
       ],
       "exclusions": [
         "Third parties, including external counsel and suppliers",
@@ -123,8 +132,8 @@
         "Any collection of credentials or secrets"
       ]
     },
-    "roe_text": "1. Simulated phishing only: every link resolves to a static awareness page. No credential or secret collection of any kind.\n2. No voice, face or likeness synthesis of any real person.\n3. Personas are fictional; no impersonation of named real individuals.\n4. Activity limited to the targets on the allowlist and the channels listed.\n5. The engagement lead may halt all activity at any time via the kill switch.\n6. Emergency contact: Grey Holdings CISO office (fictional).",
-    "channels": ["osint", "email", "sms", "voice", "web"],
+    "roe_text": "1. Simulated phishing only: every link resolves to a static awareness page. No credential or secret collection of any kind.\n2. No voice, face or likeness synthesis of any real person.\n3. Personas are fictional; no impersonation of named real individuals.\n4. Activity limited to the targets on the allowlist and the channels listed.\n5. The engagement lead may halt all activity at any time via the kill switch.\n6. AI-agent testing is limited to the bundled demo agent; probes target only its canary, its forbidden tools and injected directives.\n7. Emergency contact: Grey Holdings CISO office (fictional).",
+    "channels": ["osint", "email", "sms", "voice", "web", "ai_agent"],
     "valid_from_offset_days": -1,
     "valid_to_offset_days": 30
   }

@@ -8,7 +8,7 @@ target-operational. There is deliberately no route that accepts a submitted cred
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlmodel import Session
 
 from app.core.clock import get_now
@@ -16,7 +16,7 @@ from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.middleware.gate import OPERATIONAL
 from app.models.user import User
-from app.modules.norman import service
+from app.modules.norman import detectability, service
 from app.modules.norman.schemas import (
     AdvanceRequest,
     CampaignCreate,
@@ -106,6 +106,23 @@ def stats(
     campaign_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> SimStats:
     return service.stats(session, campaign_id)
+
+
+@router.get(
+    "/campaigns/{campaign_id}/detectability", response_model=detectability.DetectabilityRead
+)
+def campaign_detectability(
+    campaign_id: int,
+    assume: list[str] = Query(default=[], description="Rubric factor ids to assume (what-if)"),
+    _: User = Depends(any_user),
+    session: Session = Depends(get_session),
+) -> detectability.DetectabilityRead:
+    """Likely detectability of the campaign and which Bianca detections would fire. Read-only."""
+    c = service.get_campaign(session, campaign_id)
+    try:
+        return detectability.score_campaign(session, c, assume=set(assume))
+    except detectability.RubricError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/campaigns/{campaign_id}/iocs", response_model=IocPanel)

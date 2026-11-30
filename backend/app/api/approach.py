@@ -15,6 +15,7 @@ from app.models.enums import Channel
 from app.models.user import User
 from app.modules.approach import service
 from app.modules.approach.schemas import (
+    AttackSurfaceRead,
     CollectionResult,
     DossierRead,
     SweepResult,
@@ -41,6 +42,14 @@ def get_dossier(
     target_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> DossierRead:
     return service.dossier(session, target_id)
+
+
+@router.get("/targets/{target_id}/attack-surface", response_model=AttackSurfaceRead)
+def get_attack_surface(
+    target_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+) -> AttackSurfaceRead:
+    """Exposed services and surface notes from the (synthetic) Nmap enrichment, by host."""
+    return service.attack_surface(session, target_id)
 
 
 @router.get("/engagements/{engagement_id}/dossier", response_model=list[TargetSurfaceSummary])

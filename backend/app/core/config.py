@@ -32,6 +32,10 @@ class Settings:
     )
     osint_connector: str = field(default_factory=lambda: _env("JACKAL_OSINT_CONNECTOR", "mock"))
     web_connector: str = field(default_factory=lambda: _env("JACKAL_WEB_CONNECTOR", "mock"))
+    # Attack-surface enrichment for org targets (M9): mock (synthetic scan) | nmap (stub) | off.
+    nmap_connector: str = field(default_factory=lambda: _env("JACKAL_NMAP_CONNECTOR", "mock"))
+    # Operator assist (M9): mock (deterministic, no model) | ollama (roadmap stub, opt-in).
+    assist_backend: str = field(default_factory=lambda: _env("JACKAL_ASSIST_BACKEND", "mock"))
     dossier_retention_days: int = field(
         default_factory=lambda: int(_env("JACKAL_DOSSIER_RETENTION_DAYS", "30"))
     )

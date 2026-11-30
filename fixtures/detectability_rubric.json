@@ -1,0 +1,22 @@
+{
+  "schema": "jackal.detectability_rubric.v1",
+  "note": "Rubric for the M9 campaign detectability / OPSEC score (feature D) — the blue-aware counterpart to evasion. For a given campaign, each factor contributes to a 0-100 'likely detectability' score and points at the Bianca detection(s) that would fire. This teaches an operator how a campaign gets caught; it builds NO evasion payloads. Higher score = more likely to be detected.",
+  "factors": [
+    { "id": "domain_age", "label": "Newly-registered sending/landing domain", "weight": 20, "triggers_detection": ["det-newdomain-click", "det-token-replay"], "note": "Young domains are a strong signal at the proxy and mail gateway." },
+    { "id": "lookalike_domain", "label": "Look-alike of the target brand", "weight": 12, "triggers_detection": ["det-lookalike-domain"], "note": "Caught by newly-registered + similarity monitoring." },
+    { "id": "display_name_spoof", "label": "Display-name impersonation of a VIP", "weight": 15, "triggers_detection": ["det-impersonation"], "note": "Mail gateway flags VIP display name + external domain." },
+    { "id": "volume_velocity", "label": "High send volume / burst velocity", "weight": 10, "triggers_detection": [], "note": "Bursts trip rate-based heuristics and user-report clustering." },
+    { "id": "channel", "label": "Channel", "weight": 8, "triggers_detection": [], "note": "Email is highly logged; SMS/vishing are more out-of-band (lower detectability, higher user-report reliance)." },
+    { "id": "aitm_token_replay", "label": "AiTM session reused across networks", "weight": 20, "triggers_detection": ["det-token-replay", "det-hosting-asn"], "note": "Impossible travel / hosting-ASN replay is high-signal in Entra." },
+    { "id": "hosting_infra", "label": "Infrastructure on a known hosting/VPS ASN", "weight": 8, "triggers_detection": ["det-hosting-asn"], "note": "Datacenter ASNs for normally-residential users stand out." },
+    { "id": "mfa_resistance", "label": "Target enforces phishing-resistant MFA", "weight": 7, "triggers_detection": [], "note": "Raises attacker effort and narrows viable techniques — reduces success more than detectability." }
+  ],
+  "scoring": {
+    "method": "Sum the weights of factors present in the campaign; clamp to 0-100. Report the score band and list the triggered detections.",
+    "bands": [
+      { "min": 0, "max": 33, "label": "Low — likely to evade current detections; recommend adding the listed controls." },
+      { "min": 34, "max": 66, "label": "Moderate — partially covered; some stages would fire." },
+      { "min": 67, "max": 100, "label": "High — well-covered; most stages would be caught." }
+    ]
+  }
+}

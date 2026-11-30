@@ -1,7 +1,7 @@
 // Step 2 — The Approach: gated, offline OSINT collection into a cited, expiring dossier.
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type Dossier, type TargetSurface } from "../api/client";
+import { api, type AttackSurface, type Dossier, type TargetSurface } from "../api/client";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime } from "../components/ui";
 import { useSession } from "../session";
@@ -40,6 +40,53 @@ function ScoreGauge({ dossier }: { dossier: Dossier }) {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+function AttackSurfaceCard({ targetId, tick }: { targetId: number; tick: number }) {
+  const [surface, setSurface] = useState<AttackSurface | null>(null);
+  useEffect(() => {
+    api.attackSurface(targetId).then(setSurface).catch(() => setSurface(null));
+  }, [targetId, tick]);
+  if (!surface || surface.hosts.length === 0) return null;
+  return (
+    <Card
+      title="Attack surface"
+      subtitle={`${surface.source} — fictional hosts on RFC 5737 documentation IPs; offline enrichment, not a live scan.`}
+    >
+      <div className="grid gap-3 md:grid-cols-3">
+        {surface.hosts.map((h) => (
+          <div key={h.ip} className="rounded border border-ink-700 p-3 text-xs">
+            <div className="font-mono text-paper-100">{h.hostname}</div>
+            <div className="font-mono text-[11px] text-paper-500">{h.ip}</div>
+            <ul className="mt-2 space-y-1.5">
+              {h.ports.map((p) => (
+                <li key={p.port}>
+                  <span className="font-mono text-sky-300">
+                    {p.port}/{p.service}
+                  </span>{" "}
+                  <span className="text-paper-300">{p.note}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {surface.notes.length > 0 && (
+        <ul className="mt-4 space-y-1 text-xs text-paper-300">
+          {surface.notes.map((n) => (
+            <li key={n.text} className="flex flex-wrap items-center gap-2">
+              <span>▸ {n.text}</span>
+              {n.detections.map((d) => (
+                <Badge key={d} tone="blue">
+                  {d}
+                </Badge>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
@@ -104,7 +151,8 @@ export default function Approach() {
         <h1 className="font-display text-3xl text-paper-100">The Approach</h1>
         <p className="mt-1 max-w-3xl text-sm text-paper-300">
           Passive reconnaissance. Collection is gated on the <code>osint</code> channel and runs offline
-          against fixtures. Every finding carries its source, confidence, citation and a retention clock.
+          against fixtures. Every finding carries its source, confidence, citation and a retention clock. For the
+          organization, a synthetic Nmap scan enriches the attack surface (exposed services and what they enable).
         </p>
       </div>
 
@@ -196,6 +244,7 @@ export default function Approach() {
             </div>
           </Card>
           {dossier && dossier.items.length > 0 && <ScoreGauge dossier={dossier} />}
+          {selected && <AttackSurfaceCard targetId={selected} tick={tick} />}
         </div>
       </div>
       <AuditLog engagementId={engagement.id} refreshKey={tick} limit={8} />
