@@ -8,6 +8,8 @@ from app.core.schemas import UTCDatetime
 from app.modules.bianca.schemas import CoverageRead
 
 Severity = Literal["high", "medium", "low", "positive"]
+Audience = Literal["technical", "executive", "legal"]
+AUDIENCES: tuple[Audience, ...] = ("technical", "executive", "legal")
 
 
 class EngagementInfo(BaseModel):
@@ -30,6 +32,7 @@ class CommissionSummary(BaseModel):
     summary: str
     objectives: list[str]
     exclusions: list[str]
+    roe_text: str = ""
 
 
 class FunnelMetrics(BaseModel):
@@ -103,6 +106,41 @@ class Integrity(BaseModel):
     refusals_by_reason: dict[str, int]
 
 
+class ChainStageOutcome(BaseModel):
+    order: int
+    name: str
+    attack_id: str
+    emulated: bool
+    executed: bool
+    detections: list[str]  # detection ids the stage cites
+    unresolved: list[str]  # cited ids missing from identity_detections.json
+    caught_by: list[str]
+
+
+class ChainRunSummary(BaseModel):
+    run_id: int
+    chain_id: str
+    chain_name: str
+    target_name: str
+    created_at: UTCDatetime
+    mode: str
+    events_appended: int
+    stages: list[ChainStageOutcome]
+
+    @property
+    def emulated_stages(self) -> list[ChainStageOutcome]:
+        return [s for s in self.stages if s.emulated and s.executed]
+
+
+class IdentityDetectionSummary(BaseModel):
+    id: str
+    name: str
+    entra_risks: list[str]
+    kql: str
+    has_sigma: bool
+    fired_events: int
+
+
 class DebriefContent(BaseModel):
     engagement: EngagementInfo
     generated_at: UTCDatetime
@@ -118,6 +156,9 @@ class DebriefContent(BaseModel):
     exposure: list[ExposureRow]
     integrity: Integrity
     safety_statement: list[str]
+    # M8 — absent from snapshots generated before the kill-chain module existed.
+    chains: list[ChainRunSummary] = []
+    identity_detections: list[IdentityDetectionSummary] = []
 
 
 class DebriefSummary(BaseModel):
@@ -132,3 +173,4 @@ class DebriefSummary(BaseModel):
 class DebriefRead(DebriefSummary):
     report: DebriefContent
     markdown: str
+    variants: dict[str, str] = {}  # audience -> SHA-256 of that variant's Markdown

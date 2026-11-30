@@ -16,7 +16,7 @@ from app.core.rbac import any_user, writer
 from app.models.user import User
 from app.modules.commission import service as commission
 from app.modules.debrief import service
-from app.modules.debrief.schemas import DebriefRead, DebriefSummary
+from app.modules.debrief.schemas import Audience, DebriefRead, DebriefSummary
 
 router = APIRouter(tags=["debrief"])
 
@@ -48,26 +48,41 @@ def get_debrief(
 
 @router.get("/debriefs/{debrief_id}/report.md")
 def download_markdown(
-    debrief_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    debrief_id: int,
+    audience: Audience = "technical",
+    _: User = Depends(any_user),
+    session: Session = Depends(get_session),
 ) -> Response:
     r = service.get(session, debrief_id)
+    text = service.variant_markdown(r, audience)
     return Response(
-        content=r.markdown,
+        content=text,
         media_type="text/markdown; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="{service.filename(r, "md")}"',
-            "X-Report-SHA256": r.sha256,
+            "Content-Disposition": (
+                f'attachment; filename="{service.filename(r, "md", audience)}"'
+            ),
+            "X-Report-SHA256": service.variant_hashes(r)[audience],
+            "X-Report-Audience": audience,
         },
     )
 
 
 @router.get("/debriefs/{debrief_id}/report.pdf")
 def download_pdf(
-    debrief_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    debrief_id: int,
+    audience: Audience = "technical",
+    _: User = Depends(any_user),
+    session: Session = Depends(get_session),
 ) -> Response:
     r = service.get(session, debrief_id)
     return Response(
-        content=service.export_pdf(r),
+        content=service.export_pdf(r, audience),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{service.filename(r, "pdf")}"'},
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{service.filename(r, "pdf", audience)}"'
+            ),
+            "X-Report-Audience": audience,
+        },
     )

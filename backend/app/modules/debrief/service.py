@@ -13,7 +13,13 @@ from app.core import audit
 from app.models.debrief import DebriefReport
 from app.models.user import User
 from app.modules.debrief import builder, markdown, pdf
-from app.modules.debrief.schemas import DebriefContent, DebriefRead, DebriefSummary
+from app.modules.debrief.schemas import (
+    AUDIENCES,
+    Audience,
+    DebriefContent,
+    DebriefRead,
+    DebriefSummary,
+)
 
 MODULE = "debrief"
 
@@ -35,15 +41,34 @@ def to_summary(r: DebriefReport) -> DebriefSummary:
     )
 
 
+def variant_markdown(r: DebriefReport, audience: Audience) -> str:
+    """The stored canonical Markdown for `technical`; other audiences re-render deterministically
+    from the snapshot's content, so their hashes match those recorded at generation time."""
+    return r.markdown if audience == "technical" else markdown.render(_content(r), audience)
+
+
+def variant_hashes(r: DebriefReport) -> dict[str, str]:
+    return {a: _sha(variant_markdown(r, a)) for a in AUDIENCES}
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def to_read(r: DebriefReport) -> DebriefRead:
-    return DebriefRead(**to_summary(r).model_dump(), report=_content(r), markdown=r.markdown)
+    return DebriefRead(
+        **to_summary(r).model_dump(),
+        report=_content(r),
+        markdown=r.markdown,
+        variants=variant_hashes(r),
+    )
 
 
 def generate(session: Session, actor: User, engagement_id: int, now: datetime) -> DebriefReport:
     """Compile the report, store an immutable snapshot, and record its digest in the audit chain."""
     content = builder.build(session, engagement_id, now, actor)
-    md = markdown.render(content)
-    digest = hashlib.sha256(md.encode("utf-8")).hexdigest()
+    md = markdown.render(content, "technical")
+    digest = _sha(md)
     row = DebriefReport(
         engagement_id=engagement_id,
         generated_by=actor.id,
@@ -60,7 +85,12 @@ def generate(session: Session, actor: User, engagement_id: int, now: datetime) -
         actor_id=actor.id,
         module=MODULE,
         action="debrief.generated",
-        payload={"debrief_id": row.id, "sha256": digest, "findings": len(content.findings)},
+        payload={
+            "debrief_id": row.id,
+            "sha256": digest,
+            "variants": {a: _sha(markdown.render(content, a)) for a in AUDIENCES},
+            "findings": len(content.findings),
+        },
     )
     session.commit()
     session.refresh(row)
@@ -84,10 +114,10 @@ def list_for(session: Session, engagement_id: int) -> list[DebriefReport]:
     )
 
 
-def export_pdf(r: DebriefReport) -> bytes:
-    return pdf.render(_content(r))
+def export_pdf(r: DebriefReport, audience: Audience = "technical") -> bytes:
+    return pdf.render(_content(r), audience)
 
 
-def filename(r: DebriefReport, ext: str) -> str:
+def filename(r: DebriefReport, ext: str, audience: Audience = "technical") -> str:
     name = re.sub(r"[^A-Za-z0-9]+", "-", _content(r).engagement.name).strip("-").lower()
-    return f"jackal-debrief-{name or 'engagement'}-{r.id}.{ext}"
+    return f"jackal-debrief-{name or 'engagement'}-{r.id}-{audience}.{ext}"
