@@ -7,7 +7,14 @@ build/
 dist/
 .venv/
 venv/
+
+# Secrets / local config — never commit; .env.example is the template
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
