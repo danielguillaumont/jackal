@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import pytest
+from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
@@ -20,8 +21,8 @@ from app.main import create_app
 from app.models.enums import Role
 from app.models.user import User
 
-# Fast password hashing in tests; production keeps the full PBKDF2 work factor.
-security._ITERATIONS = 1_000
+# Fast password hashing in tests; production keeps argon2-cffi default Argon2id parameters.
+security._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
 
 
 @dataclass
