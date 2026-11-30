@@ -267,6 +267,75 @@ export interface PersonaCreate {
   fictional_attestation: boolean;
 }
 
+export type SimEventType = "sent" | "opened" | "clicked" | "reported" | "trained";
+
+export interface Pretext {
+  id: number;
+  channel: Channel;
+  title: string;
+  body_template: string;
+  variables: string[];
+  mitre_mapping: string[];
+  awareness_note: string;
+  builtin: boolean;
+}
+
+export interface Campaign {
+  id: number;
+  engagement_id: number;
+  name: string;
+  channel: Channel;
+  pretext_id: number | null;
+  persona_id: number | null;
+  status: "draft" | "active" | "completed";
+  mitre_techniques: string[];
+  recipients: { recipient_ref: string; target_id: number | null; stages: SimEventType[] }[];
+  has_vishing_script: boolean;
+  landing_token: string;
+  created_at: string;
+  launched_at: string | null;
+}
+
+export interface SimStats {
+  recipients: number;
+  sent: number;
+  opened: number;
+  clicked: number;
+  reported: number;
+  trained: number;
+  click_rate: number;
+  report_rate: number;
+}
+
+export interface RenderedPretext {
+  subject: string;
+  body: string;
+  training_url: string;
+  mitre_mapping: string[];
+  collects_credentials: false;
+}
+
+export interface VishingNode {
+  speaker: string;
+  line: string;
+  coaching: string;
+  options: { label: string; next: string }[];
+  terminal: string | null;
+}
+
+export interface VishingStep {
+  node_id: string;
+  node: VishingNode;
+  is_terminal: boolean;
+}
+
+export interface IocPanel {
+  campaign_id: number;
+  techniques: string[];
+  iocs: { type: string; value: string; note: string }[];
+  telemetry_hints: string[];
+}
+
 // --- endpoints -------------------------------------------------------------
 
 export const api = {
@@ -317,6 +386,29 @@ export const api = {
   retirePersona: (pid: number) => post<Persona>(`/personas/${pid}/retire`),
   lintPersona: (pid: number, message: string) =>
     post<LintResult>(`/personas/${pid}/lint`, { message }),
+
+  pretexts: () => get<Pretext[]>("/norman/pretexts"),
+  campaigns: (eid: number) => get<Campaign[]>(`/norman/engagements/${eid}/campaigns`),
+  assembleCampaign: (
+    eid: number,
+    body: {
+      name: string;
+      channel: Channel;
+      pretext_id: number;
+      persona_id: number | null;
+      recipient_target_ids: number[];
+    },
+  ) => post<Campaign>(`/norman/engagements/${eid}/campaigns`, body),
+  previewCampaign: (cid: number, recipient_target_id?: number) =>
+    post<RenderedPretext>(`/norman/campaigns/${cid}/preview`, { recipient_target_id }),
+  launchCampaign: (cid: number) =>
+    post<{ campaign_id: number; sent: number }>(`/norman/campaigns/${cid}/launch`),
+  advance: (cid: number, recipient_ref: string, event_type: SimEventType) =>
+    post<Campaign>(`/norman/campaigns/${cid}/advance`, { recipient_ref, event_type }),
+  campaignStats: (cid: number) => get<SimStats>(`/norman/campaigns/${cid}/stats`),
+  campaignIocs: (cid: number) => get<IocPanel>(`/norman/campaigns/${cid}/iocs`),
+  vishingStep: (cid: number, node?: string) =>
+    get<VishingStep>(`/norman/campaigns/${cid}/vishing${node ? `?node=${encodeURIComponent(node)}` : ""}`),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
