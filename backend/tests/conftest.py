@@ -126,7 +126,11 @@ def build_world(
     ).json()
     t_in = client.post(
         f"/engagements/{e['id']}/targets",
-        json={"name": "Alice Example", "org": "Grey Holdings"},
+        json={
+            "name": "Alice Example",
+            "org": "Grey Holdings",
+            "attributes": {"email": "alice@greyholdings.example"},
+        },
         headers=lead,
     ).json()
     t_out = client.post(

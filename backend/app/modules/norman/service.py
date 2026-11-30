@@ -168,6 +168,11 @@ def to_campaign_read(session: Session, c: Campaign) -> CampaignRead:
     )
 
 
+def recipient_events(session: Session, campaign_id: int, recipient_ref: str) -> list[SimEvent]:
+    """One recipient's simulation events in a campaign, oldest first."""
+    return [e for e in _events(session, campaign_id) if e.recipient_ref == recipient_ref]
+
+
 def get_campaign(session: Session, campaign_id: int) -> Campaign:
     c = session.get(Campaign, campaign_id)
     if c is None:

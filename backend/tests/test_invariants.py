@@ -77,6 +77,18 @@ def _mirage_run(c: TestClient, u: Users, w: World, target_id: int, agent_id: int
     return c.post("/mirage/runs", json={"target_id": tid}, headers=u.headers("operator"))
 
 
+def _sniper_plan(c: TestClient, u: Users, w: World, target_id: int, _: Any) -> Response:
+    return c.post(f"/sniper/targets/{target_id}/plan", headers=u.headers("operator"))
+
+
+def _assist_draft(c: TestClient, u: Users, w: World, target_id: int, _: Any) -> Response:
+    return c.post(
+        f"/assist/targets/{target_id}/draft",
+        json={"task": "osint_summary"},
+        headers=u.headers("operator"),
+    )
+
+
 OPERATIONAL_CASES: dict[tuple[str, str], OpCase] = {
     ("post", "/gate/check"): OpCase(_gate_check),
     ("post", "/targets/{target_id}/collect"): OpCase(_osint_collect),
@@ -85,6 +97,8 @@ OPERATIONAL_CASES: dict[tuple[str, str], OpCase] = {
     ),
     ("post", "/killchain/chains/{chain_id}/run"): OpCase(_chain_run),
     ("post", "/mirage/runs"): OpCase(_mirage_run, prepare=_add_agent),
+    ("post", "/sniper/targets/{target_id}/plan"): OpCase(_sniper_plan),
+    ("post", "/assist/targets/{target_id}/draft"): OpCase(_assist_draft),
 }
 
 

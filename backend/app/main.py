@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     approach,
+    assist,
     audit,
     auth,
     bianca,
@@ -18,6 +19,7 @@ from app.api import (
     legend,
     mirage,
     norman,
+    sniper,
 )
 from app.core.config import get_settings
 from app.middleware.gate import install_gate_handler
@@ -33,6 +35,8 @@ ROUTERS = (
     norman,
     killchain,
     mirage,
+    sniper,
+    assist,
     bianca,
     debrief,
 )
