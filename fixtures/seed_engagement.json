@@ -104,6 +104,9 @@
       {"sample": "vt-001", "selected_cues": [0, 1, 2, 3]},
       {"sample": "vt-002", "selected_cues": [0, 2]},
       {"sample": "vt-002", "selected_cues": [0, 1, 2, 4]}
+    ],
+    "chain_runs": [
+      {"chain": "chain-consent", "target": "Priya Anand-Holt"}
     ]
   },
   "commission": {

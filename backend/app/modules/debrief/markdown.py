@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from app.core.clock import to_utc
-from app.modules.debrief.schemas import DebriefContent
+from app.modules.debrief.schemas import AUDIENCES, Audience, DebriefContent
 
 SEVERITY_LABEL = {"high": "HIGH", "medium": "MEDIUM", "low": "LOW", "positive": "POSITIVE"}
 
@@ -37,7 +37,7 @@ def heat_symbol(exercised: int, ready: bool) -> str:
     return f"{level}{' ✓' if ready else ''}"
 
 
-def render(r: DebriefContent) -> str:
+def _technical(r: DebriefContent) -> str:
     m = r.metrics
     L: list[str] = [
         f"# Debrief — {r.engagement.name}",
@@ -181,7 +181,8 @@ def render(r: DebriefContent) -> str:
     )
     L.append("")
 
-    L += ["## 7. Open-source exposure", ""]
+    L += _chains_section(r, 7)
+    L += ["## 8. Open-source exposure", ""]
     if r.exposure:
         L += table(
             ["Target", "Dossier items", "Exposure score"],
@@ -200,9 +201,239 @@ def render(r: DebriefContent) -> str:
         ["Gate refusals", i.gate_refusals],
     ]
     integrity_rows += [[f"Refused: {k}", v] for k, v in i.refusals_by_reason.items()]
-    L += ["## 8. Audit integrity", ""]
+    L += ["## 9. Audit integrity", ""]
     L += table(["Check", "Result"], integrity_rows)
-    L += ["", "## 9. Safety statement", ""]
+    L += ["", "## 10. Safety statement", ""]
     L += [f"- {s}" for s in r.safety_statement]
     L.append("")
     return "\n".join(L)
+
+
+def _chains_section(r: DebriefContent, n: int) -> list[str]:
+    L = [f"## {n}. Identity attack chains (emulated)", ""]
+    if not r.chains:
+        return L + ["No identity attack chain was run in this engagement.", ""]
+    L += [
+        "Every stage marked *emulated* performed no attack: no proxy, token, cookie, device code "
+        "or consent, and no tenant contact. It appended synthetic events to a local log store "
+        "that the identity detections ran against.",
+        "",
+    ]
+    for run in r.chains:
+        L += [f"### {run.chain_name} — run #{run.run_id} against {run.target_name}", ""]
+        L += table(
+            ["#", "Technique", "Stage", "Mode", "Caught by"],
+            [
+                [
+                    st.order,
+                    st.attack_id,
+                    st.name,
+                    "emulated" if st.emulated else "benign step (not run here)",
+                    ", ".join(st.caught_by)
+                    or ("—" if not st.emulated else "**not detected**")
+                    + (f" (cites undefined {', '.join(st.unresolved)})" if st.unresolved else ""),
+                ]
+                for st in run.stages
+            ],
+        )
+        L.append("")
+    if r.identity_detections:
+        L += ["### Identity detections", ""]
+        L += table(
+            ["Detection", "Entra ID Protection risk", "Sigma", "Fired on"],
+            [
+                [
+                    f"`{d.id}` {d.name}",
+                    ", ".join(d.entra_risks) or "—",
+                    "yes" if d.has_sigma else "KQL only",
+                    f"{d.fired_events} event(s)",
+                ]
+                for d in r.identity_detections
+            ],
+        )
+        L.append("")
+        for d in r.identity_detections:
+            L += [f"**{d.id}** — production hunt query:", "", "```kql", d.kql, "```", ""]
+    return L
+
+
+def _header(r: DebriefContent, title: str, note: str) -> list[str]:
+    return [
+        f"# {title} — {r.engagement.name}",
+        "",
+        f"**Client:** {r.engagement.client_name}  ",
+        f"**Generated:** {when(r.generated_at)}"
+        + (f" by {r.generated_by}" if r.generated_by else "")
+        + "  ",
+        f"**Engagement status:** {r.engagement.status}",
+        "",
+        f"> {note}",
+        "",
+    ]
+
+
+def _executive(r: DebriefContent) -> str:
+    m = r.metrics
+    risks = [f for f in r.findings if f.severity != "positive"]
+    wins = [f for f in r.findings if f.severity == "positive"]
+    L = _header(
+        r,
+        "Executive briefing",
+        "CONFIDENTIAL — a one-page view for leadership. The technical report has the evidence.",
+    )
+    L += ["## Summary", ""]
+    for p in r.executive_summary:
+        L += [p, ""]
+    L += ["## Headline numbers", ""]
+    L += table(
+        [
+            "Click rate",
+            "Report rate",
+            "First report",
+            "Trainer pass rate",
+            "Identity stages caught",
+        ],
+        [
+            [
+                pct(m.click_rate),
+                pct(m.report_rate),
+                mins(m.minutes_to_first_report),
+                pct(m.trainer_pass_rate),
+                _caught(r),
+            ]
+        ],
+    )
+    L += ["", "## Top risks", ""]
+    L += [f"- **{f.title}** ({SEVERITY_LABEL[f.severity].lower()}) — {f.detail}" for f in risks[:5]]
+    if not risks:
+        L.append("- None identified.")
+    L += ["", "## What worked", ""]
+    L += [f"- {f.title}" for f in wins] or ["- —"]
+    L += ["", "## Recommended actions", ""]
+    L += (
+        table(
+            ["#", "Action", "Owner"], [[x.priority, x.action, x.owner] for x in r.remediation[:5]]
+        )
+        if r.remediation
+        else ["No action required."]
+    )
+    L += [
+        "",
+        "## Assurance",
+        "",
+        f"All activity ran under a signed Commission; the audit log holds "
+        f"{r.integrity.audit_events} hash-chained events and "
+        + ("verifies intact." if r.integrity.chain_valid else "FAILED verification.")
+        + " No credentials were collected, no real person's likeness was synthesized, and every "
+        "identity attack stage was emulated.",
+        "",
+    ]
+    return "\n".join(L)
+
+
+def _caught(r: DebriefContent) -> str:
+    total = sum(len(run.emulated_stages) for run in r.chains)
+    if not total:
+        return "—"
+    caught = sum(1 for run in r.chains for st in run.emulated_stages if st.caught_by)
+    return f"{caught} / {total}"
+
+
+def _legal(r: DebriefContent) -> str:
+    c = r.commission
+    i = r.integrity
+    L = _header(
+        r,
+        "Authorization & assurance statement",
+        "Prepared for the client's legal, risk and audit functions. It records under what "
+        "authority the engagement ran and how that can be independently verified.",
+    )
+    L += ["## 1. Authority", ""]
+    if c is None:
+        L += ["**No Commission was recorded. No operational activity was authorized.**", ""]
+    else:
+        L += table(
+            ["Field", "Value"],
+            [
+                ["Commission reference", f"#{c.id}"],
+                ["Status at report time", c.status],
+                ["Signed by", c.signed_by or "—"],
+                ["Signature (HMAC-SHA256)", f"`{c.signature_hash}`" if c.signature_hash else "—"],
+                ["Authorized window", f"{when(c.valid_from)} → {when(c.valid_to)}"],
+                ["Authorized channels", ", ".join(c.channels)],
+                ["Targets on the allowlist", c.targets_in_scope],
+                ["Kill switch", "ENGAGED" if c.kill_switch_engaged else "not engaged"],
+            ],
+        )
+        L.append("")
+        if c.summary:
+            L += [f"**Scope.** {c.summary}", ""]
+        if c.objectives:
+            L += ["**Objectives**", ""] + [f"- {o}" for o in c.objectives] + [""]
+        if c.exclusions:
+            L += ["**Exclusions**", ""] + [f"- {x}" for x in c.exclusions] + [""]
+        if c.roe_text:
+            L += ["**Rules of engagement (as signed)**", ""]
+            L += [f"> {line}" if line else ">" for line in c.roe_text.splitlines()] + [""]
+
+    L += ["## 2. Activity performed under this authority", ""]
+    rows: list[list[object]] = [
+        [f"Simulated {x.channel} campaign", x.name, when(x.launched_at), f"{x.sent} delivered"]
+        for x in r.campaigns
+    ]
+    rows += [
+        [
+            "Emulated identity attack chain",
+            f"{run.chain_name} → {run.target_name}",
+            when(run.created_at),
+            f"{len(run.emulated_stages)} emulated stage(s), "
+            f"{run.events_appended} synthetic event(s)",
+        ]
+        for run in r.chains
+    ]
+    L += table(["Activity", "Detail", "When", "Volume"], rows) if rows else ["None."]
+    L.append("")
+
+    L += ["## 3. Controls that held", ""]
+    L += [
+        f"- The authorization gate refused {i.gate_refusals} action(s) outside the Commission"
+        + (
+            ": " + ", ".join(f"{k} × {v}" for k, v in i.refusals_by_reason.items())
+            if i.refusals_by_reason
+            else "."
+        ),
+    ]
+    L += [f"- {s}" for s in r.safety_statement]
+    L.append("")
+
+    L += ["## 4. Audit trail and verification", ""]
+    L += table(
+        ["Check", "Result"],
+        [
+            ["Audit events recorded", i.audit_events],
+            [
+                "Hash chain",
+                "verified intact" if i.chain_valid else f"BROKEN at event #{i.first_break_id}",
+            ],
+            ["Audit-chain head (SHA-256)", f"`{i.chain_head}`" if i.chain_head else "—"],
+        ],
+    )
+    L += [
+        "",
+        "To verify independently: recompute the chain with "
+        f"`GET /engagements/{r.engagement.id}/audit/verify`, confirm the head hash above, and "
+        "match this document's SHA-256 against the `debrief.generated` audit event that "
+        "records it.",
+        "",
+    ]
+    return "\n".join(L)
+
+
+RENDERERS = {"technical": _technical, "executive": _executive, "legal": _legal}
+
+
+def render(r: DebriefContent, audience: Audience = "technical") -> str:
+    """Render one audience variant. `technical` is the canonical form stored with the snapshot."""
+    if audience not in AUDIENCES:
+        raise ValueError(f"unknown audience {audience!r}")
+    return RENDERERS[audience](r)

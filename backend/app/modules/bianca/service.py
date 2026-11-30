@@ -19,9 +19,11 @@ from app.models.campaign import Campaign, CampaignStatus
 from app.models.detection import DetectionArtifact, TrainerAttempt
 from app.models.engagement import Target
 from app.models.enums import TargetKind
+from app.models.killchain import ChainRun
 from app.models.persona import Persona
 from app.models.user import User
-from app.modules.bianca import sigma, trainer
+from app.modules.bianca import identity, sigma, trainer
+from app.modules.bianca.attack_reference import ATTACK_REFERENCE
 from app.modules.bianca.catalog import load_catalog
 from app.modules.bianca.schemas import (
     CoverageCell,
@@ -34,6 +36,7 @@ from app.modules.bianca.schemas import (
     TrainerStats,
 )
 from app.modules.commission import service as commission
+from app.modules.killchain.chains import ChainStage, load_chains
 from app.modules.norman import service as norman
 
 MODULE = "bianca"
@@ -98,7 +101,7 @@ def generate(session: Session, actor: User, campaign_id: int) -> GenerationResul
             unmapped.append(tid)
             continue
         rule = (
-            sigma.render(entry.sigma_rule, attack_id=tid, campaign_id=c.id, context=context)
+            sigma.render(entry.sigma_rule, attack_id=tid, scope=c.id, context=context)
             if entry.sigma_rule is not None
             else None
         )
@@ -219,7 +222,8 @@ def coverage(session: Session, engagement_id: int) -> CoverageRead:
                 has_sigma=t.sigma_rule is not None,
             )
         )
-    tactics = list(dict.fromkeys(t.tactic for t in catalog.techniques))
+    cells += _chain_cells(session, engagement_id, {c.technique for c in cells})
+    tactics = list(dict.fromkeys(c.tactic for c in cells))
     return CoverageRead(
         engagement_id=engagement_id,
         tactics=tactics,
@@ -227,6 +231,44 @@ def coverage(session: Session, engagement_id: int) -> CoverageRead:
         exercised_techniques=sum(1 for c in cells if c.exercised),
         total_techniques=len(cells),
     )
+
+
+def _chain_cells(session: Session, engagement_id: int, known: set[str]) -> list[CoverageCell]:
+    """Heatmap cells for M8 chain techniques not already in the detection catalog.
+
+    `exercised` counts emulated runs of a stage with that technique; `detection_ready` means
+    the stage cites at least one identity detection that exists in the fixture.
+    """
+    detections = identity.load_detections().by_id()
+    runs = session.exec(select(ChainRun).where(ChainRun.engagement_id == engagement_id)).all()
+    by_tech: dict[str, list[ChainStage]] = {}
+    for chain in load_chains().chains:
+        for st in chain.stages:
+            if st.attack_id not in known:
+                by_tech.setdefault(st.attack_id, []).append(st)
+    cells = []
+    for tid, stages in by_tech.items():
+        name, tactic = ATTACK_REFERENCE.get(tid, (stages[0].name, "unknown"))
+        cited = {d for st in stages for d in st.detection_ids if d in detections}
+        exercised = sum(
+            1
+            for r in runs
+            for st in r.stages_json
+            if st.get("attack_id") == tid and st.get("executed")
+        )
+        cells.append(
+            CoverageCell(
+                technique=tid,
+                name=name,
+                tactic=tactic,
+                jackal_module="killchain",
+                detectability="emulated",
+                exercised=exercised,
+                detection_ready=bool(cited),
+                has_sigma=any(detections[d].sigma_rule is not None for d in cited),
+            )
+        )
+    return cells
 
 
 # --- trainer ---------------------------------------------------------------

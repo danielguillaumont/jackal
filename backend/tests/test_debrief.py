@@ -26,9 +26,10 @@ REQUIRED_SECTIONS = [
     "## 4. Findings",
     "## 5. Prioritized remediation",
     "## 6. ATT&CK coverage",
-    "## 7. Open-source exposure",
-    "## 8. Audit integrity",
-    "## 9. Safety statement",
+    "## 7. Identity attack chains (emulated)",
+    "## 8. Open-source exposure",
+    "## 9. Audit integrity",
+    "## 10. Safety statement",
 ]
 
 
@@ -253,3 +254,112 @@ def test_backdated_events_only_through_service(session: Session) -> None:
     c = session.exec(select(Campaign).where(Campaign.engagement_id == eid)).first()
     assert c is not None and c.launched_at is not None
     assert c.launched_at < utcnow() - timedelta(hours=1)
+
+
+# --- M8: audience variants + identity chains ---------------------------------
+
+
+def _chain(client: TestClient, users: Users, world: World, chain_id: str = "chain-aitm") -> None:
+    r = client.post(
+        f"/killchain/chains/{chain_id}/run",
+        json={"target_id": world.in_scope_id},
+        headers=users.headers("operator"),
+    )
+    assert r.status_code == 200, r.text
+
+
+def _generate(client: TestClient, users: Users, world: World) -> dict:  # type: ignore[type-arg]
+    r = client.post(f"/engagements/{world.engagement_id}/debriefs", headers=users.headers("lead"))
+    assert r.status_code == 201, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+def test_technical_report_covers_emulated_chains(
+    client: TestClient, users: Users, world: World
+) -> None:
+    _launched_with_history(client, users, world)
+    _chain(client, users, world)
+    body = _generate(client, users, world)
+    md = body["markdown"]
+    assert "### AiTM Session Theft" in md and "```kql" in md and "det-token-replay" in md
+    assert "**not detected**" not in md
+    titles = {f["title"]: f for f in body["report"]["findings"]}
+    assert titles["Emulated identity attacks were detected"]["severity"] == "positive"
+    assert titles["Chain stages cite undefined detections"]["evidence"] == ["det-newdomain-click"]
+    summary = body["report"]["executive_summary"]
+    assert any("identity attack chain(s) were emulated" in p for p in summary)
+
+
+def test_executive_variant_is_brief_and_non_technical(
+    client: TestClient, users: Users, world: World
+) -> None:
+    _launched_with_history(client, users, world)
+    _chain(client, users, world)
+    rid = _generate(client, users, world)["id"]
+    md = client.get(
+        f"/debriefs/{rid}/report.md?audience=executive", headers=users.headers("observer")
+    ).text
+    headings = ("# Executive briefing", "## Top risks", "## Recommended actions", "## Assurance")
+    for heading in headings:
+        assert heading in md
+    assert "```" not in md and "logsource:" not in md and "T1557" not in md
+    assert "Identity stages caught" in md
+
+
+def test_legal_variant_cites_commission_and_audit_chain_hash(
+    client: TestClient, users: Users, world: World, session: Session
+) -> None:
+    _launched_with_history(client, users, world)
+    _chain(client, users, world)
+    body = _generate(client, users, world)
+    md = client.get(
+        f"/debriefs/{body['id']}/report.md?audience=legal", headers=users.headers("observer")
+    ).text
+    report = body["report"]
+    assert report["commission"]["signature_hash"] in md
+    assert f"Commission reference | #{world.commission_id}" in md
+    assert report["integrity"]["chain_head"] in md  # full audit-chain head hash
+    assert "No real credentials. Business hours only." in md  # RoE text as signed
+    assert f"/engagements/{world.engagement_id}/audit/verify" in md
+    assert "Emulated identity attack chain" in md and "Simulated email campaign" in md
+
+
+def test_variant_hashes_are_recorded_in_the_audit_chain(
+    client: TestClient, users: Users, world: World, session: Session
+) -> None:
+    _launched_with_history(client, users, world)
+    body = _generate(client, users, world)
+    ev = session.exec(select(AuditEvent).where(AuditEvent.action == "debrief.generated")).one()
+    assert ev.payload_json["variants"] == body["variants"]
+    assert body["variants"]["technical"] == body["sha256"]
+    for audience in ("technical", "executive", "legal"):
+        r = client.get(
+            f"/debriefs/{body['id']}/report.md?audience={audience}",
+            headers=users.headers("lead"),
+        )
+        digest = hashlib.sha256(r.text.encode()).hexdigest()
+        assert digest == r.headers["x-report-sha256"] == ev.payload_json["variants"][audience]
+        p = client.get(
+            f"/debriefs/{body['id']}/report.pdf?audience={audience}",
+            headers=users.headers("lead"),
+        )
+        assert p.content.startswith(b"%PDF-") and audience in p.headers["content-disposition"]
+        assert len(p.content) > 1000
+
+
+def test_unknown_audience_is_rejected(client: TestClient, users: Users, world: World) -> None:
+    rid = _generate(client, users, world)["id"]
+    r = client.get(f"/debriefs/{rid}/report.md?audience=press", headers=users.headers("lead"))
+    assert r.status_code == 422
+
+
+def test_all_pdf_variants_are_structurally_valid(session: Session) -> None:
+    report = builder.build(session, _seeded(session), utcnow(), None)
+    for audience in ("technical", "executive", "legal"):
+        data = pdf.render(report, audience)  # type: ignore[arg-type]
+        assert data.startswith(b"%PDF-1.4") and data.rstrip().endswith(b"%%EOF")
+        xref_at = int(re.search(rb"startxref\n(\d+)", data).group(1))  # type: ignore[union-attr]
+        entries = re.findall(rb"(\d{10}) 00000 n ", data[xref_at:])
+        for n, off in enumerate(entries, start=1):
+            assert data[int(off) :].startswith(f"{n} 0 obj".encode())
+        assert report.engagement.name in _pdf_text(data)

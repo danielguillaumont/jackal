@@ -11,7 +11,7 @@ import zlib
 from dataclasses import dataclass, field
 
 from app.modules.debrief.markdown import SEVERITY_LABEL, mins, pct, when
-from app.modules.debrief.schemas import DebriefContent
+from app.modules.debrief.schemas import AUDIENCES, Audience, DebriefContent
 
 PAGE_W, PAGE_H = 595.28, 841.89  # A4 in points
 MARGIN = 50.0
@@ -285,13 +285,12 @@ def _heatmap(doc: PdfDocument, r: DebriefContent) -> None:
     )
 
 
-def render(r: DebriefContent) -> bytes:
-    m = r.metrics
+def _start(r: DebriefContent, kicker: str) -> PdfDocument:
     doc = PdfDocument(
-        title=f"Debrief — {r.engagement.name}",
-        footer=f"Jackal debrief · {r.engagement.name} · CONFIDENTIAL",
+        title=f"{kicker.title()} — {r.engagement.name}",
+        footer=f"Jackal · {kicker.lower()} · {r.engagement.name} · CONFIDENTIAL",
     )
-    doc.paragraph("JACKAL · ENGAGEMENT DEBRIEF", size=8, font="bold", color=BRASS, after=2)
+    doc.paragraph(f"JACKAL · {kicker.upper()}", size=8, font="bold", color=BRASS, after=2)
     doc.heading(r.engagement.name, level=0)
     doc.paragraph(
         f"Client: {r.engagement.client_name}    Generated: {when(r.generated_at)}"
@@ -300,6 +299,12 @@ def render(r: DebriefContent) -> bytes:
         color=MUTED,
     )
     doc.line()
+    return doc
+
+
+def _technical(r: DebriefContent) -> bytes:
+    m = r.metrics
+    doc = _start(r, "engagement debrief")
 
     doc.heading("1. Executive summary")
     for p in r.executive_summary:
@@ -409,7 +414,9 @@ def render(r: DebriefContent) -> bytes:
     doc.heading("6. ATT&CK coverage", keep=_heatmap_height(r))
     _heatmap(doc, r)
 
-    doc.heading("7. Open-source exposure")
+    _chains(doc, r, 7)
+
+    doc.heading("8. Open-source exposure")
     if r.exposure:
         doc.table(
             ["Target", "Dossier items", "Exposure score"],
@@ -421,7 +428,7 @@ def render(r: DebriefContent) -> bytes:
 
     i = r.integrity
     chain_result = "verified intact" if i.chain_valid else f"BROKEN at #{i.first_break_id}"
-    doc.heading("8. Audit integrity")
+    doc.heading("9. Audit integrity")
     doc.table(
         ["Check", "Result"],
         [
@@ -437,7 +444,194 @@ def render(r: DebriefContent) -> bytes:
         [1, 3],
     )
 
-    doc.heading("9. Safety statement")
+    doc.heading("10. Safety statement")
     for s in r.safety_statement:
         doc.paragraph(s, size=9, bullet="•", after=3)
     return doc.to_bytes()
+
+
+def _chains(doc: PdfDocument, r: DebriefContent, n: int) -> None:
+    doc.heading(f"{n}. Identity attack chains (emulated)")
+    if not r.chains:
+        doc.paragraph("No identity attack chain was run in this engagement.")
+        return
+    doc.paragraph(
+        "Emulated stages performed no attack (no proxy, token, cookie, device code or consent; no "
+        "tenant contact). They appended synthetic events to a local log store that the identity "
+        "detections ran against.",
+        size=9,
+        color=MUTED,
+    )
+    for run in r.chains:
+        doc.heading(f"{run.chain_name} — run #{run.run_id} against {run.target_name}", level=2)
+        doc.table(
+            ["#", "Technique", "Stage", "Mode", "Caught by"],
+            [
+                [
+                    str(st.order),
+                    st.attack_id,
+                    st.name,
+                    "emulated" if st.emulated else "benign (not run here)",
+                    ", ".join(st.caught_by) or ("—" if not st.emulated else "NOT DETECTED"),
+                ]
+                for st in run.stages
+            ],
+            [0.3, 1, 2.2, 1.3, 2.4],
+        )
+    if r.identity_detections:
+        doc.heading("Identity detections", level=2)
+        doc.table(
+            ["Detection", "Entra ID Protection risk", "Sigma", "Fired on"],
+            [
+                [
+                    f"{d.id} — {d.name}",
+                    ", ".join(d.entra_risks) or "—",
+                    "yes" if d.has_sigma else "KQL only",
+                    f"{d.fired_events} event(s)",
+                ]
+                for d in r.identity_detections
+            ],
+            [3, 2.2, 0.8, 0.9],
+        )
+
+
+def _executive(r: DebriefContent) -> bytes:
+    m = r.metrics
+    doc = _start(r, "executive briefing")
+    doc.heading("Summary")
+    for p in r.executive_summary:
+        doc.paragraph(p)
+    total = sum(len(run.emulated_stages) for run in r.chains)
+    caught = sum(1 for run in r.chains for st in run.emulated_stages if st.caught_by)
+    doc.heading("Headline numbers")
+    doc.table(
+        ["Click rate", "Report rate", "First report", "Trainer pass", "Identity stages caught"],
+        [
+            [
+                pct(m.click_rate),
+                pct(m.report_rate),
+                mins(m.minutes_to_first_report),
+                pct(m.trainer_pass_rate),
+                f"{caught} / {total}" if total else "—",
+            ]
+        ],
+        [1, 1, 1, 1, 1.4],
+    )
+    doc.heading("Top risks")
+    risks = [f for f in r.findings if f.severity != "positive"][:5]
+    for f in risks:
+        doc.paragraph(
+            f"{f.title}  [{SEVERITY_LABEL[f.severity]}]",
+            size=10,
+            font="bold",
+            color=SEVERITY_RGB[f.severity],
+            after=1,
+        )
+        doc.paragraph(f.detail, size=9.5, after=5)
+    if not risks:
+        doc.paragraph("None identified.")
+    doc.heading("Recommended actions")
+    if r.remediation:
+        doc.table(
+            ["#", "Action", "Owner"],
+            [[str(x.priority), x.action, x.owner] for x in r.remediation[:5]],
+            [0.3, 4.5, 1.2],
+        )
+    else:
+        doc.paragraph("No action required.")
+    doc.heading("Assurance")
+    doc.paragraph(
+        f"All activity ran under a signed Commission; the audit log holds "
+        f"{r.integrity.audit_events} hash-chained events and "
+        + ("verifies intact." if r.integrity.chain_valid else "FAILED verification.")
+        + " No credentials were collected, no real person's likeness was synthesized, and every "
+        "identity attack stage was emulated."
+    )
+    return doc.to_bytes()
+
+
+def _legal(r: DebriefContent) -> bytes:
+    c, i = r.commission, r.integrity
+    doc = _start(r, "authorization & assurance statement")
+    doc.heading("1. Authority")
+    if c is None:
+        doc.paragraph("No Commission was recorded. No operational activity was authorized.")
+    else:
+        doc.table(
+            ["Field", "Value"],
+            [
+                ["Commission reference", f"#{c.id}"],
+                ["Status at report time", c.status],
+                ["Signed by", c.signed_by or "—"],
+                ["Signature (HMAC-SHA256)", c.signature_hash or "—"],
+                ["Authorized window", f"{when(c.valid_from)} – {when(c.valid_to)}"],
+                ["Authorized channels", ", ".join(c.channels)],
+                ["Targets on the allowlist", str(c.targets_in_scope)],
+                ["Kill switch", "ENGAGED" if c.kill_switch_engaged else "not engaged"],
+            ],
+            [1.3, 3],
+        )
+        if c.summary:
+            doc.paragraph(f"Scope. {c.summary}", size=9)
+        for x in c.exclusions:
+            doc.paragraph(f"Excluded: {x}", size=9, bullet="•", after=1)
+        if c.roe_text:
+            doc.heading("Rules of engagement (as signed)", level=2)
+            for line in c.roe_text.splitlines():
+                doc.paragraph(line, size=9, color=MUTED, after=1)
+    doc.heading("2. Activity performed under this authority")
+    rows = [
+        [f"Simulated {x.channel} campaign", x.name, when(x.launched_at), f"{x.sent} delivered"]
+        for x in r.campaigns
+    ] + [
+        [
+            "Emulated identity attack chain",
+            f"{run.chain_name} against {run.target_name}",
+            when(run.created_at),
+            f"{len(run.emulated_stages)} emulated stage(s)",
+        ]
+        for run in r.chains
+    ]
+    if rows:
+        doc.table(["Activity", "Detail", "When", "Volume"], rows, [1.6, 2.4, 1.4, 1.2])
+    else:
+        doc.paragraph("None.")
+    doc.heading("3. Controls that held")
+    doc.paragraph(
+        f"The authorization gate refused {i.gate_refusals} action(s) outside the Commission.",
+        bullet="•",
+        size=9,
+        after=2,
+    )
+    for s in r.safety_statement:
+        doc.paragraph(s, size=9, bullet="•", after=2)
+    doc.heading("4. Audit trail and verification")
+    doc.table(
+        ["Check", "Result"],
+        [
+            ["Audit events recorded", str(i.audit_events)],
+            [
+                "Hash chain",
+                "verified intact" if i.chain_valid else f"BROKEN at event #{i.first_break_id}",
+            ],
+            ["Audit-chain head (SHA-256)", i.chain_head or "—"],
+        ],
+        [1.3, 3],
+    )
+    doc.paragraph(
+        f"To verify independently: recompute the chain with GET /engagements/{r.engagement.id}"
+        "/audit/verify, confirm the head hash above, and match this document's Markdown SHA-256 "
+        "against the debrief.generated audit event that records it.",
+        size=9,
+        color=MUTED,
+    )
+    return doc.to_bytes()
+
+
+PDF_RENDERERS = {"technical": _technical, "executive": _executive, "legal": _legal}
+
+
+def render(r: DebriefContent, audience: Audience = "technical") -> bytes:
+    if audience not in AUDIENCES:
+        raise ValueError(f"unknown audience {audience!r}")
+    return PDF_RENDERERS[audience](r)

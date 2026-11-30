@@ -1,4 +1,4 @@
-// Step 5 — Bianca, the purple mirror: every red action beside the telemetry, Sigma rule and
+// Step 6 — Bianca, the purple mirror: every red action beside the telemetry, Sigma rule and
 // awareness lesson that would catch it; the engagement's ATT&CK coverage; and the transcript-only
 // vishing detection trainer.
 
@@ -7,6 +7,7 @@ import {
   api,
   type Campaign,
   type Coverage,
+  type IdentityPanel,
   type Mirror,
   type MirrorRow,
   type QuizResult,
@@ -22,6 +23,7 @@ const DETECTABILITY_TONE: Record<string, "good" | "warn" | "neutral"> = {
   "log-based": "good",
   "exposure-monitoring": "warn",
   "out-of-band": "neutral",
+  emulated: "warn",
 };
 
 function heat(n: number): string {
@@ -35,9 +37,9 @@ function Heatmap({ coverage }: { coverage: Coverage }) {
   return (
     <Card
       title="ATT&CK coverage"
-      subtitle={`${coverage.exercised_techniques} of ${coverage.total_techniques} catalogued techniques exercised this engagement. Shade = times exercised; ring = detection artifact generated.`}
+      subtitle={`${coverage.exercised_techniques} of ${coverage.total_techniques} techniques exercised this engagement (catalog + emulated identity chains). Shade = times exercised; ring = detection ready; ◆ = emulated kill-chain stage.`}
     >
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
         {coverage.tactics.map((tactic) => (
           <div key={tactic}>
             <h3 className="mb-2 font-mono text-[11px] uppercase tracking-wider text-paper-500">{tactic}</h3>
@@ -53,7 +55,10 @@ function Heatmap({ coverage }: { coverage: Coverage }) {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono">{c.technique}</span>
+                      <span className="font-mono">
+                        {c.technique}
+                        {c.detectability === "emulated" && <span className="ml-1 text-amber-300">◆</span>}
+                      </span>
                       <span className="font-mono">{c.exercised}</span>
                     </div>
                     <div className="truncate opacity-80">{c.name}</div>
@@ -332,19 +337,58 @@ function Trainer({ engagementId, onScored }: { engagementId: number; onScored: (
   );
 }
 
+function IdentityCard({ panel }: { panel: IdentityPanel }) {
+  return (
+    <Card
+      title="Identity detections"
+      subtitle={`Evaluated locally over ${panel.events} synthetic Entra ID / M365 log event(s). Run a chain in the Kill Chain step to exercise them.`}
+    >
+      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        {panel.detections.map(({ detection: d, fired_event_ids }) => (
+          <div
+            key={d.id}
+            className={`rounded border p-2 text-xs ${
+              fired_event_ids.length ? "border-sky-500/70 bg-blue-team/15" : "border-ink-700"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-medium text-paper-100">{d.name}</span>
+              <Badge tone={fired_event_ids.length ? "blue" : "neutral"}>
+                {fired_event_ids.length ? `fired ×${fired_event_ids.length}` : "quiet"}
+              </Badge>
+            </div>
+            <div className="mt-1 font-mono text-[10px] text-paper-500">
+              {d.id} · {d.sigma_yaml ? "KQL + Sigma" : "KQL"}
+            </div>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {d.entra_id_protection_risk.map((r) => (
+                <span key={r} className="rounded bg-ink-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                  {r}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 export default function Bianca() {
   const { engagement } = useSession();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const [identity, setIdentity] = useState<IdentityPanel | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!engagement) return;
-    Promise.all([api.campaigns(engagement.id), api.coverage(engagement.id)])
-      .then(([c, cov]) => {
+    Promise.all([api.campaigns(engagement.id), api.coverage(engagement.id), api.identityPanel(engagement.id)])
+      .then(([c, cov, idp]) => {
         setCampaigns(c);
         setCoverage(cov);
+        setIdentity(idp);
         setSelected((s) => s ?? c.find((x) => x.status !== "draft")?.id ?? c[0]?.id ?? null);
       })
       .catch(() => undefined);
@@ -364,6 +408,7 @@ export default function Bianca() {
         </p>
       </div>
       {coverage && <Heatmap coverage={coverage} />}
+      {identity && <IdentityCard panel={identity} />}
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <Card title="Campaigns">
           {campaigns.length === 0 ? (

@@ -23,11 +23,14 @@ from app.models.engagement import Commission
 from app.models.enums import CommissionStatus
 from app.models.user import User
 from app.modules.approach import service as approach
+from app.modules.bianca import identity
 from app.modules.bianca import service as bianca
 from app.modules.bianca.catalog import load_catalog
 from app.modules.commission import service as commission
 from app.modules.debrief.schemas import (
     CampaignMetrics,
+    ChainRunSummary,
+    ChainStageOutcome,
     CommissionSummary,
     DebriefContent,
     DepartmentMetrics,
@@ -36,9 +39,12 @@ from app.modules.debrief.schemas import (
     ExposureRow,
     Finding,
     FunnelMetrics,
+    IdentityDetectionSummary,
     Integrity,
     Remediation,
 )
+from app.modules.killchain import service as killchain
+from app.modules.killchain.chains import load_chains
 from app.modules.norman import service as norman
 
 LAUNCHED = (CampaignStatus.active, CampaignStatus.completed)
@@ -52,6 +58,9 @@ SAFETY_STATEMENT = [
     "The vishing trainer used fictional, annotated transcripts only.",
     "All personas were fictional. Every operational action was checked against the signed "
     "Commission and recorded in a hash-chained audit log.",
+    "Every identity attack-chain stage (AiTM, token replay, device-code, consent) was emulated: "
+    "no proxy was stood up, no token, cookie or device code was obtained, and no tenant or "
+    "identity provider was contacted. Detections ran against synthetic log events only.",
 ]
 
 
@@ -136,6 +145,7 @@ def _commission_summary(session: Session, engagement_id: int) -> CommissionSumma
         summary=str(scope.get("summary", "")),
         objectives=[str(x) for x in scope.get("objectives", [])],
         exclusions=[str(x) for x in scope.get("exclusions", [])],
+        roe_text=c.roe_text,
     )
 
 
@@ -192,6 +202,56 @@ def _integrity(session: Session, engagement_id: int) -> Integrity:
     )
 
 
+def _chain_runs(session: Session, engagement_id: int) -> list[ChainRunSummary]:
+    known = identity.load_detections().by_id()
+    by_chain = load_chains().by_id()
+    out = []
+    for run in reversed(killchain.list_runs(session, engagement_id)):  # oldest first
+        read = killchain.to_run_read(session, run)
+        chain = by_chain.get(run.chain_id)
+        cited = {st.order: st.detection_ids for st in chain.stages} if chain else {}
+        out.append(
+            ChainRunSummary(
+                run_id=read.id,
+                chain_id=read.chain_id,
+                chain_name=read.chain_name,
+                target_name=read.target_name,
+                created_at=read.created_at,
+                mode=read.mode,
+                events_appended=read.events_appended,
+                stages=[
+                    ChainStageOutcome(
+                        order=st.order,
+                        name=st.name,
+                        attack_id=st.attack_id,
+                        emulated=st.emulated,
+                        executed=st.executed,
+                        detections=cited.get(st.order, []),
+                        unresolved=[d for d in cited.get(st.order, []) if d not in known],
+                        caught_by=st.caught_by,
+                    )
+                    for st in read.stages
+                ],
+            )
+        )
+    return out
+
+
+def _identity_detections(session: Session, engagement_id: int) -> list[IdentityDetectionSummary]:
+    panel = killchain.identity_panel(session, engagement_id)
+    return [
+        IdentityDetectionSummary(
+            id=d.detection.id,
+            name=d.detection.name,
+            entra_risks=d.detection.entra_id_protection_risk,
+            kql=d.detection.kql,
+            has_sigma=d.detection.sigma_yaml is not None,
+            fired_events=len(d.fired_event_ids),
+        )
+        for d in panel.detections
+    ]
+
+
 def _pct(x: float) -> str:
     return f"{round(x * 100)}%"
 
@@ -203,6 +263,7 @@ def _findings(
     exposure: list[ExposureRow],
     integrity: Integrity,
     coverage_gaps: list[tuple[str, str, str]],
+    chains: list[ChainRunSummary],
 ) -> list[Finding]:
     found: list[Finding] = []
 
@@ -331,6 +392,40 @@ def _findings(
                 [],
                 [],
             )
+    if chains:
+        missed = [(r, st) for r in chains for st in r.emulated_stages if not st.caught_by]
+        total = sum(len(r.emulated_stages) for r in chains)
+        if missed:
+            add(
+                "Emulated identity attack stages went undetected",
+                "high",
+                f"{len(missed)} of {total} emulated identity-attack stages produced no firing "
+                "detection. A real token-theft chain would progress unseen at these steps.",
+                [f"{r.chain_name} · stage {st.order} {st.attack_id} {st.name}" for r, st in missed],
+                sorted({st.attack_id for _, st in missed}),
+            )
+        else:
+            add(
+                "Emulated identity attacks were detected",
+                "positive",
+                f"All {total} emulated identity-attack stages were caught by at least one "
+                "identity detection in the synthetic log store.",
+                [
+                    f"{r.chain_name}: {len(r.emulated_stages)} emulated stage(s) caught"
+                    for r in chains
+                ],
+                [],
+            )
+        unresolved = sorted({u for r in chains for st in r.stages for u in st.unresolved})
+        if unresolved:
+            add(
+                "Chain stages cite undefined detections",
+                "low",
+                "Some chain stages reference detection ids that the identity detection set does "
+                "not define, so those steps have no blue-side mirror yet.",
+                unresolved,
+                [],
+            )
     if integrity.gate_refusals:
         add(
             "Authorization controls held",
@@ -384,6 +479,16 @@ REMEDIATION_PLAYBOOK: dict[str, tuple[str, str]] = {
         "Review public bios and directory pages of finance and executive-support staff; "
         "brief them on the pretexts their exposure enables.",
     ),
+    "Emulated identity attack stages went undetected": (
+        "SOC",
+        "Deploy the identity hunts (KQL) for the undetected stages and enable risk-based "
+        "Conditional Access on Entra ID Protection risk events.",
+    ),
+    "Chain stages cite undefined detections": (
+        "Detection engineering",
+        "Author and validate the missing identity detections, then rerun the emulated chain "
+        "to confirm each stage is caught.",
+    ),
     "Vishing tells were often missed": (
         "Finance controls",
         "Enforce callback-on-known-number for any payment or credential request by phone, "
@@ -413,7 +518,12 @@ def _remediation(findings: list[Finding]) -> list[Remediation]:
 
 
 def _executive_summary(
-    name: str, client: str, m: EngagementMetrics, findings: list[Finding], integ: Integrity
+    name: str,
+    client: str,
+    m: EngagementMetrics,
+    findings: list[Finding],
+    integ: Integrity,
+    chains: list[ChainRunSummary],
 ) -> list[str]:
     risks = [f for f in findings if f.severity in ("high", "medium")]
     positives = [f for f in findings if f.severity == "positive"]
@@ -430,6 +540,14 @@ def _executive_summary(
         paras.append(
             f"{_pct(m.click_rate)} of recipients clicked the simulated lure and "
             f"{_pct(m.report_rate)} reported it{tail}"
+        )
+    if chains:
+        total = sum(len(r.emulated_stages) for r in chains)
+        caught = sum(1 for r in chains for st in r.emulated_stages if st.caught_by)
+        paras.append(
+            f"{len(chains)} identity attack chain(s) were emulated — no real token, tenant or "
+            f"identity provider was involved — and {caught} of {total} emulated stages were "
+            "caught by identity detections."
         )
     if risks:
         paras.append(
@@ -504,7 +622,8 @@ def build(
     )
     departments = _departments(session, engagement_id, campaigns, events)
     integrity = _integrity(session, engagement_id)
-    findings = _findings(metrics, per_campaign, departments, exposure, integrity, gaps)
+    chains = _chain_runs(session, engagement_id)
+    findings = _findings(metrics, per_campaign, departments, exposure, integrity, gaps, chains)
 
     return DebriefContent(
         engagement=EngagementInfo(
@@ -514,7 +633,7 @@ def build(
         generated_by=actor.display_name if actor else None,
         commission=_commission_summary(session, engagement_id),
         executive_summary=_executive_summary(
-            eng.name, eng.client_name, metrics, findings, integrity
+            eng.name, eng.client_name, metrics, findings, integrity, chains
         ),
         metrics=metrics,
         campaigns=per_campaign,
@@ -525,4 +644,6 @@ def build(
         exposure=exposure,
         integrity=integrity,
         safety_statement=SAFETY_STATEMENT,
+        chains=chains,
+        identity_detections=_identity_detections(session, engagement_id) if chains else [],
     )

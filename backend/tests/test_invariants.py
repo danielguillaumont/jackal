@@ -54,12 +54,21 @@ def _campaign_launch(c: TestClient, u: Users, w: World, target_id: int, cid: int
     return c.post(f"/norman/campaigns/{cid}/launch", headers=u.headers("operator"))
 
 
+def _chain_run(c: TestClient, u: Users, w: World, target_id: int, _: Any) -> Response:
+    return c.post(
+        "/killchain/chains/chain-aitm/run",
+        json={"target_id": target_id},
+        headers=u.headers("operator"),
+    )
+
+
 OPERATIONAL_CASES: dict[tuple[str, str], OpCase] = {
     ("post", "/gate/check"): OpCase(_gate_check),
     ("post", "/targets/{target_id}/collect"): OpCase(_osint_collect),
     ("post", "/norman/campaigns/{campaign_id}/launch"): OpCase(
         _campaign_launch, prepare=_assemble_campaign
     ),
+    ("post", "/killchain/chains/{chain_id}/run"): OpCase(_chain_run),
 }
 
 

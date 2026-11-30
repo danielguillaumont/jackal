@@ -7,6 +7,16 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
   `fixtures/vishing_samples/` only by the maintainer, as consented or clearly synthetic recordings, with a
   `provenance.json` alongside (a test enforces this). Jackal will never generate audio itself (§2.2).
 - **Detection content** lives in `fixtures/detection_catalog.json` and is maintained there, not in code.
+- **`det-newdomain-click` is not defined.** `chain-aitm` stage 2 cites it, but `identity_detections.json`
+  has no such entry. The UI and debrief show it as an unresolved citation (a low finding) rather than
+  inventing one. The mail/proxy mirror for that step already exists in Bianca's catalog (T1566.002).
+- **`det-missing-deviceid` has no labelled positives** in `synthetic_signin_events.json`; it is tested as
+  quiet on the negatives and observed firing on AiTM events with an empty `DeviceDetail.deviceId`.
+- **Hosting-ASN watchlist.** `det-hosting-asn`'s KQL has a `<hosting_asns>` placeholder; the evaluator reads
+  `JACKAL_HOSTING_ASNS` (default `65001`, the fixtures' documentation-range stand-in).
+- **T1539** is listed in the addendum but no chain stage uses it, so it has no heatmap cell yet.
+- **Synthetic events name fixed fictional users.** Events are replayed verbatim from the fixture; the
+  commissioned target is recorded on the run. Per-target templating would need fixture changes.
 
 ## Deferred (out of scope for the demo)
 - **Real connectors.** SpiderFoot / BBOT / theHarvester / Burp adapters are interface stubs; the mock,
@@ -16,3 +26,5 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 - **Signing keys.** The commission HMAC key and JWT secret come from env vars; production would use a KMS/HSM
   and an asymmetric signature so the client can verify without the server secret.
 - **Real message delivery.** Norman records simulation stages; it does not send email/SMS or place calls.
+- **M8 roadmap:** ATT&CK Navigator layer export; optional local-LLM assist (gated, audited, simulation copy
+  only); AI red-teaming module (MITRE ATLAS) tracked separately.

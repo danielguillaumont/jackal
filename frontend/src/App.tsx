@@ -4,6 +4,7 @@ import Layout, { FLOW } from "./components/Layout";
 import Approach from "./routes/Approach";
 import Bianca from "./routes/Bianca";
 import Debrief from "./routes/Debrief";
+import KillChain from "./routes/KillChain";
 import CommissionView from "./routes/Commission";
 import Legend from "./routes/Legend";
 import Norman from "./routes/Norman";
@@ -16,6 +17,7 @@ const VIEWS: Record<string, ReactNode> = {
   "/approach": <Approach />,
   "/legend": <Legend />,
   "/norman": <Norman />,
+  "/killchain": <KillChain />,
   "/bianca": <Bianca />,
   "/debrief": <Debrief />,
 };
