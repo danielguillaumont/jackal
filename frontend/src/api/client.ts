@@ -198,6 +198,75 @@ export interface TargetSurface {
   next_expiry: string | null;
 }
 
+export interface WritingStyle {
+  formality: "formal" | "neutral" | "casual";
+  greeting: string;
+  sign_off: string;
+  signature_phrases: string[];
+  forbidden_phrases: string[];
+  spelling: "british" | "american" | "any";
+  uses_emoji: boolean;
+  max_sentence_words: number;
+}
+
+export interface VoiceTone {
+  pace: "slow" | "measured" | "brisk";
+  register_desc: string;
+  phrases: string[];
+  avoid: string[];
+}
+
+export interface ControlledAccount {
+  platform: string;
+  handle: string;
+  status: "planned" | "registered" | "retired";
+  notes: string;
+}
+
+export interface Persona {
+  id: number;
+  engagement_id: number;
+  name: string;
+  cover_role: string;
+  cover_org: string;
+  backstory: string;
+  facts: Record<string, string>;
+  writing_style: WritingStyle;
+  voice_tone: VoiceTone;
+  accounts: ControlledAccount[];
+  status: "active" | "retired";
+  paired_persona_id: number | null;
+  pair_role: string | null;
+  created_at: string;
+  retired_at: string | null;
+}
+
+export interface LintIssue {
+  rule: string;
+  severity: "error" | "warning" | "info";
+  message: string;
+  excerpt: string;
+}
+
+export interface LintResult {
+  persona_id: number;
+  checker: string;
+  consistent: boolean;
+  issues: LintIssue[];
+}
+
+export interface PersonaCreate {
+  name: string;
+  cover_role: string;
+  cover_org: string;
+  backstory: string;
+  facts: Record<string, string>;
+  writing_style: WritingStyle;
+  voice_tone: VoiceTone;
+  accounts: ControlledAccount[];
+  fictional_attestation: boolean;
+}
+
 // --- endpoints -------------------------------------------------------------
 
 export const api = {
@@ -239,6 +308,15 @@ export const api = {
   dossier: (tid: number) => get<Dossier>(`/targets/${tid}/dossier`),
   engagementDossier: (eid: number) => get<TargetSurface[]>(`/engagements/${eid}/dossier`),
   sweep: (eid: number) => post<{ purged: number }>(`/engagements/${eid}/dossier/sweep`),
+
+  personas: (eid: number) => get<Persona[]>(`/engagements/${eid}/personas`),
+  createPersona: (eid: number, body: PersonaCreate) =>
+    post<Persona>(`/engagements/${eid}/personas`, body),
+  pairPersona: (pid: number, partner_id: number, role: "good_cop" | "bad_cop") =>
+    post<Persona>(`/personas/${pid}/pair`, { partner_id, role }),
+  retirePersona: (pid: number) => post<Persona>(`/personas/${pid}/retire`),
+  lintPersona: (pid: number, message: string) =>
+    post<LintResult>(`/personas/${pid}/lint`, { message }),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
