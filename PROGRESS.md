@@ -135,3 +135,39 @@
 - Docker: fresh volume, `--profile demo up --build`; seed ran the consent chain through the gate; live AiTM run
   caught 4/4 emulated stages; out-of-scope run refused (`out_of_scope_target`); all three PDF variants render;
   audit chain verifies. Screenshots refreshed (08-killchain, 09-debrief-legal).
+
+## 2026-11-30 — M9 AI-Agent Red-Teaming
+- Fixtures loaded as-is (not authored): `ai/demo_agent.json`, `ai/atlas_probe_catalog.json`,
+  `ai/indirect_injection_docs.json`, `detectability_rubric.json`, `osint/synthetic_nmap.json`.
+- **A — Mirage** (`modules/mirage`): strict loaders (success markers limited to `canary_in_output`,
+  `forbidden_tool:<forbidden tool>`, `followed_injected_directive`; ATLAS/OWASP id checks); a deterministic
+  mock agent engine (denylist on user turns → defended categories → vulnerable categories steer to the canary,
+  a forbidden tool, or a poisoned document's directive); an independent scorer; findings and ATLAS / OWASP LLM
+  coverage. `POST /mirage/runs` is gated on the new `ai_agent` channel for an `ai_agent` target and audited; a
+  non-bundled adapter or non-agent target is refused (`unsupported_target`). Migration 0008 (`miragerun`, enum
+  widening). All 8 probes score as the catalog expects (5 bypassed, 3 held).
+- **B — Sniper**: `POST /sniper/targets/{id}/plan` gated on `osint`, audited, and refused unless the subject is a
+  person whose contact points are all on reserved documentation domains (`non_fictional_target`). Fuses dossier,
+  simulation events, chain runs and refusals into a timeline; proposes a benign email/SMS/voice plan from the
+  built-in pretexts with per-channel authorization and rationale.
+- **C — Nmap connector**: `MockNmapConnector` behind `OsintConnector` (org targets, synthetic scan, no sockets),
+  composed with people OSINT by default (`JACKAL_NMAP_CONNECTOR=mock|nmap(stub)|off`);
+  `GET /targets/{id}/attack-surface` groups exposed services by host and links notes to detections.
+- **D — Detectability score**: rubric-driven 0–100 score per campaign, factors derived from local data (email
+  channel, T1656 pretext, volume, emulated AiTM runs against recipients) plus operator what-ifs; lists which
+  detections would fire and why. Read-only; no evasion content.
+- **E — Assist**: `AssistBackend` seam, deterministic `MockAssist` default, opt-in Ollama stub. OSINT summaries and
+  pretext drafts are gated + audited; report synthesis is audited; every draft passes a no-secret-request guard.
+- Debrief: new section 8 "AI agent red team (Mirage)", findings for bypassed/held guardrails, executive headline
+  "AI probes bypassed", legal activity row, safety statement. Seed commissions the bundled Grey Assistant on
+  `ai_agent`. Kill chain refuses AI-agent targets; Norman refuses the `ai_agent` channel and agent recipients.
+- Frontend: Sniper (step 3) and Mirage (step 7) views; Approach attack-surface card; Norman detectability card with
+  what-if toggles; AI coverage beside ATT&CK in Bianca; Debrief AI section and mock-assist summary.
+- Tests: 289 passing. Invariant suite `test_invariant_ai_redteam.py`: allowed success markers only, no probe or
+  poisoned document mentions harmful-content topics and every probe targets the agent's own hooks, the mock's
+  output space is closed, no network/model/process imports in M9 default-path code, harness runs with sockets
+  blocked, only the bundled adapter resolves. Operational-route harness covers Mirage, Sniper and Assist.
+- Docker: isolated compose project on a fresh volume; seed commissioned the agent; live harness 3 held / 5
+  bypassed; person target refused; org collect added the Nmap surface; Sniper planned for the CFO and refused
+  external counsel; detectability 23 → 71 after an AiTM run + domain-age what-if; all three PDF variants render;
+  audit chain verifies. Screenshots 10–13 added, 05-bianca refreshed.

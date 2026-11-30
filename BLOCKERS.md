@@ -18,6 +18,14 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 - **Synthetic events name fixed fictional users.** Events are replayed verbatim from the fixture; the
   commissioned target is recorded on the run. Per-target templating would need fixture changes.
 
+- **M9 rubric cites detections that are not defined.** `detectability_rubric.json` references
+  `det-lookalike-domain`, `det-impersonation` and `det-newdomain-click`, which no detection fixture defines; the
+  score lists them as unresolved rather than inventing them. `det-token-replay` and `det-hosting-asn` resolve.
+- **Detectability factors Jackal cannot observe** (sending-domain age, look-alike infrastructure, target MFA
+  posture) are operator what-ifs; Jackal registers no domains and queries no tenant.
+- **No probe uses `followed_injected_directive`** as its marker; the scorer supports it and a test covers it.
+- **Existing demo volumes** predate the seeded AI-agent target: `make reset && make demo` to pick it up.
+
 ## Deferred (out of scope for the demo)
 - **Real connectors.** SpiderFoot / BBOT / theHarvester / Burp adapters are interface stubs; the mock,
   fixture-backed connectors are the default so the demo makes no external calls.
@@ -26,5 +34,6 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 - **Signing keys.** The commission HMAC key and JWT secret come from env vars; production would use a KMS/HSM
   and an asymmetric signature so the client can verify without the server secret.
 - **Real message delivery.** Norman records simulation stages; it does not send email/SMS or place calls.
-- **M8 roadmap:** ATT&CK Navigator layer export; optional local-LLM assist (gated, audited, simulation copy
-  only); AI red-teaming module (MITRE ATLAS) tracked separately.
+- **Roadmap:** ATT&CK Navigator + ATLAS layer export; a real local-LLM (Ollama) adapter for the assist and the
+  Mirage harness (opt-in, authorized-target only — stubs exist); more probe transforms (translation, token
+  smuggling); a real Nmap adapter (stub exists, env-gated, never a broader network-pentest capability).
