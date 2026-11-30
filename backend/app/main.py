@@ -14,6 +14,7 @@ from app.api import (
     debrief,
     engagements,
     health,
+    killchain,
     legend,
     norman,
 )
@@ -29,6 +30,7 @@ ROUTERS = (
     approach,
     legend,
     norman,
+    killchain,
     bianca,
     debrief,
 )

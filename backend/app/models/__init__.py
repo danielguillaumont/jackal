@@ -6,12 +6,14 @@ from app.models.debrief import DebriefReport
 from app.models.detection import DetectionArtifact, TrainerAttempt
 from app.models.dossier import DossierItem
 from app.models.engagement import Commission, Engagement, Target
+from app.models.killchain import ChainRun, SyntheticLogEvent
 from app.models.persona import Persona
 from app.models.user import User
 
 __all__ = [
     "AuditEvent",
     "Campaign",
+    "ChainRun",
     "DossierItem",
     "Persona",
     "PretextTemplate",
@@ -20,6 +22,7 @@ __all__ = [
     "DebriefReport",
     "DetectionArtifact",
     "Engagement",
+    "SyntheticLogEvent",
     "Target",
     "TrainerAttempt",
     "User",

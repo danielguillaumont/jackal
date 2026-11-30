@@ -40,6 +40,14 @@ class Settings:
             "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8080"
         ).split(",")
     )
+    # Watchlist of hosting/VPS ASNs for the `det-hosting-asn` identity detection (its KQL leaves
+    # `<hosting_asns>` for the tenant to fill). The default is the stand-in "hosting" ASN used by
+    # the synthetic fixtures; set real values per engagement.
+    hosting_asns: list[int] = field(
+        default_factory=lambda: [
+            int(x) for x in _env("JACKAL_HOSTING_ASNS", "65001").split(",") if x.strip()
+        ]
+    )
 
 
 def get_settings() -> Settings:
