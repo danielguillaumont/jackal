@@ -1,30 +1,204 @@
 // Typed REST client for the Jackal API. All calls go through /api (proxied to the backend).
 
 export const API_BASE = "/api";
+const TOKEN_KEY = "jackal.token";
+
+let token: string | null = null;
+try {
+  token = localStorage.getItem(TOKEN_KEY);
+} catch {
+  token = null;
+}
+
+export function setToken(value: string | null): void {
+  token = value;
+  try {
+    if (value) localStorage.setItem(TOKEN_KEY, value);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage unavailable: keep the token in memory only */
+  }
+}
+
+export function getToken(): string | null {
+  return token;
+}
+
+/** The machine-readable refusal the authorization gate returns with a 403. */
+export interface GateRefusal {
+  reason:
+    | "no_active_commission"
+    | "out_of_scope_target"
+    | "channel_not_authorized"
+    | "window_expired"
+    | "kill_switch";
+  message: string;
+  target_id: number;
+  channel: string;
+  action: string;
+  audit_event_id: number | null;
+}
 
 export class ApiError extends Error {
   status: number;
   detail: unknown;
   constructor(status: number, detail: unknown) {
-    super(typeof detail === "string" ? detail : `HTTP ${status}`);
+    super(ApiError.describe(status, detail));
     this.status = status;
     this.detail = detail;
+  }
+
+  static describe(status: number, detail: unknown): string {
+    if (typeof detail === "string") return detail;
+    if (detail && typeof detail === "object" && "reason" in detail) {
+      const d = detail as { reason: string; message?: string };
+      return d.message ? `${d.reason}: ${d.message}` : d.reason;
+    }
+    if (Array.isArray(detail)) return detail.map((d) => d?.msg ?? String(d)).join("; ");
+    return `HTTP ${status}`;
+  }
+
+  get refusal(): GateRefusal | null {
+    const d = this.detail as Partial<GateRefusal> | null;
+    if (this.status === 403 && d && typeof d === "object" && d.audit_event_id !== undefined) {
+      return d as GateRefusal;
+    }
+    return null;
   }
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, data?.detail ?? data);
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+  if (res.status === 401 && token) {
+    setToken(null);
+    window.dispatchEvent(new Event("jackal:logout"));
+  }
+  if (!res.ok) {
+    const detail = (data as { detail?: unknown } | null)?.detail ?? data;
+    throw new ApiError(res.status, detail);
+  }
   return data as T;
 }
 
-export interface Health {
-  status: string;
-  service: string;
+export const get = <T>(path: string) => request<T>(path);
+export const post = <T>(path: string, body?: unknown) =>
+  request<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+// --- types -----------------------------------------------------------------
+
+export type Role = "operator" | "lead" | "client_observer";
+export type Channel = "osint" | "email" | "sms" | "voice" | "web";
+export const CHANNELS: Channel[] = ["osint", "email", "sms", "voice", "web"];
+
+export interface User {
+  id: number;
+  email: string;
+  display_name: string;
+  role: Role;
 }
 
-export const getHealth = () => request<Health>("/health");
+export interface Engagement {
+  id: number;
+  name: string;
+  client_name: string;
+  status: "active" | "closed";
+  created_at: string;
+  closed_at: string | null;
+}
+
+export interface Target {
+  id: number;
+  engagement_id: number;
+  kind: "person" | "org";
+  name: string;
+  org: string;
+  attributes: Record<string, unknown>;
+}
+
+export interface Commission {
+  id: number;
+  engagement_id: number;
+  scope: { summary?: string; objectives?: string[]; exclusions?: string[] } & Record<string, unknown>;
+  roe_text: string;
+  allowlist: number[];
+  channels: Channel[];
+  valid_from: string;
+  valid_to: string;
+  signed_by: number | null;
+  signed_by_name: string | null;
+  signed_at: string | null;
+  signature_hash: string | null;
+  signature_valid: boolean;
+  kill_switch_engaged: boolean;
+  status: "draft" | "active" | "revoked";
+  created_at: string;
+}
+
+export interface AuditEvent {
+  id: number;
+  engagement_id: number;
+  actor_id: number | null;
+  module: string;
+  action: string;
+  payload: Record<string, unknown>;
+  payload_hash: string;
+  prev_hash: string;
+  hash: string;
+  created_at: string;
+}
+
+export interface ChainReport {
+  engagement_id: number;
+  valid: boolean;
+  events_checked: number;
+  first_break_id: number | null;
+  reason: string | null;
+}
+
+// --- endpoints -------------------------------------------------------------
+
+export const api = {
+  health: () => get<{ status: string }>("/health"),
+  login: (email: string, password: string) =>
+    post<{ access_token: string; user: User }>("/auth/login", { email, password }),
+  me: () => get<User>("/auth/me"),
+
+  engagements: () => get<Engagement[]>("/engagements"),
+  createEngagement: (name: string, client_name: string) =>
+    post<Engagement>("/engagements", { name, client_name }),
+  targets: (eid: number) => get<Target[]>(`/engagements/${eid}/targets`),
+  addTarget: (eid: number, body: { kind: "person" | "org"; name: string; org: string }) =>
+    post<Target>(`/engagements/${eid}/targets`, body),
+
+  commissions: (eid: number) => get<Commission[]>(`/engagements/${eid}/commissions`),
+  draftCommission: (
+    eid: number,
+    body: {
+      scope: Record<string, unknown>;
+      roe_text: string;
+      allowlist: number[];
+      channels: Channel[];
+      valid_from: string;
+      valid_to: string;
+    },
+  ) => post<Commission>(`/engagements/${eid}/commissions`, body),
+  signCommission: (cid: number) => post<Commission>(`/commissions/${cid}/sign`),
+  killSwitch: (cid: number, engaged: boolean) =>
+    post<Commission>(`/commissions/${cid}/kill-switch`, { engaged }),
+  revokeCommission: (cid: number) => post<Commission>(`/commissions/${cid}/revoke`),
+  gateCheck: (target_id: number, channel: Channel) =>
+    post<{ allowed: boolean; commission_id: number }>("/gate/check", { target_id, channel }),
+
+  audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
+  verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
+};
