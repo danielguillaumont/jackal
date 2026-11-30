@@ -336,6 +336,103 @@ export interface IocPanel {
   telemetry_hints: string[];
 }
 
+export interface DetectionArtifact {
+  id: number;
+  campaign_id: number;
+  mitre_technique: string;
+  technique_name: string;
+  tactic: string;
+  detectability: string;
+  expected_telemetry: string[];
+  sigma_rule: string | null;
+  sigma_note: string | null;
+  awareness_lesson: string;
+  created_at: string;
+}
+
+export interface MirrorRow {
+  technique: string;
+  name: string;
+  tactic: string;
+  red: {
+    channel: string;
+    pretext_title: string;
+    persona_name: string | null;
+    recipients: number;
+    sent: number;
+    clicked: number;
+    reported: number;
+  };
+  blue: DetectionArtifact | null;
+}
+
+export interface Mirror {
+  campaign_id: number;
+  campaign_name: string;
+  status: string;
+  rows: MirrorRow[];
+}
+
+export interface CoverageCell {
+  technique: string;
+  name: string;
+  tactic: string;
+  jackal_module: string;
+  detectability: string;
+  exercised: number;
+  detection_ready: boolean;
+  has_sigma: boolean;
+}
+
+export interface Coverage {
+  engagement_id: number;
+  tactics: string[];
+  cells: CoverageCell[];
+  exercised_techniques: number;
+  total_techniques: number;
+}
+
+export interface TrainerSampleSummary {
+  id: string;
+  title: string;
+  channel: string;
+  attack_id: string;
+  difficulty: string;
+  cues_total: number;
+  min_cues_to_pass: number;
+}
+
+export interface TrainerQuiz {
+  id: string;
+  title: string;
+  attack_id: string;
+  difficulty: string;
+  transcript: { speaker: string; line: string }[];
+  options: { option_id: string; marker: string }[];
+  min_cues_to_pass: number;
+  note: string;
+}
+
+export interface QuizResult {
+  sample_id: string;
+  hits: number;
+  false_alarms: number;
+  missed: number;
+  score: number;
+  min_cues_to_pass: number;
+  passed: boolean;
+  cues: { option_id: string; marker: string; tell: string; selected: boolean }[];
+  distractors_selected: string[];
+  correct_action: string;
+}
+
+export interface TrainerStats {
+  attempts: number;
+  passed: number;
+  pass_rate: number;
+  mean_score: number;
+}
+
 // --- endpoints -------------------------------------------------------------
 
 export const api = {
@@ -409,6 +506,21 @@ export const api = {
   campaignIocs: (cid: number) => get<IocPanel>(`/norman/campaigns/${cid}/iocs`),
   vishingStep: (cid: number, node?: string) =>
     get<VishingStep>(`/norman/campaigns/${cid}/vishing${node ? `?node=${encodeURIComponent(node)}` : ""}`),
+
+  generateArtifacts: (cid: number) =>
+    post<{ campaign_id: number; generated: number; with_sigma: number; unmapped: string[] }>(
+      `/bianca/campaigns/${cid}/artifacts`,
+    ),
+  mirror: (cid: number) => get<Mirror>(`/bianca/campaigns/${cid}/mirror`),
+  coverage: (eid: number) => get<Coverage>(`/bianca/engagements/${eid}/coverage`),
+  trainerSamples: () => get<TrainerSampleSummary[]>("/bianca/trainer/samples"),
+  trainerQuiz: (id: string) => get<TrainerQuiz>(`/bianca/trainer/samples/${encodeURIComponent(id)}`),
+  trainerAnswer: (id: string, selected: string[], engagement_id: number | null) =>
+    post<QuizResult>(`/bianca/trainer/samples/${encodeURIComponent(id)}/answer`, {
+      selected,
+      engagement_id,
+    }),
+  trainerStats: (eid: number) => get<TrainerStats>(`/bianca/engagements/${eid}/trainer/stats`),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
