@@ -215,10 +215,10 @@ def score_campaign(
     score = max(0, min(100, sum(f.weight for f in factors if f.present)))
     defined = identity.load_detections().by_id()
     because: dict[str, list[str]] = {}
-    for f in factors:
-        if f.present:
-            for d in f.triggers_detection:
-                because.setdefault(d, []).append(f.label)
+    for fr in factors:
+        if fr.present:
+            for d in fr.triggers_detection:
+                because.setdefault(d, []).append(fr.label)
     detections = []
     for d, labels in because.items():
         det = defined.get(d)
