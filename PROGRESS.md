@@ -8,3 +8,14 @@
 - Frontend: Vite + React + TS + Tailwind v4 shell; `/api` proxied to the backend.
 - Docker: backend + nginx frontend + one-shot `seed` job; host ports configurable.
 - Gates: ruff, black, mypy, pytest green; `docker compose up` serves API + UI.
+
+## 2026-11-29 — M1 Commission + audit chain
+- Models: User, Engagement, Commission, Target, AuditEvent (Alembic `0001`).
+- Hash-chained, append-only audit log (`verify_chain`, ORM update/delete guards, no mutating routes).
+- JWT login + RBAC (`operator`, `lead`, `client_observer`); lead-only sign / kill switch / revoke / close.
+- Commissions are HMAC-signed over their authorizing content; tampering after signing deactivates them.
+- Authorization gate with the five audited refusal reasons; `POST /gate/check` probe.
+- Invariant harness: every route marked `x-jackal-operational` must have a refusal + audit case.
+- Seed: fictional Grey Holdings engagement (5 in-scope targets, 1 excluded third party), signed commission.
+- UI: login, demo-flow shell, Commission view (scope/RoE/allowlist, sign, kill switch, gate probe, audit + verify).
+- Verified in `docker compose` via nginx: out-of-scope probe → 403 `out_of_scope_target`, chain valid.
