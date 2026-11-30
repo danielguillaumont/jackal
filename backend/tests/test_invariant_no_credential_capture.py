@@ -20,11 +20,11 @@ CREDENTIAL_WORDS = re.compile(
     r"password|passwd|credential|secret|otp|mfa_code|cvv|\bpin\b", re.IGNORECASE
 )
 
-# The ONLY route allowed to receive a password: Jackal's own operator sign-in. It checks the value
-# against a stored PBKDF2 hash and never persists it. It is not part of any simulation; a
-# simulated recipient never reaches it. Nothing else may be added here, and no simulation route
-# may ever be (see `test_exemption_is_not_a_simulation_route`).
-PLATFORM_AUTH_EXEMPTIONS = {"POST /auth/login"}
+# The ONLY route allowed to receive a password: Jackal's own operator sign-in (`app/api/auth.py`).
+# It verifies the value against a stored Argon2id hash and never logs, audits, or persists it. It
+# is not part of any simulation; a simulated recipient never reaches it. The set is pinned by
+# `test_exemption_allowlist_is_exactly_login` so nothing else can ever be added.
+PLATFORM_AUTH_EXEMPTIONS: frozenset[str] = frozenset({"POST /auth/login"})
 SIMULATION_PREFIXES = ("/norman", "/bianca", "/targets", "/gate")
 
 
@@ -62,13 +62,33 @@ def _credential_fields_by_route(spec: dict) -> dict[str, set[str]]:
     return found
 
 
+def test_exemption_allowlist_is_exactly_login() -> None:
+    # Pinned: widening this set is a deliberate, reviewed change to a §2 invariant — never casual.
+    assert frozenset({"POST /auth/login"}) == PLATFORM_AUTH_EXEMPTIONS
+    assert len(PLATFORM_AUTH_EXEMPTIONS) == 1
+
+
 def test_exemption_is_not_a_simulation_route() -> None:
     for route in PLATFORM_AUTH_EXEMPTIONS:
         path = route.split(" ", 1)[1]
         assert not path.startswith(SIMULATION_PREFIXES), f"{route} must never be exempted"
 
 
-def test_platform_login_does_not_persist_the_submitted_password(
+DISTINCT_PASSWORD = "Unique-Canary-Passphrase-7f3a"
+
+
+def _make_user(session, email: str, hashed: str):  # type: ignore[no-untyped-def]
+    from app.models.enums import Role
+    from app.models.user import User
+
+    u = User(email=email, display_name="Canary", hashed_password=hashed, role=Role.operator)
+    session.add(u)
+    session.commit()
+    session.refresh(u)
+    return u
+
+
+def test_platform_password_is_hashed_with_argon2id(
     client: TestClient, users: Users, session  # type: ignore[no-untyped-def]
 ) -> None:
     from sqlmodel import select
@@ -77,8 +97,57 @@ def test_platform_login_does_not_persist_the_submitted_password(
 
     client.post("/auth/login", json={"email": "lead@jackal.test", "password": "password"})
     for u in session.exec(select(User)).all():
+        assert u.hashed_password.startswith("$argon2id$")
         assert "password" not in u.hashed_password
-        assert u.hashed_password.startswith("pbkdf2_sha256$")
+
+
+def test_legacy_hash_is_upgraded_to_argon2id_on_login(
+    client: TestClient, session  # type: ignore[no-untyped-def]
+) -> None:
+    import base64
+    import hashlib
+
+    salt = b"0123456789abcdef"
+    digest = hashlib.pbkdf2_hmac("sha256", DISTINCT_PASSWORD.encode(), salt, 1000)
+    legacy = (
+        f"pbkdf2_sha256$1000${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}"
+    )
+    u = _make_user(session, "legacy@jackal.test", legacy)
+    r = client.post(
+        "/auth/login", json={"email": "legacy@jackal.test", "password": DISTINCT_PASSWORD}
+    )
+    assert r.status_code == 200
+    session.refresh(u)
+    assert u.hashed_password.startswith("$argon2id$")
+
+
+def test_password_never_reaches_logs_or_audit(
+    client: TestClient,
+    users: Users,
+    world: World,
+    session,  # type: ignore[no-untyped-def]
+    caplog,  # type: ignore[no-untyped-def]
+) -> None:
+    import logging
+
+    from sqlmodel import select
+
+    from app.core.security import hash_password
+    from app.models.audit import AuditEvent
+
+    _make_user(session, "canary@jackal.test", hash_password(DISTINCT_PASSWORD))
+    caplog.set_level(logging.DEBUG)
+    ok = client.post(
+        "/auth/login", json={"email": "canary@jackal.test", "password": DISTINCT_PASSWORD}
+    )
+    bad = client.post("/auth/login", json={"email": "canary@jackal.test", "password": "wrong-x"})
+    assert ok.status_code == 200 and bad.status_code == 401
+
+    assert DISTINCT_PASSWORD not in caplog.text
+    assert "wrong-x" not in caplog.text
+    assert DISTINCT_PASSWORD not in ok.text  # not echoed back in the response
+    for ev in session.exec(select(AuditEvent)).all():
+        assert DISTINCT_PASSWORD not in str(ev.payload_json)
 
 
 def test_no_route_accepts_a_submitted_credential(client: TestClient) -> None:
