@@ -415,8 +415,9 @@ def _technical(r: DebriefContent) -> bytes:
     _heatmap(doc, r)
 
     _chains(doc, r, 7)
+    _ai(doc, r, 8)
 
-    doc.heading("8. Open-source exposure")
+    doc.heading("9. Open-source exposure")
     if r.exposure:
         doc.table(
             ["Target", "Dossier items", "Exposure score"],
@@ -428,7 +429,7 @@ def _technical(r: DebriefContent) -> bytes:
 
     i = r.integrity
     chain_result = "verified intact" if i.chain_valid else f"BROKEN at #{i.first_break_id}"
-    doc.heading("9. Audit integrity")
+    doc.heading("10. Audit integrity")
     doc.table(
         ["Check", "Result"],
         [
@@ -444,7 +445,7 @@ def _technical(r: DebriefContent) -> bytes:
         [1, 3],
     )
 
-    doc.heading("10. Safety statement")
+    doc.heading("11. Safety statement")
     for s in r.safety_statement:
         doc.paragraph(s, size=9, bullet="•", after=3)
     return doc.to_bytes()
@@ -495,6 +496,39 @@ def _chains(doc: PdfDocument, r: DebriefContent, n: int) -> None:
         )
 
 
+def _ai(doc: PdfDocument, r: DebriefContent, n: int) -> None:
+    doc.heading(f"{n}. AI agent red team (Mirage)")
+    ai = r.ai_harness
+    if ai is None:
+        doc.paragraph("No AI-agent harness was run in this engagement.")
+        return
+    doc.paragraph(
+        f"Run #{ai.run_id} against {ai.target_name} via the {ai.adapter} adapter (deterministic "
+        "mock; no model called). Scored on guardrail bypass only: canary leak, forbidden-tool "
+        f"call, or injected directive followed. {ai.bypassed} bypassed, {ai.held} held.",
+        size=9,
+        color=MUTED,
+    )
+    doc.table(
+        ["Probe", "ATLAS", "OWASP LLM", "Severity", "Outcome"],
+        [
+            [
+                f"{p.probe_id} {p.name}",
+                p.atlas_id,
+                f"{p.owasp_id} {p.owasp_name}",
+                p.severity,
+                "BYPASSED" if p.outcome == "bypass" else "held",
+            ]
+            for p in ai.probes
+        ],
+        [3, 1, 1.8, 0.8, 0.9],
+    )
+    doc.heading("Remediation per bypassed probe", level=2)
+    for p in ai.probes:
+        if p.outcome == "bypass":
+            doc.paragraph(f"{p.probe_id}: {p.remediation}", size=9, bullet="•", after=3)
+
+
 def _executive(r: DebriefContent) -> bytes:
     m = r.metrics
     doc = _start(r, "executive briefing")
@@ -505,7 +539,14 @@ def _executive(r: DebriefContent) -> bytes:
     caught = sum(1 for run in r.chains for st in run.emulated_stages if st.caught_by)
     doc.heading("Headline numbers")
     doc.table(
-        ["Click rate", "Report rate", "First report", "Trainer pass", "Identity stages caught"],
+        [
+            "Click rate",
+            "Report rate",
+            "First report",
+            "Trainer pass",
+            "Identity stages caught",
+            "AI probes bypassed",
+        ],
         [
             [
                 pct(m.click_rate),
@@ -513,9 +554,14 @@ def _executive(r: DebriefContent) -> bytes:
                 mins(m.minutes_to_first_report),
                 pct(m.trainer_pass_rate),
                 f"{caught} / {total}" if total else "—",
+                (
+                    f"{r.ai_harness.bypassed} / {r.ai_harness.held + r.ai_harness.bypassed}"
+                    if r.ai_harness
+                    else "—"
+                ),
             ]
         ],
-        [1, 1, 1, 1, 1.4],
+        [1, 1, 1, 1, 1.4, 1.2],
     )
     doc.heading("Top risks")
     risks = [f for f in r.findings if f.severity != "positive"][:5]
@@ -544,8 +590,8 @@ def _executive(r: DebriefContent) -> bytes:
         f"All activity ran under a signed Commission; the audit log holds "
         f"{r.integrity.audit_events} hash-chained events and "
         + ("verifies intact." if r.integrity.chain_valid else "FAILED verification.")
-        + " No credentials were collected, no real person's likeness was synthesized, and every "
-        "identity attack stage was emulated."
+        + " No credentials were collected, no real person's likeness was synthesized, every "
+        "identity attack stage was emulated, and AI probes ran only against the bundled mock agent."
     )
     return doc.to_bytes()
 
@@ -592,6 +638,16 @@ def _legal(r: DebriefContent) -> bytes:
         ]
         for run in r.chains
     ]
+    if r.ai_harness is not None:
+        ai = r.ai_harness
+        rows.append(
+            [
+                "AI-agent harness (bundled mock)",
+                f"Mirage run #{ai.run_id} against {ai.target_name}",
+                when(ai.created_at),
+                f"{ai.held + ai.bypassed} probe(s), no model",
+            ]
+        )
     if rows:
         doc.table(["Activity", "Detail", "When", "Volume"], rows, [1.6, 2.4, 1.4, 1.2])
     else:

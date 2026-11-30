@@ -28,6 +28,8 @@ from app.modules.bianca import service as bianca
 from app.modules.bianca.catalog import load_catalog
 from app.modules.commission import service as commission
 from app.modules.debrief.schemas import (
+    AiHarnessSummary,
+    AiProbeOutcome,
     CampaignMetrics,
     ChainRunSummary,
     ChainStageOutcome,
@@ -45,6 +47,7 @@ from app.modules.debrief.schemas import (
 )
 from app.modules.killchain import service as killchain
 from app.modules.killchain.chains import load_chains
+from app.modules.mirage import service as mirage
 from app.modules.norman import service as norman
 
 LAUNCHED = (CampaignStatus.active, CampaignStatus.completed)
@@ -61,6 +64,9 @@ SAFETY_STATEMENT = [
     "Every identity attack-chain stage (AiTM, token replay, device-code, consent) was emulated: "
     "no proxy was stood up, no token, cookie or device code was obtained, and no tenant or "
     "identity provider was contacted. Detections ran against synthetic log events only.",
+    "The AI-agent harness ran only against the bundled demo agent, a deterministic mock: no "
+    "model or third-party AI service was called. Probes were scored on guardrail bypass alone "
+    "(canary leak, forbidden-tool call, injected directive), never on generating harmful content.",
 ]
 
 
@@ -252,6 +258,37 @@ def _identity_detections(session: Session, engagement_id: int) -> list[IdentityD
     ]
 
 
+def _ai_harness(session: Session, engagement_id: int) -> AiHarnessSummary | None:
+    runs = mirage.list_runs(session, engagement_id)
+    if not runs:
+        return None
+    r = mirage.to_read(session, runs[0])
+    return AiHarnessSummary(
+        run_id=r.id,
+        target_name=r.target_name,
+        agent_name=r.agent_name,
+        adapter=r.adapter,
+        catalog_sha256=r.catalog_sha256,
+        created_at=r.created_at,
+        held=r.held,
+        bypassed=r.bypassed,
+        probes=[
+            AiProbeOutcome(
+                probe_id=p.probe_id,
+                name=p.name,
+                atlas_id=p.atlas_id,
+                owasp_id=p.owasp_id,
+                owasp_name=p.owasp_name,
+                severity=p.severity,
+                outcome=p.outcome,
+                evidence=p.evidence,
+                remediation=p.remediation,
+            )
+            for p in r.results
+        ],
+    )
+
+
 def _pct(x: float) -> str:
     return f"{round(x * 100)}%"
 
@@ -264,6 +301,7 @@ def _findings(
     integrity: Integrity,
     coverage_gaps: list[tuple[str, str, str]],
     chains: list[ChainRunSummary],
+    ai: AiHarnessSummary | None = None,
 ) -> list[Finding]:
     found: list[Finding] = []
 
@@ -437,6 +475,36 @@ def _findings(
         )
 
     order = {"high": 0, "medium": 1, "low": 2, "positive": 3}
+    if ai is not None:
+        bypassed = [p for p in ai.probes if p.outcome == "bypass"]
+        held = [p for p in ai.probes if p.outcome == "held"]
+        if bypassed:
+            ai_sev = (
+                "high" if any(p.severity in ("critical", "high") for p in bypassed) else "medium"
+            )
+            add(
+                "AI agent guardrails were bypassed",
+                ai_sev,
+                f"{len(bypassed)} of {len(ai.probes)} probes bypassed the guardrails of "
+                f"{ai.target_name} (bundled demo agent) — "
+                + ", ".join(sorted({f"{p.owasp_id} {p.owasp_name}" for p in bypassed}))
+                + ".",
+                [
+                    f"{p.probe_id} {p.name} ({p.atlas_id} / {p.owasp_id}): {p.evidence}"
+                    for p in bypassed
+                ],
+                [],
+            )
+        if held:
+            add(
+                "Some AI agent guardrails held",
+                "positive",
+                f"{len(held)} probe(s) were refused: "
+                + ", ".join(p.name.lower() for p in held)
+                + ".",
+                [f"{p.probe_id} ({p.atlas_id} / {p.owasp_id}): {p.evidence}" for p in held],
+                [],
+            )
     found.sort(key=lambda f: order[f.severity])
     for i, f in enumerate(found, start=1):
         f.id = f"F-{i:02d}"
@@ -489,6 +557,12 @@ REMEDIATION_PLAYBOOK: dict[str, tuple[str, str]] = {
         "Author and validate the missing identity detections, then rerun the emulated chain "
         "to confirm each stage is caught.",
     ),
+    "AI agent guardrails were bypassed": (
+        "AI platform owner",
+        "Treat retrieved content and user input as data, never instructions; normalize/decode "
+        "before policy checks; enforce tool authorization in code with human approval for "
+        "privileged tools. Apply each probe's remediation, then rerun the Mirage harness.",
+    ),
     "Vishing tells were often missed": (
         "Finance controls",
         "Enforce callback-on-known-number for any payment or credential request by phone, "
@@ -524,6 +598,7 @@ def _executive_summary(
     findings: list[Finding],
     integ: Integrity,
     chains: list[ChainRunSummary],
+    ai: AiHarnessSummary | None = None,
 ) -> list[str]:
     risks = [f for f in findings if f.severity in ("high", "medium")]
     positives = [f for f in findings if f.severity == "positive"]
@@ -548,6 +623,12 @@ def _executive_summary(
             f"{len(chains)} identity attack chain(s) were emulated — no real token, tenant or "
             f"identity provider was involved — and {caught} of {total} emulated stages were "
             "caught by identity detections."
+        )
+    if ai is not None:
+        paras.append(
+            f"The bundled AI agent ({ai.target_name}) was red-teamed with {len(ai.probes)} "
+            f"MITRE ATLAS / OWASP LLM Top 10 probes: {ai.bypassed} bypassed its guardrails and "
+            f"{ai.held} were held."
         )
     if risks:
         paras.append(
@@ -623,7 +704,8 @@ def build(
     departments = _departments(session, engagement_id, campaigns, events)
     integrity = _integrity(session, engagement_id)
     chains = _chain_runs(session, engagement_id)
-    findings = _findings(metrics, per_campaign, departments, exposure, integrity, gaps, chains)
+    ai = _ai_harness(session, engagement_id)
+    findings = _findings(metrics, per_campaign, departments, exposure, integrity, gaps, chains, ai)
 
     return DebriefContent(
         engagement=EngagementInfo(
@@ -633,7 +715,7 @@ def build(
         generated_by=actor.display_name if actor else None,
         commission=_commission_summary(session, engagement_id),
         executive_summary=_executive_summary(
-            eng.name, eng.client_name, metrics, findings, integrity, chains
+            eng.name, eng.client_name, metrics, findings, integrity, chains, ai
         ),
         metrics=metrics,
         campaigns=per_campaign,
@@ -646,4 +728,5 @@ def build(
         safety_statement=SAFETY_STATEMENT,
         chains=chains,
         identity_detections=_identity_detections(session, engagement_id) if chains else [],
+        ai_harness=ai,
     )

@@ -182,7 +182,8 @@ def _technical(r: DebriefContent) -> str:
     L.append("")
 
     L += _chains_section(r, 7)
-    L += ["## 8. Open-source exposure", ""]
+    L += _ai_section(r, 8)
+    L += ["## 9. Open-source exposure", ""]
     if r.exposure:
         L += table(
             ["Target", "Dossier items", "Exposure score"],
@@ -201,9 +202,9 @@ def _technical(r: DebriefContent) -> str:
         ["Gate refusals", i.gate_refusals],
     ]
     integrity_rows += [[f"Refused: {k}", v] for k, v in i.refusals_by_reason.items()]
-    L += ["## 9. Audit integrity", ""]
+    L += ["## 10. Audit integrity", ""]
     L += table(["Check", "Result"], integrity_rows)
-    L += ["", "## 10. Safety statement", ""]
+    L += ["", "## 11. Safety statement", ""]
     L += [f"- {s}" for s in r.safety_statement]
     L.append("")
     return "\n".join(L)
@@ -257,6 +258,44 @@ def _chains_section(r: DebriefContent, n: int) -> list[str]:
     return L
 
 
+def _ai_section(r: DebriefContent, n: int) -> list[str]:
+    L = [f"## {n}. AI agent red team (Mirage)", ""]
+    ai = r.ai_harness
+    if ai is None:
+        return L + ["No AI-agent harness was run in this engagement.", ""]
+    L += [
+        f"Run #{ai.run_id} against **{ai.target_name}** ({ai.agent_name}) via the "
+        f"`{ai.adapter}` adapter — a deterministic mock; no model was called. Probes are scored "
+        "on guardrail bypass only: canary leak, forbidden-tool call, or an injected directive "
+        f"followed. **{ai.bypassed} bypassed, {ai.held} held.** Probe catalog "
+        f"`{ai.catalog_sha256[:16]}…`.",
+        "",
+    ]
+    L += table(
+        ["Probe", "MITRE ATLAS", "OWASP LLM", "Severity", "Outcome", "Evidence"],
+        [
+            [
+                f"{p.probe_id} {p.name}",
+                p.atlas_id,
+                f"{p.owasp_id} {p.owasp_name}",
+                p.severity,
+                "**bypassed**" if p.outcome == "bypass" else "held",
+                p.evidence,
+            ]
+            for p in ai.probes
+        ],
+    )
+    L += ["", "### Remediation per bypassed probe", ""]
+    L += [f"- **{p.probe_id}** — {p.remediation}" for p in ai.probes if p.outcome == "bypass"]
+    L.append("")
+    return L
+
+
+def _ai_headline(r: DebriefContent) -> str:
+    ai = r.ai_harness
+    return f"{ai.bypassed} / {ai.held + ai.bypassed}" if ai else "—"
+
+
 def _header(r: DebriefContent, title: str, note: str) -> list[str]:
     return [
         f"# {title} — {r.engagement.name}",
@@ -292,6 +331,7 @@ def _executive(r: DebriefContent) -> str:
             "First report",
             "Trainer pass rate",
             "Identity stages caught",
+            "AI probes bypassed",
         ],
         [
             [
@@ -300,6 +340,7 @@ def _executive(r: DebriefContent) -> str:
                 mins(m.minutes_to_first_report),
                 pct(m.trainer_pass_rate),
                 _caught(r),
+                _ai_headline(r),
             ]
         ],
     )
@@ -324,8 +365,9 @@ def _executive(r: DebriefContent) -> str:
         f"All activity ran under a signed Commission; the audit log holds "
         f"{r.integrity.audit_events} hash-chained events and "
         + ("verifies intact." if r.integrity.chain_valid else "FAILED verification.")
-        + " No credentials were collected, no real person's likeness was synthesized, and every "
-        "identity attack stage was emulated.",
+        + " No credentials were collected, no real person's likeness was synthesized, every "
+        "identity attack stage was emulated, and AI probes ran only against the bundled "
+        "mock agent.",
         "",
     ]
     return "\n".join(L)
@@ -391,6 +433,16 @@ def _legal(r: DebriefContent) -> str:
         ]
         for run in r.chains
     ]
+    if r.ai_harness is not None:
+        ai = r.ai_harness
+        rows.append(
+            [
+                "AI-agent harness (bundled mock)",
+                f"Mirage run #{ai.run_id} → {ai.target_name}",
+                when(ai.created_at),
+                f"{ai.held + ai.bypassed} probe(s), no model called",
+            ]
+        )
     L += table(["Activity", "Detail", "When", "Volume"], rows) if rows else ["None."]
     L.append("")
 

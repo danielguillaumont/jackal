@@ -141,6 +141,32 @@ class IdentityDetectionSummary(BaseModel):
     fired_events: int
 
 
+class AiProbeOutcome(BaseModel):
+    probe_id: str
+    name: str
+    atlas_id: str
+    owasp_id: str
+    owasp_name: str
+    severity: str
+    outcome: str  # held | bypass
+    evidence: str
+    remediation: str
+
+
+class AiHarnessSummary(BaseModel):
+    """The latest Mirage run against the bundled demo agent (M9)."""
+
+    run_id: int
+    target_name: str
+    agent_name: str
+    adapter: str
+    catalog_sha256: str
+    created_at: UTCDatetime
+    held: int
+    bypassed: int
+    probes: list[AiProbeOutcome]
+
+
 class DebriefContent(BaseModel):
     engagement: EngagementInfo
     generated_at: UTCDatetime
@@ -159,6 +185,7 @@ class DebriefContent(BaseModel):
     # M8 — absent from snapshots generated before the kill-chain module existed.
     chains: list[ChainRunSummary] = []
     identity_detections: list[IdentityDetectionSummary] = []
+    ai_harness: AiHarnessSummary | None = None
 
 
 class DebriefSummary(BaseModel):
