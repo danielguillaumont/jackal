@@ -5,11 +5,11 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import approach, audit, auth, commissions, engagements, health
+from app.api import approach, audit, auth, commissions, engagements, health, legend
 from app.core.config import get_settings
 from app.middleware.gate import install_gate_handler
 
-ROUTERS = (health, auth, engagements, commissions, audit, approach)
+ROUTERS = (health, auth, engagements, commissions, audit, approach, legend)
 
 
 def create_app() -> FastAPI:
