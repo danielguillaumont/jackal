@@ -1,16 +1,128 @@
 """Load the fictional "Grey Holdings" engagement into the database for the demo.
 
-Populated in later milestones; M0 only verifies that the database is reachable.
+Idempotent: running it twice leaves a single seeded engagement. All writes go through the module
+services, so the audit chain for the seeded engagement is complete and verifies.
+
+    python scripts/seed.py            # uses JACKAL_DATABASE_URL (default sqlite:///./jackal.db)
+    docker compose run --rm seed      # inside the compose environment
 """
 
 from __future__ import annotations
 
+import json
+import sys
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+# Allow running from a checkout without installing the backend package.
+sys.path.insert(0, str(BACKEND_DIR))
+
+from sqlmodel import Session, select  # noqa: E402
+
+from app.core.clock import utcnow  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
+from app.core.db import get_engine  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.models.engagement import Engagement  # noqa: E402
+from app.models.enums import Channel, Role, TargetKind  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.modules.commission import service as commission  # noqa: E402
+from app.modules.commission.schemas import (  # noqa: E402
+    CommissionCreate,
+    EngagementCreate,
+    TargetCreate,
+)
+
+
+def load_fixture() -> dict[str, Any]:
+    path = get_settings().fixtures_dir / "seed_engagement.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def seed_users(session: Session, fixture: dict[str, Any]) -> dict[str, User]:
+    users: dict[str, User] = {}
+    for u in fixture["users"]:
+        existing = session.exec(select(User).where(User.email == u["email"])).first()
+        if existing is None:
+            existing = User(
+                email=u["email"],
+                display_name=u["display_name"],
+                role=Role(u["role"]),
+                hashed_password=hash_password(u["password"]),
+            )
+            session.add(existing)
+            session.commit()
+            session.refresh(existing)
+        users[u["role"]] = existing
+    return users
+
+
+def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, User]) -> int:
+    spec = fixture["engagement"]
+    existing = session.exec(select(Engagement).where(Engagement.name == spec["name"])).first()
+    if existing is not None and existing.id is not None:
+        print(f"seed: engagement '{spec['name']}' already present (id={existing.id})")
+        return existing.id
+
+    lead, operator = users["lead"], users["operator"]
+    e = commission.create_engagement(session, lead, EngagementCreate(**spec))
+    assert e.id is not None
+
+    allowlist: list[int] = []
+    for t in fixture["targets"]:
+        target = commission.add_target(
+            session,
+            operator,
+            e.id,
+            TargetCreate(
+                kind=TargetKind(t["kind"]), name=t["name"], org=t["org"], attributes=t["attributes"]
+            ),
+        )
+        if t["in_scope"] and target.id is not None:
+            allowlist.append(target.id)
+
+    c_spec = fixture["commission"]
+    now = utcnow()
+    draft = commission.draft_commission(
+        session,
+        operator,
+        e.id,
+        CommissionCreate(
+            scope=c_spec["scope"],
+            roe_text=c_spec["roe_text"],
+            allowlist=allowlist,
+            channels=[Channel(ch) for ch in c_spec["channels"]],
+            valid_from=now + timedelta(days=c_spec["valid_from_offset_days"]),
+            valid_to=now + timedelta(days=c_spec["valid_to_offset_days"]),
+        ),
+    )
+    assert draft.id is not None
+    commission.sign_commission(session, lead, draft.id)
+    print(f"seed: engagement '{e.name}' (id={e.id}) with {len(allowlist)} in-scope targets")
+    return e.id
+
+
+def migrate() -> None:
+    """Bring the schema to head with Alembic (a no-op if the API container already did)."""
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(cfg, "head")
+
 
 def main() -> None:
-    from app.core.db import init_db
-
-    init_db()
-    print("seed: database ready (no fixtures yet)")
+    migrate()
+    fixture = load_fixture()
+    with Session(get_engine()) as session:
+        users = seed_users(session, fixture)
+        seed_engagement(session, fixture, users)
+    print("seed: done. Demo logins (password 'jackal-demo'):")
+    for u in fixture["users"]:
+        print(f"  {u['role']:<16} {u['email']}")
 
 
 if __name__ == "__main__":

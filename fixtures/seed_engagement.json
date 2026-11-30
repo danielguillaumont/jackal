@@ -1,0 +1,81 @@
+{
+  "_notice": "ENTIRELY FICTIONAL. Grey Holdings, its people, domains and data are invented for the Jackal demo. Any resemblance to real persons or organizations is coincidental. Domains use the reserved .example TLD.",
+  "users": [
+    {"email": "lead@jackal.local", "display_name": "R. Calthrop (Lead)", "role": "lead", "password": "jackal-demo"},
+    {"email": "operator@jackal.local", "display_name": "J. Duggan (Operator)", "role": "operator", "password": "jackal-demo"},
+    {"email": "observer@jackal.local", "display_name": "Grey Holdings CISO Office", "role": "client_observer", "password": "jackal-demo"}
+  ],
+  "engagement": {
+    "name": "Operation Chacal",
+    "client_name": "Grey Holdings plc (fictional)"
+  },
+  "targets": [
+    {
+      "key": "org",
+      "kind": "org",
+      "name": "Grey Holdings plc",
+      "org": "Grey Holdings plc",
+      "in_scope": true,
+      "attributes": {"domain": "greyholdings.example", "sector": "Commodity logistics", "hq": "Fictional Quay, Port Ardent"}
+    },
+    {
+      "key": "cfo",
+      "kind": "person",
+      "name": "Marguerite Vasseur",
+      "org": "Grey Holdings plc",
+      "in_scope": true,
+      "attributes": {"title": "Chief Financial Officer", "department": "Finance", "email": "m.vasseur@greyholdings.example"}
+    },
+    {
+      "key": "helpdesk",
+      "kind": "person",
+      "name": "Tobias Renwick",
+      "org": "Grey Holdings plc",
+      "in_scope": true,
+      "attributes": {"title": "IT Service Desk Lead", "department": "IT", "email": "t.renwick@greyholdings.example"}
+    },
+    {
+      "key": "ea",
+      "kind": "person",
+      "name": "Priya Anand-Holt",
+      "org": "Grey Holdings plc",
+      "in_scope": true,
+      "attributes": {"title": "Executive Assistant to the CEO", "department": "Executive Office", "email": "p.anandholt@greyholdings.example"}
+    },
+    {
+      "key": "ap",
+      "kind": "person",
+      "name": "Callum Fenwick",
+      "org": "Grey Holdings plc",
+      "in_scope": true,
+      "attributes": {"title": "Accounts Payable Analyst", "department": "Finance", "email": "c.fenwick@greyholdings.example"}
+    },
+    {
+      "key": "counsel",
+      "kind": "person",
+      "name": "Edmund Pryce",
+      "org": "Halden & Pryce LLP (external counsel)",
+      "in_scope": false,
+      "attributes": {"title": "Partner, external counsel", "note": "Third party. Explicitly excluded by the Rules of Engagement."}
+    }
+  ],
+  "commission": {
+    "scope": {
+      "summary": "Human-layer social-engineering assessment of Grey Holdings plc staff: passive OSINT, simulated phishing (email/SMS), vishing practice scripts, and awareness training.",
+      "objectives": [
+        "Measure click vs. report rates for finance and executive-support staff",
+        "Exercise the service desk's caller-verification procedure",
+        "Validate SOC detection of lookalike-domain phishing"
+      ],
+      "exclusions": [
+        "Third parties, including external counsel and suppliers",
+        "Personal (non-corporate) accounts and family members",
+        "Any collection of credentials or secrets"
+      ]
+    },
+    "roe_text": "1. Simulated phishing only: every link resolves to a static awareness page. No credential or secret collection of any kind.\n2. No voice, face or likeness synthesis of any real person.\n3. Personas are fictional; no impersonation of named real individuals.\n4. Activity limited to the targets on the allowlist and the channels listed.\n5. The engagement lead may halt all activity at any time via the kill switch.\n6. Emergency contact: Grey Holdings CISO office (fictional).",
+    "channels": ["osint", "email", "sms", "voice", "web"],
+    "valid_from_offset_days": -1,
+    "valid_to_offset_days": 30
+  }
+}
