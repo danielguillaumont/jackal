@@ -165,6 +165,39 @@ export interface ChainReport {
   reason: string | null;
 }
 
+export interface DossierItem {
+  id: number;
+  target_id: number;
+  source: string;
+  data_type: string;
+  category: string;
+  value: string;
+  confidence: number;
+  citation: string;
+  collected_at: string;
+  expires_at: string;
+}
+
+export interface SurfaceScore {
+  score: number;
+  categories: { category: string; weight: number; exposure: number; findings: number }[];
+}
+
+export interface Dossier {
+  target_id: number;
+  target_name: string;
+  items: DossierItem[];
+  surface: SurfaceScore;
+}
+
+export interface TargetSurface {
+  target_id: number;
+  target_name: string;
+  items: number;
+  score: number;
+  next_expiry: string | null;
+}
+
 // --- endpoints -------------------------------------------------------------
 
 export const api = {
@@ -198,6 +231,14 @@ export const api = {
   revokeCommission: (cid: number) => post<Commission>(`/commissions/${cid}/revoke`),
   gateCheck: (target_id: number, channel: Channel) =>
     post<{ allowed: boolean; commission_id: number }>("/gate/check", { target_id, channel }),
+
+  collect: (tid: number) =>
+    post<{ items_added: number; items_refreshed: number; connector: string; dossier: Dossier }>(
+      `/targets/${tid}/collect`,
+    ),
+  dossier: (tid: number) => get<Dossier>(`/targets/${tid}/dossier`),
+  engagementDossier: (eid: number) => get<TargetSurface[]>(`/engagements/${eid}/dossier`),
+  sweep: (eid: number) => post<{ purged: number }>(`/engagements/${eid}/dossier/sweep`),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
