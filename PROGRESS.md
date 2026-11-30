@@ -104,3 +104,34 @@
   compose project; seed exited 0, then recon (score 61), out-of-scope refusal, zero inputs on the training
   page, Bianca mirror, debrief + PDF, and audit-chain verification all passed with no external calls.
 - Gates: 129 tests, ruff, black, mypy, frontend build — all green.
+
+## 2026-11-29 — M8 The Modern Kill Chain
+- Fixtures loaded as-is (not authored): `attack_chains.json` (AiTM, device-code, consent chains),
+  `identity_detections.json` (6 detections: KQL, Entra ID Protection risks, Sigma where given),
+  `synthetic_signin_events.json` (labelled positives/negatives across 4 Entra/M365 tables).
+- `modules/killchain`: chain loader that refuses any token-theft technique with `emulated:false`; gated
+  `POST /killchain/chains/{id}/run` (channel `email`, refusals audited) that loads a benign baseline once per
+  engagement and, per emulated stage, appends the fixture positives for the stage's `detection_ids` to a local
+  `syntheticlogevent` table; audited as `chain.run`. Migration 0007.
+- Bianca: identity detection loader, Sigma → validated YAML, a local evaluator per detection reproducing the KQL
+  intent, a generic Sigma selection/condition matcher as cross-check, stage → detection mapping, and the coverage
+  heatmap extended with T1557, T1550.004, T1528, T1078.004, T1114.002 (emulated cells, exercised counts).
+  `GET /bianca/engagements/{id}/identity` shows which detections fired on which events.
+- Debrief: technical / executive / legal variants (Markdown + PDF, `?audience=`). Technical adds chain outcomes,
+  identity detections and KQL; executive is a one-page brief; legal cites the commission (full signature, window,
+  channels, scope, exclusions, RoE as signed), the activity performed, gate refusals, safety statement and the full
+  audit-chain head hash, with verification steps. All three variant hashes are recorded in `debrief.generated`.
+  New findings: emulated stages caught / undetected, chain stages citing undefined detections.
+- Frontend: new step 5 "Kill Chain" — stages left to right with ATT&CK ID, emulated action, and blue-side
+  detections (fired/quiet, Entra risks, KQL, Sigma), synthetic log store, refusal banner; Bianca heatmap over six
+  tactics plus identity-detection card; Debrief audience toggle and per-variant downloads.
+- Seed runs the consent chain against Priya Anand-Holt through the live gate; the AiTM chain is the live demo beat.
+- Tests: chain run gated + audited, out-of-scope / kill switch / observer refusals, every emulated stage caught,
+  each detection fires on its positives and not on negatives, every Sigma rule valid YAML and agreeing with its
+  evaluator, heatmap includes the new techniques, debrief variants (legal cites commission + chain head; hashes in
+  the audit chain). Invariant `test_invariant_no_live_identity_attack.py`: no network/IdP imports or endpoints in
+  M8 code, sockets blocked while every chain runs, only local tables change, stored events are verbatim fixtures,
+  no secret-shaped columns, request bodies accept only `target_id`.
+- Docker: fresh volume, `--profile demo up --build`; seed ran the consent chain through the gate; live AiTM run
+  caught 4/4 emulated stages; out-of-scope run refused (`out_of_scope_target`); all three PDF variants render;
+  audit chain verifies. Screenshots refreshed (08-killchain, 09-debrief-legal).
