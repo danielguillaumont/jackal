@@ -2,6 +2,7 @@
 
 from app.models.audit import AuditEvent
 from app.models.campaign import Campaign, PretextTemplate, SimEvent
+from app.models.detection import DetectionArtifact, TrainerAttempt
 from app.models.dossier import DossierItem
 from app.models.engagement import Commission, Engagement, Target
 from app.models.persona import Persona
@@ -15,7 +16,9 @@ __all__ = [
     "PretextTemplate",
     "SimEvent",
     "Commission",
+    "DetectionArtifact",
     "Engagement",
     "Target",
+    "TrainerAttempt",
     "User",
 ]
