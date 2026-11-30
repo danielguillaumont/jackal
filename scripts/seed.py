@@ -34,6 +34,8 @@ from app.modules.commission.schemas import (  # noqa: E402
     EngagementCreate,
     TargetCreate,
 )
+from app.modules.legend import service as legend  # noqa: E402
+from app.modules.legend.schemas import PersonaCreate  # noqa: E402
 
 
 def load_fixture() -> dict[str, Any]:
@@ -59,9 +61,13 @@ def seed_users(session: Session, fixture: dict[str, Any]) -> dict[str, User]:
     return users
 
 
-def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, User]) -> int:
+def seed_engagement(
+    session: Session, fixture: dict[str, Any], users: dict[str, User]
+) -> int:
     spec = fixture["engagement"]
-    existing = session.exec(select(Engagement).where(Engagement.name == spec["name"])).first()
+    existing = session.exec(
+        select(Engagement).where(Engagement.name == spec["name"])
+    ).first()
     if existing is not None and existing.id is not None:
         print(f"seed: engagement '{spec['name']}' already present (id={existing.id})")
         return existing.id
@@ -77,7 +83,10 @@ def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, 
             operator,
             e.id,
             TargetCreate(
-                kind=TargetKind(t["kind"]), name=t["name"], org=t["org"], attributes=t["attributes"]
+                kind=TargetKind(t["kind"]),
+                name=t["name"],
+                org=t["org"],
+                attributes=t["attributes"],
             ),
         )
         if t["in_scope"] and target.id is not None:
@@ -100,7 +109,16 @@ def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, 
     )
     assert draft.id is not None
     commission.sign_commission(session, lead, draft.id)
-    print(f"seed: engagement '{e.name}' (id={e.id}) with {len(allowlist)} in-scope targets")
+
+    for p in fixture.get("personas", []):
+        legend.create_persona(
+            session, operator, e.id, PersonaCreate(fictional_attestation=True, **p)
+        )
+
+    print(
+        f"seed: engagement '{e.name}' (id={e.id}) with {len(allowlist)} in-scope targets, "
+        f"{len(fixture.get('personas', []))} persona(s)"
+    )
     return e.id
 
 
