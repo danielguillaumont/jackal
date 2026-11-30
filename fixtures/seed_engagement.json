@@ -88,11 +88,22 @@
     "channel": "email",
     "pretext_title": "Supplier onboarding — document review",
     "persona": "Hugo Marchetti",
+    "launched_hours_ago": 26,
+    "_timing": "Stage offsets are minutes after delivery, so the debrief has realistic time-to-click / time-to-report.",
     "recipients": [
-      {"name": "Marguerite Vasseur", "stages": ["opened", "reported"]},
-      {"name": "Callum Fenwick", "stages": ["opened", "clicked", "trained"]},
-      {"name": "Priya Anand-Holt", "stages": ["opened", "clicked"]},
-      {"name": "Tobias Renwick", "stages": ["opened", "reported"]}
+      {"name": "Marguerite Vasseur", "stages": [["opened", 18], ["reported", 23]]},
+      {"name": "Callum Fenwick", "stages": [["opened", 6], ["clicked", 9], ["trained", 14]]},
+      {"name": "Priya Anand-Holt", "stages": [["opened", 31], ["clicked", 33]]},
+      {"name": "Tobias Renwick", "stages": [["opened", 52], ["reported", 54]]}
+    ]
+  },
+  "demo_history": {
+    "_note": "Replayed through the real code paths: the probe is refused by the live gate; trainer answers are scored by the trainer.",
+    "out_of_scope_probe": {"target": "Edmund Pryce", "channel": "email", "action": "campaign.launch"},
+    "trainer_attempts": [
+      {"sample": "vt-001", "selected_cues": [0, 1, 2, 3]},
+      {"sample": "vt-002", "selected_cues": [0, 2]},
+      {"sample": "vt-002", "selected_cues": [0, 1, 2, 4]}
     ]
   },
   "commission": {

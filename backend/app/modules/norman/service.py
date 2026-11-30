@@ -319,7 +319,13 @@ def landing_html(session: Session, token: str) -> str:
 # --- simulation engine -----------------------------------------------------
 
 
-def launch_gated(session: Session, campaign_id: int, actor: User, now: datetime) -> LaunchResult:
+def launch_gated(
+    session: Session,
+    campaign_id: int,
+    actor: User,
+    now: datetime,
+    occurred_at: datetime | None = None,
+) -> LaunchResult:
     """Gate every recipient target on the campaign's channel, then launch.
 
     Any single refusal aborts the launch (and is audited by the gate); nothing is sent.
@@ -336,13 +342,22 @@ def launch_gated(session: Session, campaign_id: int, actor: User, now: datetime)
             action="campaign.launch",
             now=now,
         )
-    return launch(session, passes, campaign_id, actor)
+    return launch(session, passes, campaign_id, actor, occurred_at)
 
 
 def launch(
-    session: Session, gate_passes: dict[str, GatePass], campaign_id: int, actor: User
+    session: Session,
+    gate_passes: dict[str, GatePass],
+    campaign_id: int,
+    actor: User,
+    occurred_at: datetime | None = None,
 ) -> LaunchResult:
-    """Mark the campaign active and emit a `sent` event per recipient. Each recipient was gated."""
+    """Mark the campaign active and emit a `sent` event per recipient. Each recipient was gated.
+
+    `occurred_at` (service-only, used by the demo seed) backdates the simulated events so seeded
+    history has realistic timings; the audit chain always records the real time.
+    """
+    when = occurred_at or utcnow()
     c = get_campaign(session, campaign_id)
     if c.status != CampaignStatus.draft:
         raise _conflict("campaign_not_draft")
@@ -351,10 +366,15 @@ def launch(
 
     for r in c.recipients_json:
         session.add(
-            SimEvent(campaign_id=campaign_id, recipient_ref=r["ref"], event_type=SimEventType.sent)
+            SimEvent(
+                campaign_id=campaign_id,
+                recipient_ref=r["ref"],
+                event_type=SimEventType.sent,
+                created_at=when,
+            )
         )
     c.status = CampaignStatus.active
-    c.launched_at = utcnow()
+    c.launched_at = when
     session.add(c)
     session.flush()
 
@@ -373,7 +393,13 @@ def launch(
     )
 
 
-def advance(session: Session, actor: User, campaign_id: int, req: AdvanceRequest) -> CampaignRead:
+def advance(
+    session: Session,
+    actor: User,
+    campaign_id: int,
+    req: AdvanceRequest,
+    occurred_at: datetime | None = None,
+) -> CampaignRead:
     """Record a benign stage transition (opened/clicked/reported/trained) for a recipient."""
     c = get_campaign(session, campaign_id)
     if c.status != CampaignStatus.active:
@@ -393,7 +419,10 @@ def advance(session: Session, actor: User, campaign_id: int, req: AdvanceRequest
 
     session.add(
         SimEvent(
-            campaign_id=campaign_id, recipient_ref=req.recipient_ref, event_type=req.event_type
+            campaign_id=campaign_id,
+            recipient_ref=req.recipient_ref,
+            event_type=req.event_type,
+            created_at=occurred_at or utcnow(),
         )
     )
     audit.record(
