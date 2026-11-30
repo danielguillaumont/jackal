@@ -57,3 +57,32 @@ class TargetSurfaceSummary(BaseModel):
 class SweepResult(BaseModel):
     purged: int
     audit_event_id: int
+
+
+class SurfacePort(BaseModel):
+    port: int
+    service: str
+    state: str
+    note: str
+
+
+class SurfaceHost(BaseModel):
+    ip: str
+    hostname: str
+    ports: list[SurfacePort]
+
+
+class SurfaceNote(BaseModel):
+    text: str
+    detections: list[str]  # Bianca detection ids the note links to
+
+
+class AttackSurfaceRead(BaseModel):
+    """Exposed services and surface notes collected for a target (M9 Nmap enrichment)."""
+
+    target_id: int
+    target_name: str
+    source: str
+    hosts: list[SurfaceHost]
+    notes: list[SurfaceNote]
+    collected_at: UTCDatetime | None
