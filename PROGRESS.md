@@ -77,3 +77,18 @@
   the same gate. Seed now includes a launched campaign with recipient history and generated artifacts.
 - Tests: 117 passing, including the §2.2 no-media-generation invariant (no synthesis deps/imports/calls, no
   media routes or uploads, audio fixtures would require `provenance.json`).
+
+## 2026-11-29 — M6 The Debrief
+- Report builder compiles the engagement into: executive summary, authorization (commission + signature),
+  metrics (open/click/report rate, time to first report, median time to report/click — all from SimEvents),
+  per-campaign and per-department breakdowns (aggregate only, never per-person outcomes), data-driven findings
+  with severity, prioritized remediation linked to findings (plus the catalog's awareness lesson), the ATT&CK
+  coverage heatmap, OSINT exposure, audit integrity (chain verification + gate refusals), and a safety statement.
+- `DebriefReport` snapshots (migration 0006): Markdown is canonical; its SHA-256 is written to the audit chain
+  so a delivered report can be verified. PDF is rendered on demand by a small stdlib-only writer (no new
+  dependency — PDF libraries pull in imaging stacks).
+- Seed history now has realistic stage timings (service-only `occurred_at`; the API cannot backdate), a
+  refused out-of-scope probe through the live gate, and three trainer attempts scored by the real scorer.
+- UI: one-click "Generate debrief", preview / Markdown view, report history, .md and PDF download.
+- Tests: 129 passing (sections present, funnel + time-to-detect maths, seeded metrics match SimEvents, PDF
+  xref/structure valid, snapshot immutability, RBAC, empty engagement).
