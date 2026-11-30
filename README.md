@@ -1,5 +1,7 @@
 # 🐺 Jackal
 
+[![CI](https://github.com/danielguillaumont/jackal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/danielguillaumont/jackal/actions/workflows/ci.yml)
+
 **An authorization-gated, purple-team-native social-engineering engagement platform.**
 
 Jackal runs a human-focused offensive engagement end to end — **recon → legend → campaign → detection mirror → debrief** — with provable authorization at its spine and a tamper-evident audit log over every action. It emulates the *modern* attack chain (AiTM token theft, device-code and OAuth-consent phishing) and mirrors each step with real Entra ID / M365 detection, all offline against synthetic data. Everything maps to MITRE ATT&CK.
@@ -81,8 +83,6 @@ settings; the built-in JWT and commission-signing secrets are dev-only placehold
 6. **Bianca** — the ATT&CK coverage heatmap and the red↔blue mirror for email and identity.
 7. **Debrief** — generate the report; toggle Technical / Executive / Legal; download the PDF.
 8. **The close** — probe the gate with an out-of-scope target → refused and audited. *That's the whole point.*
-
-<!-- TODO: add a short screen-capture GIF here, e.g. docs/demo.gif -->
 
 ---
 
