@@ -15,6 +15,7 @@ from app.core.clock import get_now
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.middleware.gate import OPERATIONAL, authorize
+from app.models.enums import TargetKind
 from app.models.killchain import ChainRun
 from app.models.user import User
 from app.modules.commission import service as commission
@@ -44,6 +45,9 @@ def run_chain(
 ) -> ChainRunRead:
     """Run the chain in EMULATED mode against an in-scope target (gated + audited)."""
     service.get_chain(chain_id)  # 404 before gating an unknown chain
+    target = commission.get_target(session, body.target_id)
+    if target.kind == TargetKind.ai_agent:
+        raise HTTPException(status_code=422, detail="chain_target_is_an_ai_agent")
     gate = authorize(
         session,
         target_id=body.target_id,

@@ -254,3 +254,15 @@ def test_norman_refuses_ai_agent_channel_and_recipients(
         headers=users.headers("operator"),
     )
     assert r.status_code == 422 and "is_an_ai_agent" in r.json()["detail"]
+
+
+def test_kill_chain_refuses_an_ai_agent_target(
+    client: TestClient, users: Users, world: World, clock: Clock
+) -> None:
+    agent_id = add_agent(client, users, world, clock)
+    r = client.post(
+        "/killchain/chains/chain-aitm/run",
+        json={"target_id": agent_id},
+        headers=users.headers("operator"),
+    )
+    assert r.status_code == 422 and r.json()["detail"] == "chain_target_is_an_ai_agent"

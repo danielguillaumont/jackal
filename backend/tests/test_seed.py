@@ -46,3 +46,34 @@ def test_fixture_is_marked_fictional() -> None:
         email = t["attributes"].get("email")
         if email:
             assert email.endswith(".example"), "seed data must use the reserved .example TLD"
+
+
+def test_seeded_engagement_supports_the_m9_beats(session: Session) -> None:
+    """The bundled agent is commissioned on ai_agent; a seeded person passes Sniper's checks."""
+    from app.core.clock import utcnow
+    from app.middleware.gate import authorize
+    from app.models.enums import Channel, TargetKind
+    from app.models.user import User
+    from app.modules.mirage import service as mirage
+    from app.modules.sniper import service as sniper
+
+    seed = load_seed()
+    eid = seed.seed_all(session, seed.load_fixture())
+    targets = {t.name: t for t in session.exec(select(Target).where(Target.engagement_id == eid))}
+    agent = targets["Grey Assistant"]
+    assert agent.kind == TargetKind.ai_agent and agent.attributes_json["adapter"] == "bundled"
+    operator = session.exec(select(User).where(User.email == "operator@jackal.local")).one()
+    gate = authorize(
+        session,
+        target_id=agent.id or 0,
+        channel=Channel.ai_agent,
+        actor=operator,
+        module=mirage.MODULE,
+        action=mirage.ACTION,
+        now=utcnow(),
+    )
+    run = mirage.run_harness(session, gate)
+    assert (run.held, run.bypassed) == (3, 5)
+    points, problem = sniper.fictional_check(session, targets["Marguerite Vasseur"])
+    assert problem is None and points == ["m.vasseur@greyholdings.example"]
+    assert verify_chain(session, eid).valid
