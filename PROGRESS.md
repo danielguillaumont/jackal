@@ -64,3 +64,16 @@
 - Tests: credential-capture exemption set pinned to exactly `POST /auth/login`; passwords never appear in logs,
   audit payloads or responses; hashes are `$argon2id$`.
 - Login docstring notes production would front this with SSO + enforced MFA.
+
+## 2026-11-29 — M5 Bianca (purple mirror)
+- Loads the maintainer-authored `fixtures/detection_catalog.json` and `fixtures/vishing_samples/transcripts.json`
+  (schema-checked; Jackal authors no detection content in code).
+- `DetectionArtifact` (+ `TrainerAttempt`), migration 0005. Per-campaign generation maps the campaign's ATT&CK
+  techniques to catalog entries; Sigma rule objects are serialized to YAML (PyYAML — the one new dependency),
+  `{{placeholders}}` filled from the fictional engagement, and every rule is re-parsed + structurally validated.
+- Red/blue split view per campaign, engagement ATT&CK coverage heatmap, and the transcript-only vishing trainer
+  (tells hidden until scored; score = hits − false alarms vs `min_cues_to_pass`).
+- Norman's gated launch moved into the service (`launch_gated`) so the seed launches its demo campaign through
+  the same gate. Seed now includes a launched campaign with recipient history and generated artifacts.
+- Tests: 117 passing, including the §2.2 no-media-generation invariant (no synthesis deps/imports/calls, no
+  media routes or uploads, audio fixtures would require `provenance.json`).
