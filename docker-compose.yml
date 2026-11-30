@@ -30,7 +30,9 @@ services:
     ports:
       - "${JACKAL_UI_PORT:-8080}:8080"
 
-  # One-shot job that loads the fictional engagement. Run with: docker compose run --rm seed
+  # One-shot job that loads the fictional engagement (idempotent).
+  #   docker compose run --rm seed              # seed a running stack
+  #   docker compose --profile demo up --build  # boot API + UI and seed in one go (= make demo)
   seed:
     image: jackal-backend:local  # same image as the API, so it is rebuilt with it
     profiles: ["seed", "demo"]
