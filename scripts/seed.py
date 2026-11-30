@@ -36,6 +36,7 @@ from app.modules.commission.schemas import (  # noqa: E402
 )
 from app.modules.legend import service as legend  # noqa: E402
 from app.modules.legend.schemas import PersonaCreate  # noqa: E402
+from app.modules.norman import service as norman  # noqa: E402
 
 
 def load_fixture() -> dict[str, Any]:
@@ -137,6 +138,7 @@ def seed_all(session: Session, fixture: dict[str, Any]) -> int:
     users = seed_users(session, fixture)
     eid = seed_engagement(session, fixture, users)
     seed_personas(session, fixture, users, eid)
+    print(f"seed: {norman.seed_builtin_pretexts(session)} built-in pretext template(s) loaded")
     return eid
 
 
