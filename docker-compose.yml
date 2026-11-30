@@ -1,0 +1,48 @@
+# Jackal demo environment. Runs fully offline against the fictional "Grey Holdings" engagement.
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      JACKAL_DATABASE_URL: sqlite:////data/jackal.db
+    volumes:
+      - jackal-data:/data
+    ports:
+      - "${JACKAL_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${JACKAL_UI_PORT:-8080}:8080"
+
+  # One-shot job that loads the fictional engagement. Run with: docker compose run --rm seed
+  seed:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    profiles: ["seed", "demo"]
+    environment:
+      JACKAL_DATABASE_URL: sqlite:////data/jackal.db
+    volumes:
+      - jackal-data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["python", "/srv/scripts/seed.py"]
+
+volumes:
+  jackal-data:

@@ -1,0 +1,39 @@
+"""Application settings, read from environment variables (see .env.example)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _env(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_name: str = "Jackal"
+    database_url: str = field(
+        default_factory=lambda: _env("JACKAL_DATABASE_URL", "sqlite:///./jackal.db")
+    )
+    jwt_secret: str = field(
+        default_factory=lambda: _env("JACKAL_JWT_SECRET", "dev-only-change-me-in-env-0123456789")
+    )
+    jwt_algorithm: str = "HS256"
+    jwt_ttl_minutes: int = field(default_factory=lambda: int(_env("JACKAL_JWT_TTL_MINUTES", "480")))
+    fixtures_dir: Path = field(
+        default_factory=lambda: Path(_env("JACKAL_FIXTURES_DIR", str(REPO_ROOT / "fixtures")))
+    )
+    osint_connector: str = field(default_factory=lambda: _env("JACKAL_OSINT_CONNECTOR", "mock"))
+    cors_origins: list[str] = field(
+        default_factory=lambda: _env(
+            "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8080"
+        ).split(",")
+    )
+
+
+def get_settings() -> Settings:
+    return Settings()

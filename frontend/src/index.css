@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #0b0d10;
+  --color-ink-900: #111418;
+  --color-ink-800: #181c22;
+  --color-ink-700: #232830;
+  --color-ink-600: #323844;
+  --color-paper-100: #ece7dc;
+  --color-paper-300: #b9b3a6;
+  --color-paper-500: #858073;
+  --color-brass-400: #d6b25c;
+  --color-brass-500: #c8a24a;
+  --color-red-team: #d9534f;
+  --color-blue-team: #4a90d9;
+  --font-display: "Georgia", "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "Consolas", ui-monospace, monospace;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
