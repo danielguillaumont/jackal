@@ -41,3 +41,19 @@
 - All persona actions audited. Seed adds a fictional persona; seed stages are now independently idempotent.
 - Compose fix: the `seed` job reuses the backend image so it is rebuilt with it.
 - UI: persona list, detail, invent form with attestation, live linter panel, pair/retire.
+
+## 2026-11-29 — M4 Norman (campaign builder + simulation)
+- `PretextTemplate`, `Campaign`, `SimEvent` models (Alembic `0004`); 4 bundled benign templates mapped to
+  T1566.002/.003/.004, T1598, T1656; voice template carries a branching practice script.
+- Assembly from channel + pretext + persona + recipients; retired personas refused (`persona_retired`).
+- `POST /norman/campaigns/{id}/launch` gates **every** recipient on the campaign channel, then emits `sent`.
+- Simulation engine records only stages (`sent→opened→clicked|reported→trained`) with ordering rules.
+- Click resolves to a static training page (`/norman/training/{token}`) with no form, input or capture route;
+  `training.assert_no_capture` guards generation.
+- Vishing script stepper (no call placed, no audio); "your own IOCs" panel (feeds Bianca).
+- Invariant tests: OpenAPI scan proves no request body accepts a credential (sole documented exemption is
+  the platform's own `/auth/login`, which can never be a simulation route); served training page has no inputs;
+  `SimEvent` has no column for submitted data. Launch added to the operational-route harness.
+- UI: workshop, campaign list, live counters + click/report rate, simulate-behaviour buttons, rendered pretext,
+  sandboxed training-page preview, vishing stepper, IOC panel.
+- Verified in compose: launch → 2 sent; training page has zero inputs/forms; excluded third party refused.
