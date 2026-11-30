@@ -62,6 +62,21 @@ def _chain_run(c: TestClient, u: Users, w: World, target_id: int, _: Any) -> Res
     )
 
 
+def _add_agent(c: TestClient, u: Users, w: World, target_id: int) -> int:
+    """A bundled AI-agent target under its own `ai_agent` commission. The in-scope case runs the
+    harness against it; the out-of-scope case still targets the world's out-of-scope person."""
+    from app.core.clock import utcnow
+    from tests.conftest import Clock
+    from tests.m9_helpers import add_agent
+
+    return add_agent(c, u, w, Clock(utcnow()))
+
+
+def _mirage_run(c: TestClient, u: Users, w: World, target_id: int, agent_id: int) -> Response:
+    tid = agent_id if target_id == w.in_scope_id else target_id
+    return c.post("/mirage/runs", json={"target_id": tid}, headers=u.headers("operator"))
+
+
 OPERATIONAL_CASES: dict[tuple[str, str], OpCase] = {
     ("post", "/gate/check"): OpCase(_gate_check),
     ("post", "/targets/{target_id}/collect"): OpCase(_osint_collect),
@@ -69,6 +84,7 @@ OPERATIONAL_CASES: dict[tuple[str, str], OpCase] = {
         _campaign_launch, prepare=_assemble_campaign
     ),
     ("post", "/killchain/chains/{chain_id}/run"): OpCase(_chain_run),
+    ("post", "/mirage/runs"): OpCase(_mirage_run, prepare=_add_agent),
 }
 
 

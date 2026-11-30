@@ -27,7 +27,7 @@ from app.models.campaign import (
     SimEventType,
 )
 from app.models.engagement import Target
-from app.models.enums import Channel
+from app.models.enums import Channel, TargetKind
 from app.models.user import User
 from app.modules.commission import service as commission
 from app.modules.legend import service as legend
@@ -190,6 +190,9 @@ def assemble_campaign(
     session: Session, actor: User, engagement_id: int, data: CampaignCreate
 ) -> Campaign:
     commission.get_engagement(session, engagement_id)
+    if data.channel == Channel.ai_agent:
+        # `ai_agent` authorizes the Mirage harness; it is not a message-delivery channel.
+        raise HTTPException(status_code=422, detail="not_a_delivery_channel")
     pretext = get_pretext(session, data.pretext_id)
     if pretext.channel != data.channel:
         raise HTTPException(status_code=422, detail="pretext_channel_mismatch")
@@ -204,6 +207,8 @@ def assemble_campaign(
         target = session.get(Target, tid)
         if target is None or target.engagement_id != engagement_id:
             raise HTTPException(status_code=422, detail=f"target_{tid}_not_in_engagement")
+        if target.kind == TargetKind.ai_agent:
+            raise HTTPException(status_code=422, detail=f"target_{tid}_is_an_ai_agent")
         recipients.append({"ref": f"target:{tid}", "target_id": tid, "name": target.name})
 
     script = dict(pretext.vishing_script_json) if data.channel == Channel.voice else {}

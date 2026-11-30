@@ -16,6 +16,7 @@ from app.api import (
     health,
     killchain,
     legend,
+    mirage,
     norman,
 )
 from app.core.config import get_settings
@@ -31,6 +32,7 @@ ROUTERS = (
     legend,
     norman,
     killchain,
+    mirage,
     bianca,
     debrief,
 )
