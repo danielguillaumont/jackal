@@ -14,7 +14,7 @@ from sqlmodel import Session
 from app.core.clock import get_now
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
-from app.middleware.gate import OPERATIONAL, GatePass, authorize
+from app.middleware.gate import OPERATIONAL
 from app.models.user import User
 from app.modules.norman import service
 from app.modules.norman.schemas import (
@@ -88,20 +88,7 @@ def launch(
     now: datetime = Depends(get_now),
 ) -> LaunchResult:
     """Launch the simulation. Every recipient target is gated on the campaign's channel first."""
-    campaign = service.get_campaign(session, campaign_id)
-    passes: dict[str, GatePass] = {}
-    for tid in service.recipient_target_ids(campaign):
-        gp = authorize(
-            session,
-            target_id=tid,
-            channel=campaign.channel,
-            actor=user,
-            module="norman",
-            action="campaign.launch",
-            now=now,
-        )
-        passes[f"target:{tid}"] = gp
-    return service.launch(session, passes, campaign_id, user)
+    return service.launch_gated(session, campaign_id, user, now)
 
 
 @router.post("/campaigns/{campaign_id}/advance", response_model=CampaignRead)

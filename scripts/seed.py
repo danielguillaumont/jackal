@@ -36,7 +36,10 @@ from app.modules.commission.schemas import (  # noqa: E402
 )
 from app.modules.legend import service as legend  # noqa: E402
 from app.modules.legend.schemas import PersonaCreate  # noqa: E402
+from app.models.campaign import Campaign, SimEventType  # noqa: E402
+from app.modules.bianca import service as bianca  # noqa: E402
 from app.modules.norman import service as norman  # noqa: E402
+from app.modules.norman.schemas import AdvanceRequest, CampaignCreate  # noqa: E402
 
 
 def load_fixture() -> dict[str, Any]:
@@ -133,12 +136,72 @@ def seed_personas(
     return created
 
 
+def seed_demo_campaign(
+    session: Session, fixture: dict[str, Any], users: dict[str, User], engagement_id: int
+) -> int | None:
+    """A launched campaign with recipient history and detection artifacts, for Bianca/Debrief.
+
+    It goes through the same gated launch as the API, so the commission must cover every
+    recipient. Skipped if a campaign with the same name already exists.
+    """
+    spec = fixture.get("demo_campaign")
+    if not spec:
+        return None
+    existing = session.exec(
+        select(Campaign).where(
+            Campaign.engagement_id == engagement_id, Campaign.name == spec["name"]
+        )
+    ).first()
+    if existing is not None:
+        print(f"seed: demo campaign already present (id={existing.id})")
+        return existing.id
+
+    operator = users["operator"]
+    pretext = next(p for p in norman.list_pretexts(session) if p.title == spec["pretext_title"])
+    persona = next(
+        p for p in legend.list_personas(session, engagement_id) if p.name == spec["persona"]
+    )
+    by_name = {t.name: t.id for t in commission.list_targets(session, engagement_id)}
+    c = norman.assemble_campaign(
+        session,
+        operator,
+        engagement_id,
+        CampaignCreate(
+            name=spec["name"],
+            channel=Channel(spec["channel"]),
+            pretext_id=pretext.id or 0,
+            persona_id=persona.id,
+            recipient_target_ids=[by_name[r["name"]] for r in spec["recipients"]],
+        ),
+    )
+    assert c.id is not None
+    norman.launch_gated(session, c.id, operator, utcnow())
+    for r in spec["recipients"]:
+        for stage in r["stages"]:
+            norman.advance(
+                session,
+                operator,
+                c.id,
+                AdvanceRequest(
+                    recipient_ref=f"target:{by_name[r['name']]}",
+                    event_type=SimEventType(stage),
+                ),
+            )
+    result = bianca.generate(session, operator, c.id)
+    print(
+        f"seed: demo campaign '{c.name}' (id={c.id}) launched to {len(spec['recipients'])}; "
+        f"{result.generated} detection artifact(s)"
+    )
+    return c.id
+
+
 def seed_all(session: Session, fixture: dict[str, Any]) -> int:
     """Every stage is idempotent on its own, so re-running after an upgrade fills in new data."""
     users = seed_users(session, fixture)
     eid = seed_engagement(session, fixture, users)
     seed_personas(session, fixture, users, eid)
     print(f"seed: {norman.seed_builtin_pretexts(session)} built-in pretext template(s) loaded")
+    seed_demo_campaign(session, fixture, users, eid)
     return eid
 
 
