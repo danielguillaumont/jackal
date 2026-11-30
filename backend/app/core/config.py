@@ -31,6 +31,10 @@ class Settings:
         default_factory=lambda: Path(_env("JACKAL_FIXTURES_DIR", str(REPO_ROOT / "fixtures")))
     )
     osint_connector: str = field(default_factory=lambda: _env("JACKAL_OSINT_CONNECTOR", "mock"))
+    web_connector: str = field(default_factory=lambda: _env("JACKAL_WEB_CONNECTOR", "mock"))
+    dossier_retention_days: int = field(
+        default_factory=lambda: int(_env("JACKAL_DOSSIER_RETENTION_DAYS", "30"))
+    )
     cors_origins: list[str] = field(
         default_factory=lambda: _env(
             "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8080"

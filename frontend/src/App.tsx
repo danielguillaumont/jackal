@@ -1,9 +1,16 @@
+import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout, { FLOW } from "./components/Layout";
+import Approach from "./routes/Approach";
 import CommissionView from "./routes/Commission";
 import Login from "./routes/Login";
 import Placeholder from "./routes/Placeholder";
 import { SessionProvider, useSession } from "./session";
+
+const VIEWS: Record<string, ReactNode> = {
+  "/commission": <CommissionView />,
+  "/approach": <Approach />,
+};
 
 function Gatekeeper() {
   const { user, ready } = useSession();
@@ -12,9 +19,8 @@ function Gatekeeper() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/commission" element={<CommissionView />} />
-        {FLOW.filter((f) => f.path !== "/commission").map((f) => (
-          <Route key={f.path} path={f.path} element={<Placeholder name={f.name} />} />
+        {FLOW.map((f) => (
+          <Route key={f.path} path={f.path} element={VIEWS[f.path] ?? <Placeholder name={f.name} />} />
         ))}
         <Route path="*" element={<Navigate to="/commission" replace />} />
       </Route>

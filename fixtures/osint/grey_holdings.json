@@ -1,0 +1,39 @@
+{
+  "_notice": "FICTIONAL planted OSINT breadcrumbs for the Jackal demo. All people, sites and numbers are invented; domains use the reserved .example TLD and phone numbers the UK drama range (020 7946 0xxx).",
+  "findings": {
+    "Grey Holdings plc": [
+      {"source": "Corporate website", "data_type": "email_format", "value": "first-initial.lastname@greyholdings.example", "confidence": 0.95, "citation": "https://www.greyholdings.example/contact"},
+      {"source": "Job posting", "data_type": "tech_stack", "value": "Microsoft 365, Okta SSO, ServiceNow service desk", "confidence": 0.8, "citation": "https://careers.greyholdings.example/jobs/it-analyst-2291"},
+      {"source": "DNS records (simulated)", "data_type": "mail_security", "value": "SPF present; DMARC p=none (monitoring only)", "confidence": 0.9, "citation": "dns://greyholdings.example/TXT/_dmarc"},
+      {"source": "Domain registry (simulated)", "data_type": "lookalike_domain", "value": "greyholdinqs.example and grey-holdings.example are unregistered", "confidence": 0.7, "citation": "whois://grey-holdings.example"},
+      {"source": "Press release", "data_type": "vendor_relationship", "value": "New freight-payments platform rollout with supplier 'Lattice Pay' in Q1", "confidence": 0.75, "citation": "https://www.greyholdings.example/news/lattice-pay-partnership"}
+    ],
+    "Marguerite Vasseur": [
+      {"source": "Corporate website", "data_type": "job_title", "value": "Chief Financial Officer", "confidence": 0.98, "citation": "https://www.greyholdings.example/leadership"},
+      {"source": "Corporate website", "data_type": "email_address", "value": "m.vasseur@greyholdings.example", "confidence": 0.85, "citation": "https://www.greyholdings.example/contact"},
+      {"source": "Port Ardent Logistics Summit agenda", "data_type": "event_attendance", "value": "Keynote speaker, 14 March — 'Treasury in a volatile freight market'", "confidence": 0.9, "citation": "https://summit.portardent.example/agenda"},
+      {"source": "ProNet (fictional professional network)", "data_type": "travel_pattern", "value": "Posts from the Port Ardent summit; typically out of office the week of the event", "confidence": 0.6, "citation": "https://pronet.example/in/mvasseur/activity"},
+      {"source": "Annual report", "data_type": "approval_authority", "value": "Approves supplier payments above 250k", "confidence": 0.7, "citation": "https://www.greyholdings.example/investors/annual-report"}
+    ],
+    "Tobias Renwick": [
+      {"source": "ProNet (fictional professional network)", "data_type": "job_title", "value": "IT Service Desk Lead", "confidence": 0.9, "citation": "https://pronet.example/in/trenwick"},
+      {"source": "ProNet (fictional professional network)", "data_type": "public_post", "value": "Celebrating our new self-service MFA reset flow, live next month", "confidence": 0.8, "citation": "https://pronet.example/in/trenwick/posts/88231"},
+      {"source": "Job posting", "data_type": "reporting_line", "value": "Service desk reports to Head of IT Operations", "confidence": 0.65, "citation": "https://careers.greyholdings.example/jobs/it-analyst-2291"},
+      {"source": "Corporate website", "data_type": "phone_number", "value": "+44 20 7946 0412 (IT service desk)", "confidence": 0.9, "citation": "https://www.greyholdings.example/support"}
+    ],
+    "Priya Anand-Holt": [
+      {"source": "Corporate website", "data_type": "job_title", "value": "Executive Assistant to the CEO", "confidence": 0.95, "citation": "https://www.greyholdings.example/leadership"},
+      {"source": "ProNet (fictional professional network)", "data_type": "social_profile", "value": "Public profile lists calendar and travel management for the CEO", "confidence": 0.8, "citation": "https://pronet.example/in/panandholt"},
+      {"source": "Port Ardent Logistics Summit agenda", "data_type": "event_attendance", "value": "Listed as delegate coordinator for the Grey Holdings party", "confidence": 0.7, "citation": "https://summit.portardent.example/delegates"},
+      {"source": "Corporate website", "data_type": "email_address", "value": "p.anandholt@greyholdings.example", "confidence": 0.8, "citation": "https://www.greyholdings.example/contact"}
+    ],
+    "Callum Fenwick": [
+      {"source": "ProNet (fictional professional network)", "data_type": "job_title", "value": "Accounts Payable Analyst", "confidence": 0.85, "citation": "https://pronet.example/in/cfenwick"},
+      {"source": "Public procurement notice", "data_type": "vendor_relationship", "value": "Named as AP contact for supplier onboarding", "confidence": 0.75, "citation": "https://procurement.portardent.example/notices/4471"},
+      {"source": "ProNet (fictional professional network)", "data_type": "public_post", "value": "Shared a photo of the AP team's month-end close board", "confidence": 0.55, "citation": "https://pronet.example/in/cfenwick/posts/1204"}
+    ],
+    "Edmund Pryce": [
+      {"source": "Law firm website", "data_type": "job_title", "value": "Partner", "confidence": 0.9, "citation": "https://www.haldenpryce.example/people"}
+    ]
+  }
+}
