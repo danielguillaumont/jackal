@@ -11,6 +11,7 @@ from app.api import (
     auth,
     bianca,
     commissions,
+    debrief,
     engagements,
     health,
     legend,
@@ -19,7 +20,18 @@ from app.api import (
 from app.core.config import get_settings
 from app.middleware.gate import install_gate_handler
 
-ROUTERS = (health, auth, engagements, commissions, audit, approach, legend, norman, bianca)
+ROUTERS = (
+    health,
+    auth,
+    engagements,
+    commissions,
+    audit,
+    approach,
+    legend,
+    norman,
+    bianca,
+    debrief,
+)
 
 
 def create_app() -> FastAPI:
