@@ -245,3 +245,15 @@ def test_coverage_heatmap_includes_new_techniques(
     cells = {c["technique"]: c for c in after["cells"]}
     assert cells["T1557"]["exercised"] == 1 and cells["T1528"]["exercised"] == 0
     assert "collection" in after["tactics"] and "credential-access" in after["tactics"]
+
+
+@pytest.mark.parametrize("chain_id", ["chain-aitm", "chain-devicecode", "chain-consent"])
+def test_every_emulated_stage_is_caught_by_a_cited_detection(
+    client: TestClient, users: Users, world: World, chain_id: str
+) -> None:
+    run = _run(client, users, world.in_scope_id, chain_id).json()
+    for stage in run["stages"]:
+        if stage["emulated"]:
+            assert stage["caught_by"], f"{chain_id} stage {stage['order']} not caught"
+        else:
+            assert stage["caught_by"] == []
