@@ -1,0 +1,69 @@
+{
+  "schema": "jackal.synthetic_signin_events.v1",
+  "note": "Mordor-style SYNTHETIC Entra ID / M365 log events so the M8 identity detections fire offline on seed data. Everything is fictional (greyholdings.example users, documentation IPs per RFC 5737, placeholder ASNs). No real tenant, user, IP, or token is represented. Positives are crafted to trip a specific detection (detection_id); negatives are benign baseline. Load these into a local 'log store' the detection KQL/logic runs against for the demo.",
+  "AADNonInteractiveUserSignInLogs": [
+    {
+      "_label": "positive", "_detection_id": "det-token-replay",
+      "TimeGenerated": "2026-11-29T18:02:00Z", "UserPrincipalName": "marguerite.vasseur@greyholdings.example",
+      "IPAddress": "203.0.113.20", "LocationDetails": { "countryOrRegion": "CA" },
+      "SessionId": "s-aitm-0001", "CorrelationId": "c-aitm-0001",
+      "DeviceDetail": { "deviceId": "mgmt-dev-55", "isManaged": true }, "AutonomousSystemNumber": 64500, "AppDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive", "_detection_id": "det-token-replay",
+      "TimeGenerated": "2026-11-29T18:07:00Z", "UserPrincipalName": "marguerite.vasseur@greyholdings.example",
+      "IPAddress": "198.51.100.77", "LocationDetails": { "countryOrRegion": "NL" },
+      "SessionId": "s-aitm-0001", "CorrelationId": "c-aitm-0001",
+      "DeviceDetail": { "deviceId": "", "isManaged": false }, "AutonomousSystemNumber": 65001, "AppDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive", "_detection_id": "det-hosting-asn",
+      "TimeGenerated": "2026-11-29T18:08:00Z", "UserPrincipalName": "marguerite.vasseur@greyholdings.example",
+      "IPAddress": "198.51.100.77", "LocationDetails": { "countryOrRegion": "NL" },
+      "SessionId": "s-aitm-0001", "CorrelationId": "c-aitm-0001",
+      "DeviceDetail": { "deviceId": "", "isManaged": false }, "AutonomousSystemNumber": 65001, "AppDisplayName": "Microsoft Graph"
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-11-29T09:00:00Z", "UserPrincipalName": "callum.reeve@greyholdings.example",
+      "IPAddress": "203.0.113.42", "LocationDetails": { "countryOrRegion": "CA" },
+      "SessionId": "s-benign-1001", "CorrelationId": "c-benign-1001",
+      "DeviceDetail": { "deviceId": "mgmt-dev-12", "isManaged": true }, "AutonomousSystemNumber": 64500, "AppDisplayName": "Office 365 Exchange Online"
+    }
+  ],
+  "SigninLogs": [
+    {
+      "_label": "positive", "_detection_id": "det-devicecode",
+      "TimeGenerated": "2026-11-29T17:40:00Z", "UserPrincipalName": "hugo.delacroix@greyholdings.example",
+      "IPAddress": "198.51.100.33", "AuthenticationProtocol": "deviceCode",
+      "AppDisplayName": "Microsoft Office", "ResourceDisplayName": "Microsoft Graph"
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-11-29T08:30:00Z", "UserPrincipalName": "callum.reeve@greyholdings.example",
+      "IPAddress": "203.0.113.42", "AuthenticationProtocol": "ropc_or_browser",
+      "AppDisplayName": "Microsoft Teams", "ResourceDisplayName": "Microsoft Teams"
+    }
+  ],
+  "AADUserRiskEvents": [
+    {
+      "_label": "positive", "_detection_id": "det-anomalous-token",
+      "TimeGenerated": "2026-11-29T18:09:00Z", "UserPrincipalName": "marguerite.vasseur@greyholdings.example",
+      "RiskEventType": "anomalousToken", "RiskLevel": "high", "IpAddress": "198.51.100.77"
+    }
+  ],
+  "AuditLogs": [
+    {
+      "_label": "positive", "_detection_id": "det-consent",
+      "TimeGenerated": "2026-11-29T16:20:00Z", "OperationName": "Consent to application",
+      "InitiatedBy": { "user": { "userPrincipalName": "priya.anand@greyholdings.example" } },
+      "TargetResources": [ { "displayName": "Grey Docs Sync (unverified)", "modifiedProperties": "Mail.Read offline_access Files.ReadWrite.All" } ]
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-11-28T11:00:00Z", "OperationName": "Add service principal",
+      "InitiatedBy": { "user": { "userPrincipalName": "it.admin@greyholdings.example" } },
+      "TargetResources": [ { "displayName": "Approved HR App", "modifiedProperties": "User.Read" } ]
+    }
+  ]
+}

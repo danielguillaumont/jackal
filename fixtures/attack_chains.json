@@ -1,0 +1,40 @@
+{
+  "schema": "jackal.attack_chains.v1",
+  "note": "Multi-stage, ATT&CK-mapped attack chains for the M8 'Modern Kill Chain' module. Each chain is modeled and EMULATED only: no stage performs a real attack, stands up a proxy, or captures a real token. 'Token-theft' stages are marked emulated:true and emit a synthetic event (see synthetic_signin_events.json) so the detection layer (identity_detections.json) can fire offline. Benign lures land on the existing static training page. Detection IDs reference identity_detections.json.",
+  "chains": [
+    {
+      "id": "chain-aitm",
+      "name": "AiTM Session Theft",
+      "description": "Reverse-proxy phishing that relays password + MFA and replays the resulting session cookie. Emulated end to end; detection focuses on the session after issuance, not a failed login.",
+      "stages": [
+        { "order": 1, "name": "Reconnaissance", "attack_id": "T1589", "module": "approach", "emulated": false, "action": "Build target dossier from public sources (gated, offline).", "detection_ids": [] },
+        { "order": 2, "name": "Spearphishing Link", "attack_id": "T1566.002", "module": "norman", "emulated": false, "action": "Benign simulated email; click lands on the static training page. Nothing captured.", "detection_ids": ["det-newdomain-click"] },
+        { "order": 3, "name": "Adversary-in-the-Middle relay", "attack_id": "T1557", "module": "norman", "emulated": true, "action": "EMULATED ONLY — no proxy is stood up and no auth is relayed. The stage records that a proxied session would occur and emits a synthetic token-replay event.", "detection_ids": ["det-token-replay", "det-hosting-asn"] },
+        { "order": 4, "name": "Web Session Cookie replay", "attack_id": "T1550.004", "module": "norman", "emulated": true, "action": "EMULATED — synthetic non-interactive sign-in from a second network using the same session.", "detection_ids": ["det-token-replay", "det-missing-deviceid", "det-anomalous-token"] },
+        { "order": 5, "name": "Cloud account access", "attack_id": "T1078.004", "module": "norman", "emulated": true, "action": "EMULATED — synthetic Graph access event.", "detection_ids": ["det-anomalous-token"] },
+        { "order": 6, "name": "Remote Email Collection", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic mailbox-access audit event.", "detection_ids": ["det-token-replay"] }
+      ]
+    },
+    {
+      "id": "chain-devicecode",
+      "name": "Device-Code Phishing",
+      "description": "Abuse of the OAuth 2.0 device authorization grant (RFC 8628) to bypass MFA without a proxy. Emulated; detection keys on deviceCode auth protocol and broad scopes to a common client.",
+      "stages": [
+        { "order": 1, "name": "Lure delivery", "attack_id": "T1566", "module": "norman", "emulated": false, "action": "Benign simulated lure presenting a (fake) device-code prompt; training page on interaction.", "detection_ids": [] },
+        { "order": 2, "name": "Device-code grant abuse", "attack_id": "T1528", "module": "norman", "emulated": true, "action": "EMULATED — no real code is requested or redeemed. Emits a synthetic deviceCode sign-in event.", "detection_ids": ["det-devicecode"] },
+        { "order": 3, "name": "Cloud account access", "attack_id": "T1078.004", "module": "norman", "emulated": true, "action": "EMULATED — synthetic token issuance / Graph access.", "detection_ids": ["det-devicecode", "det-anomalous-token"] },
+        { "order": 4, "name": "Email Collection", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic mailbox-access audit event.", "detection_ids": ["det-devicecode"] }
+      ]
+    },
+    {
+      "id": "chain-consent",
+      "name": "OAuth Consent Phishing",
+      "description": "Illicit application consent grant that hands an unverified app delegated Graph scopes. Emulated; detection keys on consent/permission-grant audit events for sensitive scopes.",
+      "stages": [
+        { "order": 1, "name": "Lure delivery", "attack_id": "T1566.002", "module": "norman", "emulated": false, "action": "Benign simulated consent-request email; training page on click.", "detection_ids": [] },
+        { "order": 2, "name": "Illicit consent grant", "attack_id": "T1528", "module": "norman", "emulated": true, "action": "EMULATED — no real app or grant is created. Emits a synthetic consent audit event.", "detection_ids": ["det-consent"] },
+        { "order": 3, "name": "Graph data access (Mail.Read)", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic Graph mail-read event.", "detection_ids": ["det-consent"] }
+      ]
+    }
+  ]
+}

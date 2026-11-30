@@ -1,0 +1,134 @@
+{
+  "schema": "jackal.identity_detections.v1",
+  "note": "Defensive detection content for the M8 identity attack chains — the Bianca purple mirror for Entra ID / M365. Each entry: the signal, data source, a KQL hunt query (array of lines; join with newline), the Entra ID Protection named risk it maps to, an optional structured Sigma rule, and a response note. KQL is illustrative and should be tuned per tenant. Detection IDs are referenced by attack_chains.json.",
+  "detections": [
+    {
+      "id": "det-token-replay",
+      "name": "AiTM session-token replay / impossible travel",
+      "summary": "The same issued session is used from two networks: the hallmark of AiTM. There is no failed sign-in — look at the session after issuance.",
+      "data_source": "Microsoft Sentinel — AADNonInteractiveUserSignInLogs",
+      "entra_id_protection_risk": ["attackerinTheMiddle", "anomalousToken", "atypicalTravel"],
+      "kql": [
+        "AADNonInteractiveUserSignInLogs",
+        "| where TimeGenerated > ago(1h)",
+        "| extend country = tostring(parse_json(LocationDetails).countryOrRegion)",
+        "| summarize countries = make_set(country), ips = make_set(IPAddress), firstSeen = min(TimeGenerated), lastSeen = max(TimeGenerated)",
+        "    by UserPrincipalName, SessionId",
+        "| where array_length(countries) > 1 and (lastSeen - firstSeen) < 30m",
+        "| project UserPrincipalName, SessionId, countries, ips, firstSeen, lastSeen"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Correlation/time-window logic — expressed as KQL rather than a single Sigma selection.",
+      "response": "Revoke sessions (revokeSignInSessions), reset credentials, and raise user risk. Investigate mailbox rules created during the window."
+    },
+    {
+      "id": "det-hosting-asn",
+      "name": "Interactive-token use from a hosting-provider ASN",
+      "summary": "A session for a user who normally signs in from corporate/residential IPs is seen from a datacenter ASN — common for attacker replay infrastructure.",
+      "data_source": "Microsoft Sentinel — AADNonInteractiveUserSignInLogs",
+      "entra_id_protection_risk": ["anonymizedIPAddress", "maliciousIPAddress"],
+      "kql": [
+        "AADNonInteractiveUserSignInLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| where AutonomousSystemNumber in (dynamic([<hosting_asns>]))",
+        "| project TimeGenerated, UserPrincipalName, IPAddress, AutonomousSystemNumber, AppDisplayName"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Maintain a watchlist of known hosting/VPS ASNs to join against.",
+      "response": "Correlate with det-token-replay; treat a hosting-ASN session for a normally on-prem user as high-signal."
+    },
+    {
+      "id": "det-missing-deviceid",
+      "name": "Non-interactive sign-in missing device ID",
+      "summary": "A user who always authenticates from managed devices has a non-interactive session with no device ID — consistent with a replayed cookie off an unmanaged host.",
+      "data_source": "Microsoft Sentinel — AADNonInteractiveUserSignInLogs",
+      "entra_id_protection_risk": ["unfamiliarFeatures", "suspiciousBrowser"],
+      "kql": [
+        "AADNonInteractiveUserSignInLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| extend deviceId = tostring(parse_json(DeviceDetail).deviceId)",
+        "| where isempty(deviceId)",
+        "| summarize count() by UserPrincipalName, IPAddress, AppDisplayName"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Tune to users/groups expected to always use managed devices.",
+      "response": "Verify device compliance via Conditional Access; a missing device ID for a managed-only user warrants session revocation."
+    },
+    {
+      "id": "det-anomalous-token",
+      "name": "Anomalous / replayed token",
+      "summary": "Entra ID Protection flags a token whose properties don't match issuance — a direct AiTM/replay indicator.",
+      "data_source": "Entra ID Protection — AADUserRiskEvents / AADRiskyUsers",
+      "entra_id_protection_risk": ["anomalousToken", "tokenIssuerAnomaly"],
+      "kql": [
+        "AADUserRiskEvents",
+        "| where TimeGenerated > ago(24h)",
+        "| where RiskEventType in ('anomalousToken','tokenIssuerAnomaly','attackerinTheMiddle')",
+        "| project TimeGenerated, UserPrincipalName, RiskEventType, RiskLevel, IpAddress"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Surfaced by Entra ID Protection directly; ingest the risk events into Sentinel to correlate.",
+      "response": "Confirm with sign-in correlation; auto-remediate via a risk-based Conditional Access policy where available."
+    },
+    {
+      "id": "det-devicecode",
+      "name": "Device-code authentication anomaly",
+      "summary": "A deviceCode sign-in for a user/app that shouldn't use it, often against a common first-party client ID — the device-code phishing signature.",
+      "data_source": "Microsoft Sentinel — SigninLogs",
+      "entra_id_protection_risk": ["unfamiliarFeatures"],
+      "kql": [
+        "SigninLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| where AuthenticationProtocol == 'deviceCode'",
+        "| project TimeGenerated, UserPrincipalName, IPAddress, AppDisplayName, ResourceDisplayName"
+      ],
+      "sigma_rule": {
+        "title": "Device-code authentication to Microsoft first-party app",
+        "status": "experimental",
+        "description": "OAuth device-code grant used to authenticate — rare for most users and a primary device-code phishing indicator.",
+        "logsource": { "product": "azure", "service": "signinlogs" },
+        "detection": {
+          "selection": { "AuthenticationProtocol": "deviceCode" },
+          "condition": "selection"
+        },
+        "level": "medium",
+        "tags": ["attack.credential_access", "attack.t1528"]
+      },
+      "sigma_note": "Noisy if device-code is used legitimately; scope out expected service accounts.",
+      "response": "Block the device-code flow via Conditional Access where it isn't needed; revoke tokens for flagged users."
+    },
+    {
+      "id": "det-consent",
+      "name": "Illicit OAuth consent / permission grant",
+      "summary": "An app is granted sensitive delegated Graph scopes (Mail.Read, offline_access) — consent-phishing persistence that survives password resets.",
+      "data_source": "Microsoft Sentinel — AuditLogs (directory)",
+      "entra_id_protection_risk": [],
+      "kql": [
+        "AuditLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| where OperationName in ('Consent to application','Add delegated permission grant','Add OAuth2PermissionGrant')",
+        "| mv-expand target = TargetResources",
+        "| extend props = tostring(target.modifiedProperties)",
+        "| where props has_any ('Mail.Read','Mail.ReadWrite','offline_access','Files.ReadWrite.All')",
+        "| project TimeGenerated, InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName), OperationName, props"
+      ],
+      "sigma_rule": {
+        "title": "Consent granted to app for sensitive Graph scopes",
+        "status": "experimental",
+        "description": "Delegated consent for mail/file scopes to an application — classic illicit-consent persistence.",
+        "logsource": { "product": "azure", "service": "auditlogs" },
+        "detection": {
+          "selection": {
+            "OperationName": ["Consent to application", "Add OAuth2PermissionGrant"],
+            "modifiedProperties|contains": ["Mail.Read", "offline_access", "Files.ReadWrite.All"]
+          },
+          "condition": "selection"
+        },
+        "level": "high",
+        "tags": ["attack.credential_access", "attack.t1528"]
+      },
+      "sigma_note": null,
+      "response": "Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers."
+    }
+  ]
+}
