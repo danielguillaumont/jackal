@@ -1,8 +1,15 @@
-// Step 6 — The Debrief: one click compiles the engagement into a client report; preview it here,
+// Step 7 — The Debrief: one click compiles the engagement into a client report; preview it here,
 // then download Markdown or PDF. Each report is an immutable snapshot whose SHA-256 is in the audit log.
 
 import { useCallback, useEffect, useState } from "react";
-import { api, type DebriefContent, type DebriefRead, type DebriefSummary, type Severity } from "../api/client";
+import {
+  api,
+  type Audience,
+  type DebriefContent,
+  type DebriefRead,
+  type DebriefSummary,
+  type Severity,
+} from "../api/client";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime, short } from "../components/ui";
 import { useSession } from "../session";
@@ -132,7 +139,7 @@ function Preview({ r }: { r: DebriefContent }) {
 
       <section>
         <h3 className="mb-2 font-display text-lg text-paper-100">ATT&CK coverage</h3>
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
           {r.coverage.tactics.map((t) => (
             <div key={t} className="space-y-1">
               <div className="font-mono text-[10px] uppercase tracking-wider text-paper-500">{t}</div>
@@ -154,6 +161,38 @@ function Preview({ r }: { r: DebriefContent }) {
           ))}
         </div>
       </section>
+
+      {(r.chains ?? []).length > 0 && (
+        <section>
+          <h2 className="mb-2 font-display text-lg text-paper-100">Identity attack chains (emulated)</h2>
+          <div className="space-y-3">
+            {(r.chains ?? []).map((run) => (
+              <div key={run.run_id} className="rounded-lg border border-ink-700 p-3">
+                <div className="mb-2 text-sm text-paper-100">
+                  {run.chain_name} <span className="text-paper-500">· run #{run.run_id} · {run.target_name}</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {run.stages.map((st) => (
+                    <div
+                      key={st.order}
+                      title={st.name}
+                      className={`rounded border px-2 py-1 font-mono text-[11px] ${
+                        !st.emulated
+                          ? "border-ink-700 text-paper-500"
+                          : st.caught_by.length
+                            ? "border-sky-500/70 bg-blue-team/15 text-sky-200"
+                            : "border-red-700 bg-red-950/40 text-red-300"
+                      }`}
+                    >
+                      {st.order}. {st.attack_id} {st.emulated ? (st.caught_by.length ? "· caught" : "· missed") : "· benign"}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-ink-700 p-4 text-sm">
@@ -187,6 +226,8 @@ export default function Debrief() {
   const [history, setHistory] = useState<DebriefSummary[]>([]);
   const [current, setCurrent] = useState<DebriefRead | null>(null);
   const [view, setView] = useState<"preview" | "markdown">("preview");
+  const [audience, setAudience] = useState<Audience>("technical");
+  const [variantText, setVariantText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [tick, setTick] = useState(0);
@@ -233,7 +274,18 @@ export default function Debrief() {
     }
   };
 
-  const dl = (kind: "md" | "pdf") => current && api.downloadDebrief(current.id, kind).catch(setError);
+  useEffect(() => {
+    setVariantText(null);
+    if (!current || audience === "technical") return;
+    api.debriefMarkdown(current.id, audience).then(setVariantText).catch(setError);
+  }, [current, audience]);
+
+  const dl = (kind: "md" | "pdf") => current && api.downloadDebrief(current.id, kind, audience).catch(setError);
+  const AUDIENCES: { id: Audience; label: string }[] = [
+    { id: "technical", label: "Technical" },
+    { id: "executive", label: "Executive" },
+    { id: "legal", label: "Legal" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -289,12 +341,30 @@ export default function Debrief() {
               <>
                 {fmtTime(current.generated_at)}
                 {current.generated_by && <> · {current.generated_by}</>} · sha256{" "}
-                <span className="font-mono">{short(current.sha256, 16)}</span>
+                <span className="font-mono">{short(current.variants?.[audience] ?? current.sha256, 16)}</span>
+                {audience !== "technical" && <> ({audience} variant)</>}
               </>
             }
             actions={
               <>
-                <Button variant="ghost" onClick={() => setView(view === "preview" ? "markdown" : "preview")}>
+                <div className="flex overflow-hidden rounded border border-ink-600">
+                  {AUDIENCES.map((a) => (
+                    <button
+                      key={a.id}
+                      onClick={() => setAudience(a.id)}
+                      className={`px-2.5 py-1.5 text-xs ${
+                        audience === a.id ? "bg-brass-500 text-ink-950" : "text-paper-300 hover:bg-ink-800"
+                      }`}
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+                <Button
+                  variant="ghost"
+                  disabled={audience !== "technical"}
+                  onClick={() => setView(view === "preview" ? "markdown" : "preview")}
+                >
                   {view === "preview" ? "View Markdown" : "View preview"}
                 </Button>
                 <Button variant="ghost" onClick={() => dl("md")}>
@@ -304,7 +374,11 @@ export default function Debrief() {
               </>
             }
           >
-            {view === "preview" ? (
+            {audience !== "technical" ? (
+              <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap rounded bg-ink-950 p-4 font-mono text-xs text-paper-300">
+                {variantText ?? "Rendering…"}
+              </pre>
+            ) : view === "preview" ? (
               <Preview r={current.report} />
             ) : (
               <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap rounded bg-ink-950 p-4 font-mono text-xs text-paper-300">

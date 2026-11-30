@@ -494,6 +494,7 @@ export interface DebriefContent {
     summary: string;
     objectives: string[];
     exclusions: string[];
+    roe_text?: string;
   } | null;
   executive_summary: string[];
   metrics: DebriefFunnel & {
@@ -523,6 +524,35 @@ export interface DebriefContent {
     refusals_by_reason: Record<string, number>;
   };
   safety_statement: string[];
+  chains?: DebriefChainRun[];
+  identity_detections?: {
+    id: string;
+    name: string;
+    entra_risks: string[];
+    kql: string;
+    has_sigma: boolean;
+    fired_events: number;
+  }[];
+}
+
+export interface DebriefChainRun {
+  run_id: number;
+  chain_id: string;
+  chain_name: string;
+  target_name: string;
+  created_at: string;
+  mode: string;
+  events_appended: number;
+  stages: {
+    order: number;
+    name: string;
+    attack_id: string;
+    emulated: boolean;
+    executed: boolean;
+    detections: string[];
+    unresolved: string[];
+    caught_by: string[];
+  }[];
 }
 
 export interface DebriefSummary {
@@ -537,7 +567,85 @@ export interface DebriefSummary {
 export interface DebriefRead extends DebriefSummary {
   report: DebriefContent;
   markdown: string;
+  variants: Record<string, string>;
 }
+
+// --- M8: the modern kill chain (emulated) -----------------------------------
+
+export interface IdentityDetection {
+  id: string;
+  resolved: boolean;
+  name: string;
+  summary: string;
+  data_source: string;
+  entra_id_protection_risk: string[];
+  kql: string;
+  sigma_yaml: string | null;
+  sigma_note: string | null;
+  response: string;
+  local_evaluator: boolean;
+}
+
+export interface ChainStage {
+  order: number;
+  name: string;
+  attack_id: string;
+  module: string;
+  emulated: boolean;
+  action: string;
+  detections: IdentityDetection[];
+}
+
+export interface AttackChain {
+  id: string;
+  name: string;
+  description: string;
+  stages: ChainStage[];
+}
+
+export interface ChainStageResult {
+  order: number;
+  name: string;
+  attack_id: string;
+  emulated: boolean;
+  executed: boolean;
+  note: string;
+  events: number[];
+  caught_by: string[];
+}
+
+export interface ChainRun {
+  id: number;
+  engagement_id: number;
+  chain_id: string;
+  chain_name: string;
+  target_id: number;
+  target_name: string;
+  mode: "emulated";
+  events_appended: number;
+  stages: ChainStageResult[];
+  created_at: string;
+  audit_event_id: number | null;
+}
+
+export interface SyntheticLogEvent {
+  id: number;
+  log_table: string;
+  time_generated: string;
+  source: "baseline" | "chain";
+  chain_run_id: number | null;
+  stage_order: number | null;
+  event: Record<string, unknown>;
+  fired: string[];
+}
+
+export interface IdentityPanel {
+  engagement_id: number;
+  events: number;
+  detections: { detection: IdentityDetection; fired_event_ids: number[]; evaluated: boolean }[];
+}
+
+export type Audience = "technical" | "executive" | "legal";
 
 // --- endpoints -------------------------------------------------------------
 
@@ -631,8 +739,20 @@ export const api = {
   debriefs: (eid: number) => get<DebriefSummary[]>(`/engagements/${eid}/debriefs`),
   generateDebrief: (eid: number) => post<DebriefRead>(`/engagements/${eid}/debriefs`),
   debrief: (id: number) => get<DebriefRead>(`/debriefs/${id}`),
-  downloadDebrief: (id: number, kind: "md" | "pdf") =>
-    download(`/debriefs/${id}/report.${kind}`, `jackal-debrief-${id}.${kind}`),
+  downloadDebrief: (id: number, kind: "md" | "pdf", audience: Audience = "technical") =>
+    download(
+      `/debriefs/${id}/report.${kind}?audience=${audience}`,
+      `jackal-debrief-${id}-${audience}.${kind}`,
+    ),
+  debriefMarkdown: (id: number, audience: Audience) =>
+    request<string>(`/debriefs/${id}/report.md?audience=${audience}`),
+
+  chains: () => get<AttackChain[]>("/killchain/chains"),
+  runChain: (chainId: string, target_id: number) =>
+    post<ChainRun>(`/killchain/chains/${encodeURIComponent(chainId)}/run`, { target_id }),
+  chainRuns: (eid: number) => get<ChainRun[]>(`/killchain/engagements/${eid}/runs`),
+  logStore: (eid: number) => get<SyntheticLogEvent[]>(`/killchain/engagements/${eid}/logs`),
+  identityPanel: (eid: number) => get<IdentityPanel>(`/bianca/engagements/${eid}/identity`),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),

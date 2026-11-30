@@ -9,8 +9,9 @@ export const FLOW = [
   { path: "/approach", step: 2, name: "The Approach", blurb: "Recon / OSINT" },
   { path: "/legend", step: 3, name: "The Legend", blurb: "Persona lifecycle" },
   { path: "/norman", step: 4, name: "Norman", blurb: "Campaign & simulation" },
-  { path: "/bianca", step: 5, name: "Bianca", blurb: "Purple mirror" },
-  { path: "/debrief", step: 6, name: "The Debrief", blurb: "Client report" },
+  { path: "/killchain", step: 5, name: "Kill Chain", blurb: "Identity attacks (emulated)" },
+  { path: "/bianca", step: 6, name: "Bianca", blurb: "Purple mirror" },
+  { path: "/debrief", step: 7, name: "The Debrief", blurb: "Client report" },
 ] as const;
 
 function CommissionStatus() {
