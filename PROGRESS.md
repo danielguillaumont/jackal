@@ -190,3 +190,21 @@
   Light/dark via `prefers-color-scheme` plus a saved toggle; responsive to phone width; skip link, landmarks,
   alt text and reduced-motion support. Served from `main:/docs` (`.nojekyll` keeps files as-is).
 - Repo topics extended for the AI work (ai-red-teaming, llm-security, mitre-atlas, prompt-injection).
+
+## 2026-11-30 — Cinematic site revamp
+- `docs/` redesigned as a prestige espionage-thriller dossier: near-black/gunmetal palette with one brass accent
+  and a sparing reticle red; Playfair Display headings, IBM Plex Mono section labels ("§01 — The problem"),
+  IBM Plex Sans body. All motifs are original CSS/SVG: a breathing reticle, procedurally generated
+  topographic contours (`docs/assets/topo.svg`), a faint map grid, hairline rules, decorative redaction
+  bars (never over real content), film grain and a vignette. No third-party artwork or branding; the footer
+  states the design is original and unaffiliated with any book, film or TV production.
+- Sections: full-bleed hero with a big JACKAL wordmark, the problem, a "People. Logins. AI." statement, the
+  eight modules as cards with original line icons, a five-step demo strip ending on the refusal, a 13-exhibit
+  framed gallery (keyboard lightbox with ←/→ and focus return), the authorized-use rules, and GitHub CTAs.
+  Plain-English copy kept.
+- Motion: IntersectionObserver scroll reveal, light hero parallax, slow reticle breathing and sweep; all off
+  under `prefers-reduced-motion`. Without JS the page is fully visible.
+- Dark is the default; light theme via the saved toggle. Hero, the statement section, the gallery and the
+  closing CTA stay dark in both themes. Text contrast checked against WCAG AA in both themes (lowest 4.6:1).
+- Checked in headless Chrome at 1440, 820 and 390 px wide in both themes: no horizontal overflow, no console
+  errors; reveal, lightbox keyboard flow, theme toggle label and reduced-motion verified.
