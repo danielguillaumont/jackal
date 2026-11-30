@@ -39,6 +39,7 @@ from app.modules.legend.schemas import PersonaCreate  # noqa: E402
 from app.middleware.gate import GateRefused, authorize  # noqa: E402
 from app.models.campaign import Campaign, SimEventType  # noqa: E402
 from app.modules.bianca import service as bianca  # noqa: E402
+from app.modules.killchain import service as killchain  # noqa: E402
 from app.modules.norman import service as norman  # noqa: E402
 from app.modules.norman.schemas import AdvanceRequest, CampaignCreate  # noqa: E402
 
@@ -236,6 +237,23 @@ def seed_demo_history(
         )
     if spec.get("trainer_attempts"):
         print(f"seed: {len(spec['trainer_attempts'])} trainer attempt(s) scored")
+    for run in spec.get("chain_runs", []):
+        tid = by_name[run["target"]]
+        assert tid is not None
+        gate = authorize(
+            session,
+            target_id=tid,
+            channel=killchain.CHAIN_CHANNEL,
+            actor=users["operator"],
+            module=killchain.MODULE,
+            action="chain.run",
+            now=utcnow(),
+        )
+        result = killchain.run_chain(session, gate, run["chain"])
+        print(
+            f"seed: emulated chain '{result.chain_name}' run against {result.target_name} "
+            f"({result.events_appended} synthetic event(s))"
+        )
 
 
 def seed_all(session: Session, fixture: dict[str, Any]) -> int:
