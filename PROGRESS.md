@@ -180,3 +180,13 @@
   production-query-only (no offline proxy/mail telemetry), labelled "not evaluated offline" in the debrief.
 - Tests: 298 passing; Sigma valid-YAML test covers all 5 Sigma rules; the undefined-citation finding is
   still covered with a trimmed registry.
+
+## 2026-11-30 — Plain-English README intro + project site
+- README opens with a "What is this?" section for non-technical readers (people, logins/MFA, AI assistants;
+  simulated, authorized, no real attacks), linking to the project site.
+- `docs/` is a self-contained GitHub Pages site (HTML + CSS + a little vanilla JS, no build step): hero, the
+  problem, three skills in one, the eight modules as plain-English cards, a five-step demo strip, a 13-screen
+  gallery with a native `<dialog>` lightbox, the authorized-use/safety note, and "View on GitHub" CTAs.
+  Light/dark via `prefers-color-scheme` plus a saved toggle; responsive to phone width; skip link, landmarks,
+  alt text and reduced-motion support. Served from `main:/docs` (`.nojekyll` keeps files as-is).
+- Repo topics extended for the AI work (ai-red-teaming, llm-security, mitre-atlas, prompt-injection).

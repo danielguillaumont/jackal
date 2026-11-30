@@ -1,5 +1,13 @@
 # 🐺 Jackal
 
+## What is this?
+
+Most break-ins start not by hacking a computer but by tricking a person: a fake email, a convincing phone call, a link that looks routine. Jackal is a training and testing platform that lets a company's security team rehearse those tricks safely, see whether its defences would notice them, and get a clear report of what to fix. It covers three areas: **how people get tricked** (fake emails, texts and calls), **how modern account break-ins slip past MFA** (the extra login code sent to your phone) by stealing a login that is already approved, and **how AI assistants can be talked into misbehaving**. Everything is simulated against a made-up company, and nothing runs until the client has signed off on exactly what may be tested, so no real person or system is ever attacked.
+
+🌐 **Plain-English overview:** [danielguillaumont.github.io/jackal](https://danielguillaumont.github.io/jackal/)
+
+---
+
 [![CI](https://github.com/danielguillaumont/jackal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/danielguillaumont/jackal/actions/workflows/ci.yml)
 
 **An authorization-gated, purple-team-native social-engineering engagement platform.**

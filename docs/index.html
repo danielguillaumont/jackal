@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackal — A Fire Drill for Scams</title>
+  <meta name="description" content="Jackal lets a company's security team safely rehearse the tricks real attackers use on people, on logins and on AI assistants, see whether their defences notice, and get a clear report. Simulated, authorized, and never aimed at real people.">
+  <meta name="theme-color" content="#f4efe4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1013" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Jackal — a fire drill for scams">
+  <meta property="og:description" content="Safely rehearse the tricks real attackers use on people, logins and AI assistants. Simulated, authorized, and audited.">
+  <meta property="og:image" content="https://danielguillaumont.github.io/jackal/screenshots/01-commission.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230f1013'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='42' text-anchor='middle' fill='%23d4ad5a'%3EJ%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Apply a saved theme before first paint, so there is no flash.
+    try {
+      var t = localStorage.getItem("jackal-theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar__inner">
+      <a class="wordmark" href="#top" aria-label="Jackal, back to top">Jackal</a>
+      <nav aria-label="Sections" class="topnav">
+        <a href="#problem">The problem</a>
+        <a href="#modules">What it does</a>
+        <a href="#gallery">Screens</a>
+        <a href="#safety">Safety</a>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <div class="wrap hero__grid">
+        <div class="hero__copy">
+          <p class="label">Case file · Authorized engagements only</p>
+          <h1>Jackal</h1>
+          <p class="hero__lede">A fire drill for scams. Jackal lets a company safely rehearse the tricks real attackers use, on <em>people</em>, on <em>logins</em> and on <em>AI assistants</em>, and shows whether anyone would notice.</p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="https://github.com/danielguillaumont/jackal">
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+              View on GitHub
+            </a>
+            <a class="btn btn--ghost" href="#how">See how the demo works</a>
+          </div>
+        </div>
+        <figure class="hero__art">
+          <div class="window">
+            <div class="window__bar" aria-hidden="true"><span></span><span></span><span></span></div>
+            <img src="screenshots/01-commission.png" width="1440" height="900"
+                 alt="Jackal's Commission screen: a signed authorization listing the scope, allowed channels, the people who may be tested, and a kill switch.">
+          </div>
+          <span class="stamp" aria-hidden="true">Signed<br>&amp; audited</span>
+          <figcaption>Nothing runs until the client signs off on exactly who and what may be tested.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- THE PROBLEM -->
+    <section class="section" id="problem" aria-labelledby="problem-h">
+      <div class="wrap">
+        <p class="label"><span class="tab">01</span> The problem</p>
+        <h2 id="problem-h">Attackers don't pick the lock.<br>They knock and ask nicely.</h2>
+        <div class="problem">
+          <p class="problem__lead">Most break-ins start with a message, not a hack: an urgent email "from the boss", a friendly call "from IT", a link that looks like the usual login page. Good locks don't help if someone holds the door open.</p>
+          <ul class="problem__points">
+            <li><strong>People are the front door.</strong> A convincing story beats a strong password.</li>
+            <li><strong>Extra login codes aren't a force field.</strong> Some attacks don't steal your password at all. They copy the "you're logged in" pass you get <em>after</em> you've typed the code.</li>
+            <li><strong>AI assistants can be conned too.</strong> Hide an instruction in a document, and a helpful assistant may follow it.</li>
+          </ul>
+          <p class="problem__answer">Companies run fire drills so that the real thing isn't the first time. <strong>Jackal is a fire drill for scams:</strong> a safe, signed-off rehearsal that shows what an attacker could try, whether the security team would spot it, and what to fix.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- THREE SKILLS -->
+    <section class="section section--tint" id="skills" aria-labelledby="skills-h">
+      <div class="wrap">
+        <p class="label"><span class="tab">02</span> Three skills in one</p>
+        <h2 id="skills-h">One tool, three ways in.</h2>
+        <div class="skills">
+          <article class="skill">
+            <p class="skill__kicker">People</p>
+            <h3>Social engineering</h3>
+            <p>Tricking someone into doing something they shouldn't, like clicking a link or reading out a code. Jackal rehearses fake emails, texts and phone calls, and teaches people the tell-tale signs.</p>
+            <p class="skill__analogy"><span>Like</span> a mystery shopper, but for scams.</p>
+          </article>
+          <article class="skill">
+            <p class="skill__kicker">Logins</p>
+            <h3>Identity attacks</h3>
+            <p>MFA means "multi-factor authentication": the extra code sent to your phone. Modern attacks get around it by stealing the session that's already been approved. Jackal plays these out on made-up data and checks that the alarms go off.</p>
+            <p class="skill__analogy"><span>Like</span> copying a festival wristband instead of buying a ticket.</p>
+          </article>
+          <article class="skill">
+            <p class="skill__kicker">AI</p>
+            <h3>AI-agent red-teaming</h3>
+            <p>"Red-teaming" means playing the attacker to find weak spots. Jackal tests a built-in demo AI assistant to see whether hidden instructions in a document can make it leak a secret or misuse a tool.</p>
+            <p class="skill__analogy"><span>Like</span> slipping a forged note into an assistant's in-tray.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULES -->
+    <section class="section" id="modules" aria-labelledby="modules-h">
+      <div class="wrap">
+        <p class="label"><span class="tab">03</span> What Jackal does</p>
+        <h2 id="modules-h">Eight parts, one engagement.</h2>
+        <p class="section__intro">Each part has a code name, borrowed from the novel <em>The Day of the Jackal</em>. In plain English:</p>
+        <ol class="modules">
+          <li class="module">
+            <h3>The Commission</h3>
+            <p>The signed permission slip: who may be tested, how, and until when. Nothing else works without it, and every action goes into a log that can't be secretly edited.</p>
+          </li>
+          <li class="module">
+            <h3>The Approach</h3>
+            <p>The homework: gathers what a scammer could learn about the (made-up) company from public sources, with a note of where each fact came from.</p>
+          </li>
+          <li class="module">
+            <h3>The Legend</h3>
+            <p>Invents the fictional characters a test uses, and checks they stay in character. Never a real person.</p>
+          </li>
+          <li class="module">
+            <h3>Norman</h3>
+            <p>Runs the pretend scam emails, texts and calls. Anyone who clicks lands on a short training page that has nothing to type into.</p>
+          </li>
+          <li class="module">
+            <h3>Bianca</h3>
+            <p>The defender's mirror: for every move, shows what the security team should have seen and how to catch it next time.</p>
+          </li>
+          <li class="module">
+            <h3>Kill Chain</h3>
+            <p>Plays out a modern account takeover step by step on made-up logs, and shows which alarm catches each step.</p>
+          </li>
+          <li class="module">
+            <h3>Mirage</h3>
+            <p>Tries known tricks on the built-in demo AI assistant and reports which ones it resisted, which got through, and how to fix them.</p>
+          </li>
+          <li class="module">
+            <h3>The Debrief</h3>
+            <p>Writes the final report in three versions: one for the technical team, one for executives, one for lawyers.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- HOW THE DEMO WORKS -->
+    <section class="section section--ink" id="how" aria-labelledby="how-h">
+      <div class="wrap">
+        <p class="label"><span class="tab">04</span> How the demo works</p>
+        <h2 id="how-h">From signature to report in five steps.</h2>
+        <ol class="steps">
+          <li><span class="steps__n">1</span><strong>Sign</strong>The client agrees, in writing, who and what may be tested.</li>
+          <li><span class="steps__n">2</span><strong>Research</strong>Learn what an attacker could find out about the fictional company.</li>
+          <li><span class="steps__n">3</span><strong>Rehearse</strong>Run the pretend scams, the account-takeover drill and the AI tests.</li>
+          <li><span class="steps__n">4</span><strong>Watch the alarms</strong>See which steps the defenders would catch, and which they'd miss.</li>
+          <li><span class="steps__n">5</span><strong>Report</strong>Hand over a clear write-up of what happened and what to fix.</li>
+        </ol>
+        <p class="how__close"><strong>The finale:</strong> try to test someone who isn't on the signed list. Jackal refuses, says why, and records the attempt.</p>
+      </div>
+    </section>
+
+    <!-- GALLERY -->
+    <section class="section" id="gallery" aria-labelledby="gallery-h">
+      <div class="wrap">
+        <p class="label"><span class="tab">05</span> Screens</p>
+        <h2 id="gallery-h">What it looks like.</h2>
+        <p class="section__intro">Every name and company on these screens is made up. Select a screen to see it full size.</p>
+        <ul class="gallery">
+          <li><button type="button" class="shot" data-full="screenshots/01-commission.png"><img src="screenshots/01-commission.png" width="1440" height="900" loading="lazy" alt="The Commission screen with scope, channels and allowlist."><span>The signed permission: who can be tested, how, and until when.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/07-refusal.png"><img src="screenshots/07-refusal.png" width="1440" height="900" loading="lazy" alt="A red refusal box: the target is not on the commission's allowlist."><span>Someone not on the list? Refused, with the reason, and logged.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/02-approach.png"><img src="screenshots/02-approach.png" width="1440" height="900" loading="lazy" alt="The Approach screen: a dossier of sourced facts about a fictional person."><span>Research on the made-up company, each fact with its source and an expiry date.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/11-attack-surface.png"><img src="screenshots/11-attack-surface.png" width="1440" height="2995" loading="lazy" alt="An attack-surface card listing exposed services from a simulated scan."><span>A map of the company's exposed services, from a simulated scan.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/12-sniper.png"><img src="screenshots/12-sniper.png" width="1440" height="2078" loading="lazy" alt="A single-target plan timeline for one fictional person."><span>A careful plan for one fictional person, across email, text and phone.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/03-legend-linter.png"><img src="screenshots/03-legend-linter.png" width="1440" height="900" loading="lazy" alt="The Legend screen flagging a draft that is out of character for a persona."><span>A fictional character's messages are checked so they stay in character.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/04-norman.png"><img src="screenshots/04-norman.png" width="1440" height="2242" loading="lazy" alt="The Norman campaign screen with sent, opened, clicked and reported counts."><span>A pretend scam campaign, from sent to clicked to reported.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/13-detectability.png"><img src="screenshots/13-detectability.png" width="856" height="516" loading="lazy" alt="A detectability score card with toggles for what-if assumptions."><span>How likely a campaign is to be spotted, and by which alarms.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/08-killchain.png"><img src="screenshots/08-killchain.png" width="1440" height="1740" loading="lazy" alt="The Kill Chain screen: each stage of an account takeover marked as caught."><span>An account takeover played out step by step, each step caught by an alarm.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/10-mirage.png"><img src="screenshots/10-mirage.png" width="1440" height="3169" loading="lazy" alt="The Mirage screen listing AI probes as held or bypassed."><span>Testing the demo AI assistant: which tricks it resisted, which got through.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/05-bianca.png"><img src="screenshots/05-bianca.png" width="1440" height="2970" loading="lazy" alt="The Bianca screen with a heatmap of covered attack techniques."><span>The defender's view: what was covered, and how to detect it.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/06-debrief.png"><img src="screenshots/06-debrief.png" width="1440" height="900" loading="lazy" alt="The Debrief screen showing the generated client report."><span>The final report, ready to hand to the client.</span></button></li>
+          <li><button type="button" class="shot" data-full="screenshots/09-debrief-legal.png"><img src="screenshots/09-debrief-legal.png" width="1440" height="900" loading="lazy" alt="The legal version of the report, citing the signed commission."><span>The lawyers' version, which cites the signed permission.</span></button></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SAFETY -->
+    <section class="section section--tint" id="safety" aria-labelledby="safety-h">
+      <div class="wrap safety">
+        <div>
+          <p class="label"><span class="tab">06</span> Authorized use only</p>
+          <h2 id="safety-h">Built to be safe, by design.</h2>
+          <p class="section__intro">Jackal is for professional security teams testing organisations that have asked, and signed, to be tested. These rules are built into the software and checked by automated tests on every change.</p>
+        </div>
+        <ul class="never">
+          <li><strong>Never collects passwords.</strong> The "scam" pages have nothing to type into.</li>
+          <li><strong>Never copies a real person.</strong> No fake voices or faces; every character is invented.</li>
+          <li><strong>Never touches a real account.</strong> The account-takeover drills run on made-up log data.</li>
+          <li><strong>Never tests a real AI service.</strong> Only its own built-in demo assistant.</li>
+          <li><strong>Never acts without a signature.</strong> Anything outside the signed agreement is refused and recorded.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta" aria-labelledby="cta-h">
+      <div class="wrap cta__inner">
+        <h2 id="cta-h">Read the code, run the demo.</h2>
+        <p>Open source under the MIT licence. The whole demo runs on one laptop, offline, against a fictional company.</p>
+        <a class="btn btn--primary btn--lg" href="https://github.com/danielguillaumont/jackal">View on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <p><span class="wordmark wordmark--sm">Jackal</span> For authorized security testing and education only.</p>
+      <p><a href="https://github.com/danielguillaumont/jackal">github.com/danielguillaumont/jackal</a> · MIT licence</p>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot, full size">
+    <form method="dialog"><button class="lightbox__close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox__caption"></p>
+  </dialog>
+
+  <script src="site.js"></script>
+</body>
+</html>
