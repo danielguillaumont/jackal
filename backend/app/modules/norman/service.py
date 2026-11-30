@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from datetime import datetime
 
 from fastapi import HTTPException, status
 from sqlmodel import Session, col, select
@@ -17,7 +18,7 @@ from sqlmodel import Session, col, select
 from app.core import audit
 from app.core.clock import utcnow
 from app.core.config import get_settings
-from app.middleware.gate import GatePass
+from app.middleware.gate import GatePass, authorize
 from app.models.campaign import (
     Campaign,
     CampaignStatus,
@@ -316,6 +317,26 @@ def landing_html(session: Session, token: str) -> str:
 
 
 # --- simulation engine -----------------------------------------------------
+
+
+def launch_gated(session: Session, campaign_id: int, actor: User, now: datetime) -> LaunchResult:
+    """Gate every recipient target on the campaign's channel, then launch.
+
+    Any single refusal aborts the launch (and is audited by the gate); nothing is sent.
+    """
+    c = get_campaign(session, campaign_id)
+    passes: dict[str, GatePass] = {}
+    for tid in recipient_target_ids(c):
+        passes[f"target:{tid}"] = authorize(
+            session,
+            target_id=tid,
+            channel=c.channel,
+            actor=actor,
+            module=MODULE,
+            action="campaign.launch",
+            now=now,
+        )
+    return launch(session, passes, campaign_id, actor)
 
 
 def launch(

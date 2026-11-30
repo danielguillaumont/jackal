@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout, { FLOW } from "./components/Layout";
 import Approach from "./routes/Approach";
+import Bianca from "./routes/Bianca";
 import CommissionView from "./routes/Commission";
 import Legend from "./routes/Legend";
 import Norman from "./routes/Norman";
@@ -14,6 +15,7 @@ const VIEWS: Record<string, ReactNode> = {
   "/approach": <Approach />,
   "/legend": <Legend />,
   "/norman": <Norman />,
+  "/bianca": <Bianca />,
 };
 
 function Gatekeeper() {
