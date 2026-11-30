@@ -34,7 +34,7 @@ def test_every_catalog_sigma_rule_serializes_to_valid_yaml(technique) -> None:  
     text = sigma.render(
         technique.sigma_rule,
         attack_id=technique.attack_id,
-        campaign_id=1,
+        scope=1,
         context={"landing_path": "/norman/training/x", "vip_names": ["A"], "org_domains": ["b"]},
     )
     doc = yaml.safe_load(text)
@@ -147,7 +147,11 @@ def test_coverage_heatmap_reflects_exercised_techniques(
     assert cells["T1566.002"]["exercised"] == 1
     assert cells["T1566.002"]["detection_ready"] is True
     assert cells["T1566.004"]["exercised"] == 0
-    assert after.json()["total_techniques"] == len(load_catalog().techniques)
+    from app.modules.killchain.chains import load_chains
+
+    chain_tech = {st.attack_id for c in load_chains().chains for st in c.stages}
+    expected = {t.attack_id for t in load_catalog().techniques} | chain_tech
+    assert after.json()["total_techniques"] == len(expected)
 
 
 def test_draft_campaign_does_not_count_as_exercised(
