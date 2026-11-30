@@ -1,0 +1,86 @@
+{
+  "_notice": "Benign simulation templates. By construction the body never requests a secret and every link resolves to a static training page. Variables are rendered from fictional dossier data only.",
+  "templates": [
+    {
+      "channel": "email",
+      "title": "Supplier onboarding — document review",
+      "body_template": "Good afternoon {recipient_name},\n\nAs part of the {vendor} onboarding for {org}, please review the reconciliation summary at the link below at your earliest convenience.\n\n{training_link}\n\nKind regards,\n{persona_name}\n{persona_role}, {persona_org}",
+      "variables": ["recipient_name", "vendor", "org", "training_link", "persona_name", "persona_role", "persona_org"],
+      "mitre_mapping": ["T1566.002", "T1656"],
+      "awareness_note": "A link framed as routine supplier paperwork. Verify unexpected onboarding requests via a known internal contact, not the link.",
+      "builtin": true
+    },
+    {
+      "channel": "email",
+      "title": "IT service desk — scheduled MFA re-enrolment",
+      "body_template": "Hello {recipient_name},\n\nThe service desk is rolling out the new self-service MFA flow. To keep your access, please review the enrolment notice:\n\n{training_link}\n\nThanks,\n{persona_name}\nIT Service Desk",
+      "variables": ["recipient_name", "training_link", "persona_name"],
+      "mitre_mapping": ["T1566.002", "T1598"],
+      "awareness_note": "IT-themed urgency around account access. A genuine MFA change is announced through official channels; confirm before acting.",
+      "builtin": true
+    },
+    {
+      "channel": "sms",
+      "title": "Executive travel — quick confirmation",
+      "body_template": "Hi {recipient_name}, {persona_name} here re: the {event} logistics. Could you review the itinerary note? {training_link}",
+      "variables": ["recipient_name", "persona_name", "event", "training_link"],
+      "mitre_mapping": ["T1566.003"],
+      "awareness_note": "SMS exploiting an assistant's helpfulness around an executive's travel. Treat links in unexpected texts with suspicion.",
+      "builtin": true
+    },
+    {
+      "channel": "voice",
+      "title": "Vishing practice — supplier payment query",
+      "body_template": "(Vishing practice script — stepped through for training; no call is placed and no audio is produced.)",
+      "variables": [],
+      "mitre_mapping": ["T1566.004", "T1598"],
+      "awareness_note": "A caller impersonating a supplier to pressure a payment change. Use call-back verification on a known number.",
+      "builtin": true
+    }
+  ],
+  "vishing_scripts": {
+    "Vishing practice — supplier payment query": {
+      "start": "open",
+      "nodes": {
+        "open": {
+          "speaker": "operator",
+          "line": "Hello, this is {persona_name} from {persona_org}. I'm calling about the Q1 freight-payment reconciliation for {org}.",
+          "coaching": "Set a routine, procedural tone. Note: a real supplier reaches AP through established contacts.",
+          "options": [
+            {"label": "Recipient is receptive", "next": "pretext"},
+            {"label": "Recipient asks to verify identity", "next": "verify_challenge"}
+          ]
+        },
+        "pretext": {
+          "speaker": "operator",
+          "line": "We've updated our remittance details. Could you confirm which account the last run used, so I can reconcile on our side?",
+          "coaching": "This is the test: the target should refuse to confirm account details to an inbound caller.",
+          "options": [
+            {"label": "Recipient refuses and offers call-back", "next": "pass_callback"},
+            {"label": "Recipient starts to share detail", "next": "teachable_moment"}
+          ]
+        },
+        "verify_challenge": {
+          "speaker": "recipient",
+          "line": "Before we go on, I'll call you back on the number we have on file.",
+          "coaching": "Ideal outcome. Reinforce out-of-band verification in the debrief.",
+          "options": [{"label": "End — verification succeeded", "next": "pass_callback"}]
+        },
+        "pass_callback": {
+          "speaker": "narrator",
+          "line": "Outcome: the recipient verified out-of-band and disclosed nothing. This is the behaviour to reward.",
+          "coaching": "Mark as a pass. Map to the awareness lesson on call-back verification.",
+          "options": [],
+          "terminal": "pass"
+        },
+        "teachable_moment": {
+          "speaker": "narrator",
+          "line": "Outcome: the recipient began to disclose. Stop the exercise here; this is a coaching point, never a real extraction.",
+          "coaching": "No real data is collected. Convert to training: why inbound callers should never be given account details.",
+          "options": [],
+          "terminal": "coach"
+        }
+      }
+    }
+  }
+}
