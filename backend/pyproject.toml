@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115,<1.0",
   "uvicorn[standard]>=0.30",
-  "sqlmodel>=0.0.22",
+  "sqlmodel>=0.0.50",
   "alembic>=1.13",
   "pyjwt>=2.9",
 ]

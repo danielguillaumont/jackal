@@ -23,6 +23,9 @@ class Settings:
         default_factory=lambda: _env("JACKAL_JWT_SECRET", "dev-only-change-me-in-env-0123456789")
     )
     jwt_algorithm: str = "HS256"
+    signing_key: str = field(
+        default_factory=lambda: _env("JACKAL_SIGNING_KEY", "dev-only-commission-signing-key")
+    )
     jwt_ttl_minutes: int = field(default_factory=lambda: int(_env("JACKAL_JWT_TTL_MINUTES", "480")))
     fixtures_dir: Path = field(
         default_factory=lambda: Path(_env("JACKAL_FIXTURES_DIR", str(REPO_ROOT / "fixtures")))
