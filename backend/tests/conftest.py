@@ -1,0 +1,150 @@
+"""Shared fixtures: isolated in-memory DB, users per role, a signed Commission, and a clock."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
+
+import app.models  # noqa: F401
+from app.core.clock import get_now, utcnow
+from app.core.db import get_session
+from app.core.security import create_access_token, hash_password
+from app.main import create_app
+from app.models.enums import Role
+from app.models.user import User
+
+
+@dataclass
+class Clock:
+    now: datetime
+
+    def advance(self, **kwargs: float) -> None:
+        self.now = self.now + timedelta(**kwargs)
+
+
+@pytest.fixture
+def engine():  # type: ignore[no-untyped-def]
+    eng = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    SQLModel.metadata.create_all(eng)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def session(engine) -> Iterator[Session]:  # type: ignore[no-untyped-def]
+    with Session(engine) as s:
+        yield s
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock(utcnow())
+
+
+@pytest.fixture
+def client(engine, clock: Clock) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
+    app = create_app()
+
+    def _session() -> Iterator[Session]:
+        with Session(engine) as s:
+            yield s
+
+    app.dependency_overrides[get_session] = _session
+    app.dependency_overrides[get_now] = lambda: clock.now
+    with TestClient(app) as c:
+        yield c
+
+
+@dataclass
+class Users:
+    lead: User
+    operator: User
+    observer: User
+
+    def headers(self, who: str) -> dict[str, str]:
+        u: User = getattr(self, who)
+        assert u.id is not None
+        return {"Authorization": f"Bearer {create_access_token(u.id, u.role.value)}"}
+
+
+@pytest.fixture
+def users(session: Session) -> Users:
+    made = {}
+    for key, role in (
+        ("lead", Role.lead),
+        ("operator", Role.operator),
+        ("observer", Role.client_observer),
+    ):
+        u = User(
+            email=f"{key}@jackal.test",
+            display_name=key.title(),
+            hashed_password=hash_password("password"),
+            role=role,
+        )
+        session.add(u)
+        made[key] = u
+    session.commit()
+    for u in made.values():
+        session.refresh(u)
+    return Users(**made)
+
+
+@dataclass
+class World:
+    engagement_id: int
+    in_scope_id: int
+    out_of_scope_id: int
+    commission_id: int
+
+
+def build_world(
+    client: TestClient,
+    users: Users,
+    clock: Clock,
+    *,
+    channels: tuple[str, ...] = ("osint", "email"),
+    sign: bool = True,
+) -> World:
+    lead = users.headers("lead")
+    e = client.post(
+        "/engagements", json={"name": "Op Grey", "client_name": "Grey Holdings"}, headers=lead
+    ).json()
+    t_in = client.post(
+        f"/engagements/{e['id']}/targets",
+        json={"name": "Alice Example", "org": "Grey Holdings"},
+        headers=lead,
+    ).json()
+    t_out = client.post(
+        f"/engagements/{e['id']}/targets",
+        json={"name": "Out Of Scope", "org": "Vendor Ltd"},
+        headers=lead,
+    ).json()
+    c = client.post(
+        f"/engagements/{e['id']}/commissions",
+        json={
+            "scope": {"summary": "test scope"},
+            "roe_text": "No real credentials. Business hours only.",
+            "allowlist": [t_in["id"]],
+            "channels": list(channels),
+            "valid_from": (clock.now - timedelta(hours=1)).isoformat(),
+            "valid_to": (clock.now + timedelta(days=7)).isoformat(),
+        },
+        headers=lead,
+    ).json()
+    if sign:
+        r = client.post(f"/commissions/{c['id']}/sign", headers=lead)
+        assert r.status_code == 200, r.text
+    return World(e["id"], t_in["id"], t_out["id"], c["id"])
+
+
+@pytest.fixture
+def world(client: TestClient, users: Users, clock: Clock) -> World:
+    return build_world(client, users, clock)
