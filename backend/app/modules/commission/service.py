@@ -12,7 +12,7 @@ from sqlmodel import Session, col, select
 from app.core import audit
 from app.core.clock import utcnow
 from app.core.config import get_settings
-from app.core.security import verify_password
+from app.core.security import hash_password, needs_rehash, verify_password
 from app.models.engagement import Commission, Engagement, Target
 from app.models.enums import CommissionStatus, EngagementStatus
 from app.models.user import User
@@ -45,6 +45,12 @@ def authenticate(session: Session, email: str, password: str) -> User | None:
     user = session.exec(select(User).where(User.email == email.lower())).first()
     if user is None or not verify_password(password, user.hashed_password):
         return None
+    if needs_rehash(user.hashed_password):
+        # Transparently upgrade legacy/outdated hashes to current Argon2id parameters.
+        user.hashed_password = hash_password(password)
+        session.add(user)
+        session.commit()
+        session.refresh(user)
     return user
 
 

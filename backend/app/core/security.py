@@ -1,40 +1,66 @@
-"""Password hashing (stdlib PBKDF2) and JWT issuance/validation."""
+"""Operator password hashing (Argon2id) and JWT issuance/validation.
+
+This protects Jackal's *own* operator accounts. It is unrelated to the simulation engine, which
+never receives or stores any secret (CLAUDE.md §2.1).
+
+- Hashing uses Argon2id (argon2-cffi, OWASP-recommended parameters by default).
+- Hashes from the earlier PBKDF2 scheme still verify, and are upgraded to Argon2id on the next
+  successful login (`needs_rehash`).
+- Plaintext passwords are never logged, never written to the audit chain, and never persisted.
+"""
 
 from __future__ import annotations
 
 import base64
 import hashlib
 import hmac
-import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from app.core.config import get_settings
 
-_ITERATIONS = 120_000
+ARGON2_PREFIX = "$argon2id$"
+_LEGACY_PREFIX = "pbkdf2_sha256$"
+
+# Module-level so tests can swap in cheaper parameters; production uses library defaults.
+_hasher = PasswordHasher()
 
 
 def hash_password(password: str) -> str:
-    salt = os.urandom(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, _ITERATIONS)
-    salt_b64 = base64.b64encode(salt).decode()
-    digest_b64 = base64.b64encode(digest).decode()
-    return f"pbkdf2_sha256${_ITERATIONS}${salt_b64}${digest_b64}"
+    return _hasher.hash(password)
 
 
-def verify_password(password: str, hashed: str) -> bool:
+def _verify_legacy_pbkdf2(password: str, hashed: str) -> bool:
     try:
-        scheme, iterations, salt_b64, digest_b64 = hashed.split("$")
+        _scheme, iterations, salt_b64, digest_b64 = hashed.split("$")
     except ValueError:
-        return False
-    if scheme != "pbkdf2_sha256":
         return False
     digest = hashlib.pbkdf2_hmac(
         "sha256", password.encode(), base64.b64decode(salt_b64), int(iterations)
     )
     return hmac.compare_digest(digest, base64.b64decode(digest_b64))
+
+
+def verify_password(password: str, hashed: str) -> bool:
+    if hashed.startswith(ARGON2_PREFIX):
+        try:
+            return _hasher.verify(hashed, password)
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            return False
+    if hashed.startswith(_LEGACY_PREFIX):
+        return _verify_legacy_pbkdf2(password, hashed)
+    return False
+
+
+def needs_rehash(hashed: str) -> bool:
+    """True for legacy hashes or Argon2id hashes made with outdated parameters."""
+    if not hashed.startswith(ARGON2_PREFIX):
+        return True
+    return _hasher.check_needs_rehash(hashed)
 
 
 def create_access_token(user_id: int, role: str) -> str:
