@@ -119,7 +119,9 @@ def build_world(
 ) -> World:
     lead = users.headers("lead")
     e = client.post(
-        "/engagements", json={"name": "Op Grey", "client_name": "Grey Holdings"}, headers=lead
+        "/engagements",
+        json={"name": "Op Grey", "client_name": "Grey Holdings"},
+        headers=lead,
     ).json()
     t_in = client.post(
         f"/engagements/{e['id']}/targets",

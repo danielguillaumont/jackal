@@ -92,6 +92,7 @@ def test_operational_route_in_scope_is_audited(
     after = set(_audit_ids(client, users, world))
     assert after - before, "operational action did not append an audit event"
     report = client.get(
-        f"/engagements/{world.engagement_id}/audit/verify", headers=users.headers("lead")
+        f"/engagements/{world.engagement_id}/audit/verify",
+        headers=users.headers("lead"),
     ).json()
     assert report["valid"] is True

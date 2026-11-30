@@ -61,13 +61,9 @@ def seed_users(session: Session, fixture: dict[str, Any]) -> dict[str, User]:
     return users
 
 
-def seed_engagement(
-    session: Session, fixture: dict[str, Any], users: dict[str, User]
-) -> int:
+def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, User]) -> int:
     spec = fixture["engagement"]
-    existing = session.exec(
-        select(Engagement).where(Engagement.name == spec["name"])
-    ).first()
+    existing = session.exec(select(Engagement).where(Engagement.name == spec["name"])).first()
     if existing is not None and existing.id is not None:
         print(f"seed: engagement '{spec['name']}' already present (id={existing.id})")
         return existing.id
@@ -109,17 +105,39 @@ def seed_engagement(
     )
     assert draft.id is not None
     commission.sign_commission(session, lead, draft.id)
-
-    for p in fixture.get("personas", []):
-        legend.create_persona(
-            session, operator, e.id, PersonaCreate(fictional_attestation=True, **p)
-        )
-
-    print(
-        f"seed: engagement '{e.name}' (id={e.id}) with {len(allowlist)} in-scope targets, "
-        f"{len(fixture.get('personas', []))} persona(s)"
-    )
+    print(f"seed: engagement '{e.name}' (id={e.id}) with {len(allowlist)} in-scope targets")
     return e.id
+
+
+def seed_personas(
+    session: Session,
+    fixture: dict[str, Any],
+    users: dict[str, User],
+    engagement_id: int,
+) -> int:
+    """Create fixture personas that are not already present (by name). Returns how many."""
+    existing = {p.name for p in legend.list_personas(session, engagement_id)}
+    created = 0
+    for p in fixture.get("personas", []):
+        if p["name"] in existing:
+            continue
+        legend.create_persona(
+            session,
+            users["operator"],
+            engagement_id,
+            PersonaCreate(fictional_attestation=True, **p),
+        )
+        created += 1
+    print(f"seed: {created} persona(s) created")
+    return created
+
+
+def seed_all(session: Session, fixture: dict[str, Any]) -> int:
+    """Every stage is idempotent on its own, so re-running after an upgrade fills in new data."""
+    users = seed_users(session, fixture)
+    eid = seed_engagement(session, fixture, users)
+    seed_personas(session, fixture, users, eid)
+    return eid
 
 
 def migrate() -> None:
@@ -136,8 +154,7 @@ def main() -> None:
     migrate()
     fixture = load_fixture()
     with Session(get_engine()) as session:
-        users = seed_users(session, fixture)
-        seed_engagement(session, fixture, users)
+        seed_all(session, fixture)
     print("seed: done. Demo logins (password 'jackal-demo'):")
     for u in fixture["users"]:
         print(f"  {u['role']:<16} {u['email']}")

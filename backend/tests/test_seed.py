@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 
 from app.core.audit import verify_chain
 from app.models.engagement import Commission, Engagement, Target
+from app.models.persona import Persona
 
 SEED_PATH = Path(__file__).resolve().parents[2] / "scripts" / "seed.py"
 
@@ -25,11 +26,11 @@ def load_seed() -> ModuleType:
 def test_seed_is_complete_and_idempotent(session: Session) -> None:
     seed = load_seed()
     fixture = seed.load_fixture()
-    users = seed.seed_users(session, fixture)
-    eid = seed.seed_engagement(session, fixture, users)
-    assert seed.seed_engagement(session, fixture, seed.seed_users(session, fixture)) == eid
+    eid = seed.seed_all(session, fixture)
+    assert seed.seed_all(session, fixture) == eid
 
     assert len(session.exec(select(Engagement)).all()) == 1
+    assert len(session.exec(select(Persona)).all()) == len(fixture["personas"])
     targets = session.exec(select(Target).where(Target.engagement_id == eid)).all()
     commission = session.exec(select(Commission).where(Commission.engagement_id == eid)).one()
     assert commission.status == "active"

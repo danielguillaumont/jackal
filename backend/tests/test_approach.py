@@ -22,9 +22,19 @@ class FakeConnector:
         return [
             OsintFinding("Corporate website", "job_title", "CFO", 0.9, "https://x.example/team"),
             OsintFinding(
-                "Corporate website", "email_address", "a@x.example", 0.8, "https://x.example/c"
+                "Corporate website",
+                "email_address",
+                "a@x.example",
+                0.8,
+                "https://x.example/c",
             ),
-            OsintFinding("Agenda", "event_attendance", "Keynote", 0.7, "https://ev.example/agenda"),
+            OsintFinding(
+                "Agenda",
+                "event_attendance",
+                "Keynote",
+                0.7,
+                "https://ev.example/agenda",
+            ),
         ]
 
 
@@ -152,7 +162,10 @@ def test_mock_connector_through_the_api(
     body = collect(client, users, t["id"]).json()
     assert body["connector"] == "mock-osint"
     assert body["items_added"] == 5
-    assert {i["data_type"] for i in body["dossier"]["items"]} >= {"job_title", "event_attendance"}
+    assert {i["data_type"] for i in body["dossier"]["items"]} >= {
+        "job_title",
+        "event_attendance",
+    }
 
 
 def test_engagement_summary(client: TestClient, users: Users, world: World, fake: None) -> None:
@@ -167,7 +180,13 @@ def test_engagement_summary(client: TestClient, users: Users, world: World, fake
 
 def test_surface_score_is_bounded_and_weighted() -> None:
     assert surface_score([]).score == 0
-    kinds = ("email_address", "job_title", "public_post", "event_attendance", "tech_stack")
+    kinds = (
+        "email_address",
+        "job_title",
+        "public_post",
+        "event_attendance",
+        "tech_stack",
+    )
     assert surface_score([(dt, 1.0) for dt in kinds] * 2).score == 100
     assert surface_score([("job_title", 1.0), ("approval_authority", 0.5)]).score == 25
     assert surface_score([("favourite_colour", 1.0)]).score == 0

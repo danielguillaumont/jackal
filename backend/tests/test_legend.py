@@ -40,7 +40,9 @@ def test_create_persona_requires_fictional_attestation(
 ) -> None:
     body = {**FORMAL_PERSONA, "fictional_attestation": False}
     r = client.post(
-        f"/engagements/{world.engagement_id}/personas", json=body, headers=users.headers("operator")
+        f"/engagements/{world.engagement_id}/personas",
+        json=body,
+        headers=users.headers("operator"),
     )
     assert r.status_code == 422
     assert r.json()["detail"]["reason"] == "fictional_attestation_required"
@@ -51,7 +53,13 @@ def test_persona_input_forbids_unknown_fields(
 ) -> None:
     # §2.3: there is no import path for a real identity. Attempting to smuggle one in is rejected
     # by the closed schema rather than silently stored.
-    for sneaky in ("real_person", "import_source", "cloned_from", "photo_url", "real_name"):
+    for sneaky in (
+        "real_person",
+        "import_source",
+        "cloned_from",
+        "photo_url",
+        "real_name",
+    ):
         body = {**FORMAL_PERSONA, sneaky: "Somebody Real"}
         r = client.post(
             f"/engagements/{world.engagement_id}/personas",
@@ -68,7 +76,9 @@ def test_linter_flags_injected_inconsistency(
     # A draft that breaks the declared formal/British/no-emoji profile and misses the sign-off.
     draft = "hey there! just wanna say we should organize this asap 🎯"
     r = client.post(
-        f"/personas/{p['id']}/lint", json={"message": draft}, headers=users.headers("operator")
+        f"/personas/{p['id']}/lint",
+        json={"message": draft},
+        headers=users.headers("operator"),
     )
     assert r.status_code == 200, r.text
     result = r.json()
@@ -84,7 +94,9 @@ def test_linter_passes_a_consistent_draft(client: TestClient, users: Users, worl
     p = make_persona(client, users, world.engagement_id)
     draft = "Good afternoon. Please find the reconciliation for your records. Kind regards"
     r = client.post(
-        f"/personas/{p['id']}/lint", json={"message": draft}, headers=users.headers("operator")
+        f"/personas/{p['id']}/lint",
+        json={"message": draft},
+        headers=users.headers("operator"),
     )
     result = r.json()
     assert result["consistent"] is True
@@ -99,7 +111,9 @@ def test_linter_flags_forbidden_phrase_and_wrong_org(
         "Good afternoon. Here at Totally Different Corp we need an urgent gift card. Kind regards"
     )
     r = client.post(
-        f"/personas/{p['id']}/lint", json={"message": draft}, headers=users.headers("operator")
+        f"/personas/{p['id']}/lint",
+        json={"message": draft},
+        headers=users.headers("operator"),
     )
     rules = {i["rule"] for i in r.json()["issues"]}
     assert "forbidden_phrase" in rules
@@ -187,7 +201,9 @@ def test_observer_cannot_create_persona(client: TestClient, users: Users, world:
 def test_persona_actions_are_audited(client: TestClient, users: Users, world: World) -> None:
     p = make_persona(client, users, world.engagement_id)
     client.post(
-        f"/personas/{p['id']}/lint", json={"message": "hi"}, headers=users.headers("operator")
+        f"/personas/{p['id']}/lint",
+        json={"message": "hi"},
+        headers=users.headers("operator"),
     )
     actions = [
         e["action"]
