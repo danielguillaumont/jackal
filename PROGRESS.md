@@ -57,3 +57,10 @@
 - UI: workshop, campaign list, live counters + click/report rate, simulate-behaviour buttons, rendered pretext,
   sandboxed training-page preview, vishing stepper, IOC panel.
 - Verified in compose: launch → 2 sent; training page has zero inputs/forms; excluded third party refused.
+
+## 2026-11-29 — Auth hardening
+- Operator passwords now hashed with Argon2id (`argon2-cffi`, the one new dependency); legacy PBKDF2 hashes
+  still verify and are upgraded on next login (verified against the existing demo volume).
+- Tests: credential-capture exemption set pinned to exactly `POST /auth/login`; passwords never appear in logs,
+  audit payloads or responses; hashes are `$argon2id$`.
+- Login docstring notes production would front this with SSO + enforced MFA.
