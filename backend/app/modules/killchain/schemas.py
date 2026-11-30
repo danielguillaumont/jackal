@@ -50,7 +50,7 @@ class StageResult(BaseModel):
     executed: bool
     note: str
     events: list[int]  # SyntheticLogEvent ids appended by this stage
-    caught_by: list[str] = []  # detection ids that fired on at least one of those events
+    caught_by: list[str] = []  # cited detections that fired on this run's synthetic events
 
 
 class ChainRunRead(BaseModel):

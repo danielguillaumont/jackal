@@ -242,9 +242,17 @@ def to_run_read(session: Session, run: ChainRun, audit_event_id: int | None = No
     chain = load_chains().by_id().get(run.chain_id)
     target = session.get(Target, run.target_id)
     fired = fired_by_detection(store_rows(session, run.engagement_id))
+    cited = {st.order: st.detection_ids for st in chain.stages} if chain else {}
+    run_events = {e for st in run.stages_json for e in st.get("events", [])}
     stages = []
     for s in run.stages_json:
-        events = set(s.get("events", []))
+        # A stage is caught when one of the detections it cites fired on this run's events.
+        # (Each synthetic event is emitted once per run, so a later stage may add none itself.)
+        caught = [
+            d
+            for d in cited.get(s["order"], [])
+            if s["executed"] and fired.get(d, set()) & run_events
+        ]
         stages.append(
             StageResult(
                 order=s["order"],
@@ -253,8 +261,8 @@ def to_run_read(session: Session, run: ChainRun, audit_event_id: int | None = No
                 emulated=s["emulated"],
                 executed=s["executed"],
                 note=s["note"],
-                events=sorted(events),
-                caught_by=sorted(d for d, ids in fired.items() if ids & events),
+                events=sorted(s.get("events", [])),
+                caught_by=sorted(caught),
             )
         )
     return ChainRunRead(
