@@ -108,13 +108,13 @@ function LogStore({ events }: { events: SyntheticLogEvent[] }) {
   return (
     <Card
       title="Synthetic log store"
-      subtitle="Fictional Entra ID / M365 events (documentation IPs, placeholder ASNs). The baseline is benign; emulated stages append the rest."
+      subtitle="Fictional Entra ID / M365 events (documentation IPs, placeholder ASNs), replayed verbatim from the fixture — their fictional users are fixed; the commissioned target is recorded on the run. The baseline is benign; emulated stages append the rest."
     >
       {events.length === 0 ? (
         <Empty>Empty until the first emulated run loads the baseline.</Empty>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full text-xs [&_td]:pr-4 [&_th]:pr-4">
             <thead className="text-left text-[10px] uppercase tracking-wider text-paper-500">
               <tr>
                 <th className="py-1">#</th>
@@ -137,7 +137,7 @@ function LogStore({ events }: { events: SyntheticLogEvent[] }) {
                   <tr key={e.id} className="border-t border-ink-800">
                     <td className="py-1">{e.id}</td>
                     <td>{e.log_table}</td>
-                    <td>{e.time_generated.replace("T", " ").replace("Z", "")}</td>
+                    <td className="whitespace-nowrap">{e.time_generated.replace("T", " ").replace("Z", "")}</td>
                     <td>{who(e)}</td>
                     <td>{detail}</td>
                     <td>{e.source === "chain" ? `run #${e.chain_run_id} · stage ${e.stage_order}` : "baseline"}</td>

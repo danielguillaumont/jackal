@@ -248,6 +248,12 @@ export default function Debrief() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadHistory]);
 
+  useEffect(() => {
+    setVariantText(null);
+    if (!current || audience === "technical") return;
+    api.debriefMarkdown(current.id, audience).then(setVariantText).catch(setError);
+  }, [current, audience]);
+
   if (!engagement) return <Empty>Select an engagement first.</Empty>;
 
   const generate = async () => {
@@ -273,12 +279,6 @@ export default function Debrief() {
       setError(e);
     }
   };
-
-  useEffect(() => {
-    setVariantText(null);
-    if (!current || audience === "technical") return;
-    api.debriefMarkdown(current.id, audience).then(setVariantText).catch(setError);
-  }, [current, audience]);
 
   const dl = (kind: "md" | "pdf") => current && api.downloadDebrief(current.id, kind, audience).catch(setError);
   const AUDIENCES: { id: Audience; label: string }[] = [
