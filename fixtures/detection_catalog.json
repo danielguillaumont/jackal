@@ -1,0 +1,240 @@
+{
+  "schema": "jackal.detection_catalog.v1",
+  "note": "Defensive detection content for the Bianca module (the purple mirror). Maps each ATT&CK technique Jackal exercises to the telemetry a defender should expect, a structured Sigma rule (serialize to YAML and validate), and a human awareness lesson. Detectability is stated honestly per technique: reconnaissance and voice are largely out-of-band, not log-based. Sigma 'detection' fields are illustrative templates; {{placeholders}} are filled per engagement.",
+  "techniques": [
+    {
+      "attack_id": "T1589",
+      "name": "Gather Victim Identity Information",
+      "tactic": "reconnaissance",
+      "jackal_module": "approach",
+      "detectability": "exposure-monitoring",
+      "expected_telemetry": [
+        "Not visible in internal logs — collection happens on third-party and public sources",
+        "Breach / dark-web exposure monitoring for employee emails and identifiers",
+        "Canary / honeytoken identities seeded into public data that alert when used"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Primarily out-of-band; detect with exposure monitoring and honeytokens rather than log-based Sigma.",
+      "awareness_lesson": "Assume an attacker already has your name, role and email before first contact. Treat unsolicited contact that already 'knows you' as a flag, not a comfort."
+    },
+    {
+      "attack_id": "T1591",
+      "name": "Gather Victim Org Information",
+      "tactic": "reconnaissance",
+      "jackal_module": "approach",
+      "detectability": "exposure-monitoring",
+      "expected_telemetry": [
+        "Public web-server access logs showing systematic crawling of org / people pages",
+        "Canary documents or pages that alert on access",
+        "Review of job posts, vendor pages and press for over-exposure"
+      ],
+      "sigma_rule": {
+        "title": "High-rate crawling of public org / people pages",
+        "status": "experimental",
+        "description": "Flags crude scraping of organisational and personnel pages, a common precursor to social-engineering target selection.",
+        "logsource": { "category": "webserver" },
+        "detection": {
+          "selection": { "cs-uri-stem|contains": ["/team", "/people", "/leadership", "/about"] },
+          "condition": "selection | count() by src_ip > 100",
+          "timeframe": "1h"
+        },
+        "level": "medium",
+        "tags": ["attack.reconnaissance", "attack.t1591"]
+      },
+      "sigma_note": "Catches crude scraping only; distributed or low-and-slow recon will evade it.",
+      "awareness_lesson": "Org charts, tech stack and vendor names are attacker fuel. Treat public org detail as intel the adversary already holds."
+    },
+    {
+      "attack_id": "T1593",
+      "name": "Search Open Websites / Domains",
+      "tactic": "reconnaissance",
+      "jackal_module": "approach",
+      "detectability": "exposure-monitoring",
+      "expected_telemetry": [
+        "Canary tokens embedded in public docs / repos that call back when opened",
+        "Secret-scanning alerts on public code repositories",
+        "Alerts on cached or archived pages exposing internal detail"
+      ],
+      "sigma_rule": {
+        "title": "Canary token callback from public document",
+        "status": "experimental",
+        "description": "A honeytoken seeded in a public document or repo was accessed, indicating active reconnaissance.",
+        "logsource": { "category": "webserver", "service": "canarytoken" },
+        "detection": {
+          "selection": { "token_type": "public_doc" },
+          "condition": "selection"
+        },
+        "level": "high",
+        "tags": ["attack.reconnaissance", "attack.t1593"]
+      },
+      "sigma_note": null,
+      "awareness_lesson": "Secrets and internal detail leak through public repos and cached pages. Scan for them, and seed canaries so misuse is noisy."
+    },
+    {
+      "attack_id": "T1585",
+      "name": "Establish Accounts",
+      "tactic": "resource-development",
+      "jackal_module": "legend",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Newly-registered-domain and look-alike-domain monitoring for your brand",
+        "First-seen sender domains at the mail gateway",
+        "Brand-impersonation monitoring on social platforms"
+      ],
+      "sigma_rule": {
+        "title": "First-seen look-alike sender domain",
+        "status": "experimental",
+        "description": "A sender domain closely resembling the brand is seen for the first time, consistent with persona/domain pre-staging.",
+        "logsource": { "product": "email_gateway" },
+        "detection": {
+          "selection": { "sender_domain_similarity_to_brand|gte": 0.8, "sender_domain_first_seen": true },
+          "condition": "selection"
+        },
+        "level": "medium",
+        "tags": ["attack.resource_development", "attack.t1585"]
+      },
+      "sigma_note": "Similarity scoring is approximate; pair with newly-registered-domain feeds.",
+      "awareness_lesson": "Adversaries pre-build personas and domains weeks ahead of an operation. Monitor for look-alikes before they are ever used."
+    },
+    {
+      "attack_id": "T1656",
+      "name": "Impersonation",
+      "tactic": "defense-evasion",
+      "jackal_module": "legend",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Mail gateway: display name matches a VIP / exec but sender domain is external",
+        "Reply-to / return-path mismatch",
+        "BEC heuristics: urgency plus a payment or credential request from an 'exec'"
+      ],
+      "sigma_rule": {
+        "title": "Display-name impersonation of VIP from external domain",
+        "status": "experimental",
+        "description": "Inbound mail whose display name matches a known VIP while the sender domain is outside the organisation.",
+        "logsource": { "product": "email_gateway" },
+        "detection": {
+          "selection": { "display_name|contains": "{{vip_names}}" },
+          "filter": { "sender_domain|contains": "{{org_domains}}" },
+          "condition": "selection and not filter"
+        },
+        "level": "high",
+        "tags": ["attack.defense_evasion", "attack.t1656"]
+      },
+      "sigma_note": "T1656 is used here at initial access even though ATT&CK files it under Defense Evasion.",
+      "awareness_lesson": "A display name is not an identity. Verify any urgent request out-of-band on a channel you already trust."
+    },
+    {
+      "attack_id": "T1566",
+      "name": "Phishing",
+      "tactic": "initial-access",
+      "jackal_module": "norman",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Mail gateway verdicts and quarantines",
+        "User-reported phishing (report button)",
+        "URL detonation / attachment sandbox verdicts"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Umbrella technique — detect via the sub-techniques (.002 / .003 / .004) and T1598 below.",
+      "awareness_lesson": "Most intrusions still start with a message. A fast, blame-free report button is the single highest-value control."
+    },
+    {
+      "attack_id": "T1566.002",
+      "name": "Spearphishing Link",
+      "tactic": "initial-access",
+      "jackal_module": "norman",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Proxy / DNS logs: a click to a newly-registered or look-alike domain",
+        "Mail gateway URL logs and URL-rewrite click events",
+        "User-reported link"
+      ],
+      "sigma_rule": {
+        "title": "Click to newly-registered domain matching campaign landing",
+        "status": "experimental",
+        "description": "A user browsed to a very young domain whose path matches the simulated landing pattern.",
+        "logsource": { "category": "proxy" },
+        "detection": {
+          "selection": { "dest_domain_age_days|lt": 30, "c-uri|contains": "{{landing_path}}" },
+          "condition": "selection"
+        },
+        "level": "high",
+        "tags": ["attack.initial_access", "attack.t1566.002"]
+      },
+      "sigma_note": null,
+      "awareness_lesson": "Hover before you click, check the domain, and when unsure report rather than open."
+    },
+    {
+      "attack_id": "T1566.003",
+      "name": "Spearphishing via Service",
+      "tactic": "initial-access",
+      "jackal_module": "norman",
+      "detectability": "out-of-band",
+      "expected_telemetry": [
+        "Collaboration-platform audit logs: an external message containing a link (Teams / Slack)",
+        "Limited visibility for SMS and personal social — rely on user reports",
+        "Mobile threat defence / MDM where SMS is managed"
+      ],
+      "sigma_rule": {
+        "title": "External chat message containing a link",
+        "status": "experimental",
+        "description": "An externally-originated collaboration-platform message carrying a URL.",
+        "logsource": { "product": "collaboration", "service": "teams" },
+        "detection": {
+          "selection": { "sender_type": "external", "message|contains": "http" },
+          "condition": "selection"
+        },
+        "level": "low",
+        "tags": ["attack.initial_access", "attack.t1566.003"]
+      },
+      "sigma_note": "Platform-dependent and noisy; tune to your collaboration tooling.",
+      "awareness_lesson": "Phishing also arrives by SMS, LinkedIn and chat. The same verify-and-report rules apply off email."
+    },
+    {
+      "attack_id": "T1566.004",
+      "name": "Spearphishing Voice (Vishing)",
+      "tactic": "initial-access",
+      "jackal_module": "norman",
+      "detectability": "out-of-band",
+      "expected_telemetry": [
+        "Telephony / contact-center call metadata and caller-ID anomalies",
+        "User reports of suspicious calls",
+        "Deepfake-voice detection at the contact center where deployed"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Voice is a human / telephony channel, not a log-based Sigma target. Use call-metadata analytics, callback verification and synthetic-voice detection.",
+      "awareness_lesson": "Urgency + secrecy + a request to bypass process is the pattern. Hang up and call back on a number you already trust. Voice can be synthetic."
+    },
+    {
+      "attack_id": "T1598",
+      "name": "Phishing for Information",
+      "tactic": "reconnaissance",
+      "jackal_module": "norman",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Mail gateway: external email requesting credentials / MFA / info with no link or attachment",
+        "Reply-tracking to external recipients",
+        "Form-submission monitoring on look-alike pages"
+      ],
+      "sigma_rule": {
+        "title": "External email eliciting credentials or MFA with no payload",
+        "status": "experimental",
+        "description": "Inbound external mail that asks for secrets but carries no link or attachment — classic information elicitation.",
+        "logsource": { "product": "email_gateway" },
+        "detection": {
+          "selection": {
+            "sender_type": "external",
+            "body|contains": ["verify your password", "one-time code", "MFA code", "confirm your credentials"],
+            "has_attachment": false,
+            "has_url": false
+          },
+          "condition": "selection"
+        },
+        "level": "medium",
+        "tags": ["attack.reconnaissance", "attack.t1598"]
+      },
+      "sigma_note": null,
+      "awareness_lesson": "Elicitation needs no link. Never confirm credentials, codes or internal details to an unverified contact."
+    }
+  ]
+}
