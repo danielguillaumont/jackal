@@ -77,9 +77,9 @@ def test_what_if_assumptions_raise_the_score_and_list_detections(
         "det-token-replay",
         "det-lookalike-domain",
     }
-    # Only detections defined in identity_detections.json resolve; the rest are shown unresolved.
-    assert dets["det-token-replay"]["resolved"] and dets["det-token-replay"]["name"]
-    assert not dets["det-newdomain-click"]["resolved"]
+    # Every rubric citation resolves against the merged detection registry.
+    assert all(d["resolved"] and d["name"] and d["data_source"] for d in dets.values())
+    assert dets["det-lookalike-domain"]["name"] == "First-seen look-alike sender domain"
 
 
 def test_emulated_aitm_run_against_a_recipient_is_derived(

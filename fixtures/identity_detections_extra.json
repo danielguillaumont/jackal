@@ -1,0 +1,90 @@
+{
+  "schema": "jackal.identity_detections.v1",
+  "note": "Supplementary detections that resolve the IDs referenced by detectability_rubric.json and attack_chains.json (det-newdomain-click) but weren't defined yet. Same shape as identity_detections.json — load into the same detection registry so all det-* references resolve. Defensive content only.",
+  "detections": [
+    {
+      "id": "det-newdomain-click",
+      "name": "Click to newly-registered / look-alike domain",
+      "summary": "A user browsed to a very young domain whose path matches the simulated landing pattern — the delivery-stage signal for a link lure.",
+      "data_source": "Proxy / DNS logs",
+      "entra_id_protection_risk": [],
+      "kql": [
+        "ProxyLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| where DestinationDomainAgeDays < 30",
+        "| where RequestURL has '{{landing_path}}'",
+        "| project TimeGenerated, UserPrincipalName, DestinationDomain, RequestURL"
+      ],
+      "sigma_rule": {
+        "title": "Click to newly-registered domain matching campaign landing",
+        "status": "experimental",
+        "description": "Browse to a young domain whose path matches the simulated landing pattern.",
+        "logsource": { "category": "proxy" },
+        "detection": {
+          "selection": { "dest_domain_age_days|lt": 30, "c-uri|contains": "{{landing_path}}" },
+          "condition": "selection"
+        },
+        "level": "high",
+        "tags": ["attack.initial_access", "attack.t1566.002"]
+      },
+      "sigma_note": null,
+      "response": "Block the domain, pull related clicks, and check for follow-on auth from the same users."
+    },
+    {
+      "id": "det-impersonation",
+      "name": "Display-name impersonation of a VIP from an external domain",
+      "summary": "Inbound mail whose display name matches a known VIP while the sender domain is outside the organisation — classic BEC/impersonation.",
+      "data_source": "Mail gateway",
+      "entra_id_protection_risk": [],
+      "kql": [
+        "EmailEvents",
+        "| where TimeGenerated > ago(24h)",
+        "| where SenderDisplayName in ({{vip_names}})",
+        "| where SenderDomain !in ({{org_domains}})",
+        "| project TimeGenerated, SenderDisplayName, SenderDomain, RecipientEmailAddress, Subject"
+      ],
+      "sigma_rule": {
+        "title": "VIP display-name impersonation from external domain",
+        "status": "experimental",
+        "description": "Display name matches a VIP while the sender domain is external.",
+        "logsource": { "product": "email_gateway" },
+        "detection": {
+          "selection": { "display_name|contains": "{{vip_names}}" },
+          "filter": { "sender_domain|contains": "{{org_domains}}" },
+          "condition": "selection and not filter"
+        },
+        "level": "high",
+        "tags": ["attack.defense_evasion", "attack.t1656"]
+      },
+      "sigma_note": null,
+      "response": "Quarantine, warn the impersonated VIP's reports, and verify any pending requests out-of-band."
+    },
+    {
+      "id": "det-lookalike-domain",
+      "name": "First-seen look-alike sender domain",
+      "summary": "A sender domain closely resembling the brand is seen for the first time — consistent with persona/domain pre-staging.",
+      "data_source": "Mail gateway + newly-registered-domain feed",
+      "entra_id_protection_risk": [],
+      "kql": [
+        "EmailEvents",
+        "| where TimeGenerated > ago(24h)",
+        "| where SenderDomainSimilarityToBrand >= 0.8 and SenderDomainFirstSeen == true",
+        "| project TimeGenerated, SenderDomain, RecipientEmailAddress, Subject"
+      ],
+      "sigma_rule": {
+        "title": "First-seen look-alike sender domain",
+        "status": "experimental",
+        "description": "A brand-similar sender domain is seen for the first time.",
+        "logsource": { "product": "email_gateway" },
+        "detection": {
+          "selection": { "sender_domain_similarity_to_brand|gte": 0.8, "sender_domain_first_seen": true },
+          "condition": "selection"
+        },
+        "level": "medium",
+        "tags": ["attack.resource_development", "attack.t1585"]
+      },
+      "sigma_note": "Pair with a newly-registered-domain feed to cut noise.",
+      "response": "Pre-emptively block the domain and add it to the engagement's watchlist."
+    }
+  ]
+}

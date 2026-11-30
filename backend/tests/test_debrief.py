@@ -7,6 +7,7 @@ import re
 import zlib
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
@@ -286,9 +287,39 @@ def test_technical_report_covers_emulated_chains(
     assert "**not detected**" not in md
     titles = {f["title"]: f for f in body["report"]["findings"]}
     assert titles["Emulated identity attacks were detected"]["severity"] == "positive"
-    assert titles["Chain stages cite undefined detections"]["evidence"] == ["det-newdomain-click"]
+    assert "Chain stages cite undefined detections" not in titles
     summary = body["report"]["executive_summary"]
     assert any("identity attack chain(s) were emulated" in p for p in summary)
+
+
+def test_chain_citing_an_undefined_detection_is_a_low_finding(
+    client: TestClient, users: Users, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.bianca import identity
+
+    full = identity.load_detections()
+    trimmed = full.model_copy(
+        update={"detections": [d for d in full.detections if d.id != "det-newdomain-click"]}
+    )
+    _launched_with_history(client, users, world)
+    _chain(client, users, world)
+    monkeypatch.setattr(identity, "load_detections", lambda paths=None: trimmed)
+    body = _generate(client, users, world)
+    titles = {f["title"]: f for f in body["report"]["findings"]}
+    finding = titles["Chain stages cite undefined detections"]
+    assert finding["severity"] == "low" and finding["evidence"] == ["det-newdomain-click"]
+
+
+def test_identity_detections_without_an_offline_evaluator_are_labelled(
+    client: TestClient, users: Users, world: World
+) -> None:
+    _launched_with_history(client, users, world)
+    _chain(client, users, world)
+    body = _generate(client, users, world)
+    dets = {d["id"]: d for d in body["report"]["identity_detections"]}
+    assert dets["det-token-replay"]["evaluated"]
+    assert not dets["det-impersonation"]["evaluated"]
+    assert "not evaluated offline" in body["markdown"]
 
 
 def test_executive_variant_is_brief_and_non_technical(

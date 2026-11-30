@@ -139,6 +139,7 @@ class IdentityDetectionSummary(BaseModel):
     kql: str
     has_sigma: bool
     fired_events: int
+    evaluated: bool = True  # false: production query only (no offline telemetry to run it on)
 
 
 class AiProbeOutcome(BaseModel):

@@ -488,7 +488,7 @@ def _chains(doc: PdfDocument, r: DebriefContent, n: int) -> None:
                     f"{d.id} — {d.name}",
                     ", ".join(d.entra_risks) or "—",
                     "yes" if d.has_sigma else "KQL only",
-                    f"{d.fired_events} event(s)",
+                    f"{d.fired_events} event(s)" if d.evaluated else "not evaluated offline",
                 ]
                 for d in r.identity_detections
             ],
