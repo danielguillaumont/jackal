@@ -535,6 +535,7 @@ export interface DebriefContent {
     kql: string;
     has_sigma: boolean;
     fired_events: number;
+    evaluated?: boolean;
   }[];
   ai_harness?: DebriefAiHarness | null;
 }

@@ -171,3 +171,12 @@
   bypassed; person target refused; org collect added the Nmap surface; Sniper planned for the CFO and refused
   external counsel; detectability 23 → 71 after an AiTM run + domain-age what-if; all three PDF variants render;
   audit chain verifies. Screenshots 10–13 added, 05-bianca refreshed.
+
+## 2026-11-30 — Supplementary identity detections
+- `fixtures/identity_detections_extra.json` (3 mail/proxy detections: `det-newdomain-click`,
+  `det-impersonation`, `det-lookalike-domain`) loads into the same registry as `identity_detections.json`;
+  ids must be unique across files and each detection records its source file (cited in its Sigma author).
+- Every `attack_chains.json` and `detectability_rubric.json` citation now resolves. The new detections are
+  production-query-only (no offline proxy/mail telemetry), labelled "not evaluated offline" in the debrief.
+- Tests: 298 passing; Sigma valid-YAML test covers all 5 Sigma rules; the undefined-citation finding is
+  still covered with a trimmed registry.

@@ -1,5 +1,9 @@
-"""Identity detections for the M8 chains (`fixtures/identity_detections.json`) — and an offline
-evaluator that runs them against the synthetic log store.
+"""Identity detections for the M8 chains — and an offline evaluator that runs them against the
+synthetic log store.
+
+The registry is the union of every file in `DETECTION_FILES`: `identity_detections.json` (the M8
+identity set) and `identity_detections_extra.json` (supplementary mail/proxy detections cited by
+the AiTM chain and the M9 detectability rubric). Ids must be unique across files.
 
 The KQL in the fixture is the *production* query, displayed as-is. Locally, each detection's
 intent is reproduced by a small Python evaluator over the in-memory events, so the demo fires
@@ -29,7 +33,8 @@ from app.modules.bianca import sigma
 from app.modules.bianca.catalog import SigmaRuleSpec
 
 DETECTIONS_SCHEMA = "jackal.identity_detections.v1"
-SOURCE = "fixtures/identity_detections.json"
+DETECTION_FILES = ("identity_detections.json", "identity_detections_extra.json")
+SOURCE = f"fixtures/{DETECTION_FILES[0]}"
 
 
 class IdentityDetection(BaseModel):
@@ -44,6 +49,7 @@ class IdentityDetection(BaseModel):
     sigma_rule: SigmaRuleSpec | None = None
     sigma_note: str | None = None
     response: str = ""
+    source: str = SOURCE  # the fixture file this detection was loaded from
 
     @property
     def kql_text(self) -> str:
@@ -74,34 +80,47 @@ class IdentityDetectionError(ValueError):
     pass
 
 
-def parse(raw: dict[str, Any]) -> DetectionSet:
+def parse(raw: dict[str, Any], source: str = SOURCE) -> DetectionSet:
     if raw.get("schema") != DETECTIONS_SCHEMA:
         raise IdentityDetectionError(
             f"expected schema {DETECTIONS_SCHEMA!r}, got {raw.get('schema')!r}"
         )
-    ds = DetectionSet(
-        schema_=raw["schema"], note=raw.get("note", ""), detections=raw.get("detections", [])
-    )
-    ids = [d.id for d in ds.detections]
-    if len(ids) != len(set(ids)):
-        raise IdentityDetectionError("duplicate detection id")
+    detections = [{**d, "source": source} for d in raw.get("detections", [])]
+    ds = DetectionSet(schema_=raw["schema"], note=raw.get("note", ""), detections=detections)
+    _check_unique(ds.detections)
     return ds
 
 
-def detections_path() -> Path:
-    return get_settings().fixtures_dir / "identity_detections.json"
+def _check_unique(detections: list[IdentityDetection]) -> None:
+    ids = [d.id for d in detections]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        raise IdentityDetectionError(f"duplicate detection id(s): {', '.join(dupes)}")
+
+
+def detections_paths() -> list[Path]:
+    fixtures = get_settings().fixtures_dir
+    return [fixtures / name for name in DETECTION_FILES]
 
 
 @lru_cache(maxsize=4)
-def _load(path: str, mtime: float) -> DetectionSet:
-    return parse(json.loads(Path(path).read_text(encoding="utf-8")))
+def _load(paths: tuple[tuple[str, float], ...]) -> DetectionSet:
+    """Merge the detection files into one registry. Keyed on (path, mtime) so edits reload."""
+    sets = [
+        parse(json.loads(Path(p).read_text(encoding="utf-8")), source=f"fixtures/{Path(p).name}")
+        for p, _ in paths
+    ]
+    merged = [d for ds in sets for d in ds.detections]
+    _check_unique(merged)
+    return DetectionSet(schema_=DETECTIONS_SCHEMA, note=sets[0].note, detections=merged)
 
 
-def load_detections(path: Path | None = None) -> DetectionSet:
-    p = path or detections_path()
-    if not p.exists():
-        raise IdentityDetectionError(f"identity detections not found at {p}")
-    return _load(str(p), p.stat().st_mtime)
+def load_detections(paths: list[Path] | None = None) -> DetectionSet:
+    ps = paths or detections_paths()
+    for p in ps:
+        if not p.exists():
+            raise IdentityDetectionError(f"identity detections not found at {p}")
+    return _load(tuple((str(p), p.stat().st_mtime) for p in ps))
 
 
 def sigma_yaml(d: IdentityDetection) -> str | None:
@@ -110,7 +129,7 @@ def sigma_yaml(d: IdentityDetection) -> str | None:
         return None
     attack_id = (d.attack_ids or ["T0000"])[0]
     return sigma.render(
-        d.sigma_rule, attack_id=attack_id, scope=f"identity:{d.id}", context={}, source=SOURCE
+        d.sigma_rule, attack_id=attack_id, scope=f"identity:{d.id}", context={}, source=d.source
     )
 
 

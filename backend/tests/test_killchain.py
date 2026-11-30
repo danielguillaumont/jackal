@@ -60,24 +60,65 @@ def test_synthetic_events_load_with_labels_stripped_from_bodies() -> None:
         assert not any(k.startswith("_") for k in e.body)
 
 
+def test_every_chain_citation_resolves() -> None:
+    from app.modules.killchain import service
+
+    for chain in service.list_chains():
+        for stage in chain.stages:
+            for d in stage.detections:
+                assert d.resolved and d.kql, f"{chain.id} stage {stage.order} cites {d.id}"
+    aitm = next(c for c in service.list_chains() if c.id == "chain-aitm")
+    click = next(s for s in aitm.stages if s.attack_id == "T1566.002")
+    # det-newdomain-click comes from identity_detections_extra.json (proxy telemetry): it has a
+    # production query but no offline evaluator, since the synthetic store holds no proxy logs.
+    [newdomain] = click.detections
+    assert newdomain.id == "det-newdomain-click" and not newdomain.local_evaluator
+
+
 def test_unknown_detection_id_is_shown_unresolved() -> None:
     from app.modules.killchain import service
 
-    aitm = next(c for c in service.list_chains() if c.id == "chain-aitm")
-    click = next(s for s in aitm.stages if s.attack_id == "T1566.002")
-    # The fixture cites det-newdomain-click, which identity_detections.json does not define.
-    assert [(d.id, d.resolved) for d in click.detections] == [("det-newdomain-click", False)]
-    relay = next(s for s in aitm.stages if s.attack_id == "T1557")
-    assert all(d.resolved and d.kql for d in relay.detections)
+    view = service.detection_view("det-not-defined-anywhere")
+    assert not view.resolved and not view.kql
+
+
+def test_extra_detections_merge_into_the_registry() -> None:
+    by_id = identity.load_detections().by_id()
+    extra = {"det-newdomain-click", "det-impersonation", "det-lookalike-domain"}
+    assert extra <= set(by_id)
+    assert {by_id[i].source for i in extra} == {"fixtures/identity_detections_extra.json"}
+    assert by_id["det-token-replay"].source == "fixtures/identity_detections.json"
+
+
+def test_duplicate_ids_across_detection_files_are_rejected(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from app.core.config import get_settings
+
+    fixtures = get_settings().fixtures_dir
+    a = tmp_path / "a.json"
+    b = tmp_path / "b.json"
+    a.write_text((fixtures / "identity_detections.json").read_text(encoding="utf-8"), "utf-8")
+    raw = json.loads((fixtures / "identity_detections_extra.json").read_text(encoding="utf-8"))
+    raw["detections"][0]["id"] = "det-token-replay"
+    b.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(identity.IdentityDetectionError, match="det-token-replay"):
+        identity.load_detections([a, b])
 
 
 # --- detections --------------------------------------------------------------
 
 
 DETECTIONS = identity.load_detections().detections
+EVALUATED = [d for d in DETECTIONS if d.id in identity.EVALUATORS]
 
 
-@pytest.mark.parametrize("det", DETECTIONS, ids=lambda d: d.id)
+def test_every_identity_log_detection_has_an_offline_evaluator() -> None:
+    # The M8 identity set runs against the synthetic sign-in/audit store. The supplementary
+    # mail/proxy detections are production-query-only: there is no such telemetry offline.
+    core = {d.id for d in DETECTIONS if d.source == identity.SOURCE}
+    assert core and core <= set(identity.EVALUATORS)
+
+
+@pytest.mark.parametrize("det", EVALUATED, ids=lambda d: d.id)
 def test_detection_fires_on_its_positives_and_not_on_negatives(det) -> None:  # type: ignore[no-untyped-def]
     events = logstore.load_events()
     fired = identity.evaluate(det.id, _fixture_records())
@@ -94,7 +135,9 @@ def test_identity_sigma_rule_is_valid_yaml_and_agrees_with_evaluator(det) -> Non
     assert text is not None
     doc = yaml.safe_load(text)
     assert doc["title"] == det.sigma_rule.title and "condition" in doc["detection"]
-    assert "identity_detections.json" in doc["author"]
+    assert det.source in doc["author"]
+    if det.id not in identity.EVALUATORS:
+        return  # production-query-only: valid YAML, but nothing offline to agree with
     records = _fixture_records()
     assert identity.sigma_fired(det.sigma_rule, records) == identity.evaluate(det.id, records)
 

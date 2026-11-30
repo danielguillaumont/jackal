@@ -253,6 +253,7 @@ def _identity_detections(session: Session, engagement_id: int) -> list[IdentityD
             kql=d.detection.kql,
             has_sigma=d.detection.sigma_yaml is not None,
             fired_events=len(d.fired_event_ids),
+            evaluated=d.evaluated,
         )
         for d in panel.detections
     ]
