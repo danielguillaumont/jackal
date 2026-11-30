@@ -91,6 +91,9 @@ const REASON_COPY: Record<GateRefusal["reason"], string> = {
   channel_not_authorized: "The commission does not authorize this channel.",
   window_expired: "The commission's authorized time window does not include now.",
   kill_switch: "The engagement lead has engaged the kill switch.",
+  non_fictional_target:
+    "Sniper mode targets fictional subjects only: every contact point must be on a reserved documentation domain.",
+  unsupported_target: "This target is not supported by this mode (e.g. Mirage runs only against the bundled demo agent).",
 };
 
 /** The legible refusal path: shown whenever the authorization gate says no. */

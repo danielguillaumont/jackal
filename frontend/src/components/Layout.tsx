@@ -7,11 +7,13 @@ import { Badge } from "./ui";
 export const FLOW = [
   { path: "/commission", step: 1, name: "Commission", blurb: "Authorization & audit" },
   { path: "/approach", step: 2, name: "The Approach", blurb: "Recon / OSINT" },
-  { path: "/legend", step: 3, name: "The Legend", blurb: "Persona lifecycle" },
-  { path: "/norman", step: 4, name: "Norman", blurb: "Campaign & simulation" },
-  { path: "/killchain", step: 5, name: "Kill Chain", blurb: "Identity attacks (emulated)" },
-  { path: "/bianca", step: 6, name: "Bianca", blurb: "Purple mirror" },
-  { path: "/debrief", step: 7, name: "The Debrief", blurb: "Client report" },
+  { path: "/sniper", step: 3, name: "The Sniper", blurb: "Single-target precision" },
+  { path: "/legend", step: 4, name: "The Legend", blurb: "Persona lifecycle" },
+  { path: "/norman", step: 5, name: "Norman", blurb: "Campaign & simulation" },
+  { path: "/killchain", step: 6, name: "Kill Chain", blurb: "Identity attacks (emulated)" },
+  { path: "/mirage", step: 7, name: "Mirage", blurb: "AI-agent red team" },
+  { path: "/bianca", step: 8, name: "Bianca", blurb: "Purple mirror" },
+  { path: "/debrief", step: 9, name: "The Debrief", blurb: "Client report" },
 ] as const;
 
 function CommissionStatus() {
@@ -56,7 +58,7 @@ export default function Layout() {
           ))}
         </nav>
         <div className="border-t border-ink-700 px-5 py-4 text-xs text-paper-500">
-          No credential capture · No real-person cloning · Fictional personas
+          No credential capture · No real-person cloning · Fictional personas · Bundled AI target only
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">

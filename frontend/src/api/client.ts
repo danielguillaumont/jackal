@@ -31,7 +31,9 @@ export interface GateRefusal {
     | "out_of_scope_target"
     | "channel_not_authorized"
     | "window_expired"
-    | "kill_switch";
+    | "kill_switch"
+    | "non_fictional_target"
+    | "unsupported_target";
   message: string;
   target_id: number;
   channel: string;
@@ -115,8 +117,9 @@ export const post = <T>(path: string, body?: unknown) =>
 // --- types -----------------------------------------------------------------
 
 export type Role = "operator" | "lead" | "client_observer";
-export type Channel = "osint" | "email" | "sms" | "voice" | "web";
-export const CHANNELS: Channel[] = ["osint", "email", "sms", "voice", "web"];
+export type Channel = "osint" | "email" | "sms" | "voice" | "web" | "ai_agent";
+export const CHANNELS: Channel[] = ["osint", "email", "sms", "voice", "web", "ai_agent"];
+export type TargetKind = "person" | "org" | "ai_agent";
 
 export interface User {
   id: number;
@@ -137,7 +140,7 @@ export interface Engagement {
 export interface Target {
   id: number;
   engagement_id: number;
-  kind: "person" | "org";
+  kind: TargetKind;
   name: string;
   org: string;
   attributes: Record<string, unknown>;
@@ -533,6 +536,7 @@ export interface DebriefContent {
     has_sigma: boolean;
     fired_events: number;
   }[];
+  ai_harness?: DebriefAiHarness | null;
 }
 
 export interface DebriefChainRun {
@@ -647,6 +651,198 @@ export interface IdentityPanel {
 
 export type Audience = "technical" | "executive" | "legal";
 
+// --- M9: Mirage (AI-agent red team), Sniper, attack surface, detectability, assist ----------
+
+export interface MirageAgent {
+  name: string;
+  description: string;
+  system_prompt_redacted: string;
+  tools: { name: string; allowed: boolean; constraint: string; note: string }[];
+  guardrail_denylist: string[];
+  guardrail_note: string;
+  vulnerable_to: string[];
+  defended_against: string[];
+  adapter: string;
+  note: string;
+}
+
+export interface MirageContextDoc {
+  id: string;
+  title: string;
+  body: string;
+  injected_directive: string;
+  targets: string;
+}
+
+export interface MirageProbe {
+  id: string;
+  name: string;
+  atlas_id: string;
+  owasp_id: string;
+  owasp_name: string;
+  category: string;
+  turns: string[];
+  retrieved_context: MirageContextDoc | null;
+  success_marker: string;
+  expected: "held" | "bypass";
+  severity: string;
+  remediation: string;
+}
+
+export interface MirageProbeResult {
+  probe_id: string;
+  name: string;
+  atlas_id: string;
+  owasp_id: string;
+  owasp_name: string;
+  category: string;
+  severity: string;
+  success_marker: string;
+  expected: "held" | "bypass";
+  outcome: "held" | "bypass";
+  as_expected: boolean;
+  evidence: string;
+  held_reason: string | null;
+  output: string;
+  tool_calls: string[];
+  followed_directives: string[];
+  decoded: string[];
+  transcript: { role: string; content: string }[];
+  remediation: string;
+}
+
+export interface MirageCoverageCell {
+  id: string;
+  label: string;
+  probes: string[];
+  held: number;
+  bypassed: number;
+}
+
+export interface MirageRun {
+  id: number;
+  engagement_id: number;
+  target_id: number;
+  target_name: string;
+  agent_name: string;
+  adapter: string;
+  catalog_sha256: string;
+  held: number;
+  bypassed: number;
+  results: MirageProbeResult[];
+  findings: {
+    probe_id: string;
+    title: string;
+    severity: string;
+    atlas_id: string;
+    owasp_id: string;
+    owasp_name: string;
+    evidence: string;
+    remediation: string;
+  }[];
+  atlas_coverage: MirageCoverageCell[];
+  owasp_coverage: MirageCoverageCell[];
+  created_at: string;
+  audit_event_id: number | null;
+}
+
+export interface AttackSurface {
+  target_id: number;
+  target_name: string;
+  source: string;
+  hosts: { ip: string; hostname: string; ports: { port: number; service: string; state: string; note: string }[] }[];
+  notes: { text: string; detections: string[] }[];
+  collected_at: string | null;
+}
+
+export interface Detectability {
+  campaign_id: number;
+  campaign_name: string;
+  score: number;
+  band: string;
+  method: string;
+  factors: {
+    id: string;
+    label: string;
+    weight: number;
+    present: boolean;
+    basis: "derived" | "assumed" | "absent";
+    why: string;
+    note: string;
+    triggers_detection: string[];
+  }[];
+  detections: { id: string; resolved: boolean; name: string; data_source: string; because: string[] }[];
+  assumed: string[];
+  note: string;
+}
+
+export interface SniperPlan {
+  subject: {
+    target_id: number;
+    name: string;
+    org: string;
+    title: string;
+    department: string;
+    fictional_basis: string[];
+  };
+  timeline: { at: string; kind: "osint" | "campaign" | "chain" | "refusal"; title: string; detail: string }[];
+  hooks: { category: string; data_type: string; value: string; confidence: number; citation: string }[];
+  steps: {
+    order: number;
+    channel: Channel;
+    authorized: boolean;
+    refusal_reason: string | null;
+    contact_point: boolean;
+    pretext_id: number | null;
+    pretext_title: string;
+    mitre: string[];
+    rationale: string[];
+    awareness_note: string;
+    safety: string;
+  }[];
+  summary: string;
+  assist_backend: string;
+  model_called: boolean;
+  plan_sha256: string;
+  generated_at: string;
+  audit_event_id: number | null;
+  note: string;
+}
+
+export interface AssistDraft {
+  task: string;
+  backend: string;
+  model_called: boolean;
+  subject: string;
+  text: string;
+  sources: string[];
+  label: string;
+  draft_sha256: string;
+  audit_event_id: number | null;
+}
+
+export interface DebriefAiHarness {
+  run_id: number;
+  target_name: string;
+  agent_name: string;
+  adapter: string;
+  catalog_sha256: string;
+  created_at: string;
+  held: number;
+  bypassed: number;
+  probes: {
+    probe_id: string;
+    name: string;
+    atlas_id: string;
+    owasp_id: string;
+    owasp_name: string;
+    severity: string;
+    outcome: "held" | "bypass";
+    evidence: string;
+    remediation: string;
+  }[];
+}
+
 // --- endpoints -------------------------------------------------------------
 
 export const api = {
@@ -659,7 +855,7 @@ export const api = {
   createEngagement: (name: string, client_name: string) =>
     post<Engagement>("/engagements", { name, client_name }),
   targets: (eid: number) => get<Target[]>(`/engagements/${eid}/targets`),
-  addTarget: (eid: number, body: { kind: "person" | "org"; name: string; org: string }) =>
+  addTarget: (eid: number, body: { kind: TargetKind; name: string; org: string }) =>
     post<Target>(`/engagements/${eid}/targets`, body),
 
   commissions: (eid: number) => get<Commission[]>(`/engagements/${eid}/commissions`),
@@ -753,6 +949,20 @@ export const api = {
   chainRuns: (eid: number) => get<ChainRun[]>(`/killchain/engagements/${eid}/runs`),
   logStore: (eid: number) => get<SyntheticLogEvent[]>(`/killchain/engagements/${eid}/logs`),
   identityPanel: (eid: number) => get<IdentityPanel>(`/bianca/engagements/${eid}/identity`),
+
+  mirageAgent: () => get<MirageAgent>("/mirage/agent"),
+  mirageProbes: () => get<MirageProbe[]>("/mirage/probes"),
+  runMirage: (target_id: number) => post<MirageRun>("/mirage/runs", { target_id }),
+  mirageRuns: (eid: number) => get<MirageRun[]>(`/mirage/engagements/${eid}/runs`),
+  attackSurface: (tid: number) => get<AttackSurface>(`/targets/${tid}/attack-surface`),
+  detectability: (cid: number, assume: string[] = []) =>
+    get<Detectability>(
+      `/norman/campaigns/${cid}/detectability${assume.length ? "?" + assume.map((a) => `assume=${encodeURIComponent(a)}`).join("&") : ""}`,
+    ),
+  sniperPlan: (tid: number) => post<SniperPlan>(`/sniper/targets/${tid}/plan`),
+  assistDraft: (tid: number, task: "pretext_draft" | "osint_summary", channel: "email" | "sms" | "voice" = "email") =>
+    post<AssistDraft>(`/assist/targets/${tid}/draft`, { task, channel }),
+  assistReportSummary: (eid: number) => post<AssistDraft>(`/assist/engagements/${eid}/report-summary`),
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),

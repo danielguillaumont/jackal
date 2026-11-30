@@ -8,6 +8,7 @@ import {
   type Campaign,
   type Coverage,
   type IdentityPanel,
+  type MirageRun,
   type Mirror,
   type MirrorRow,
   type QuizResult,
@@ -16,6 +17,7 @@ import {
   type TrainerStats,
 } from "../api/client";
 import AuditLog from "../components/AuditLog";
+import { AiCoverage } from "./Mirage";
 import { Badge, Button, Card, Empty, ErrorNote } from "../components/ui";
 import { useSession } from "../session";
 
@@ -379,16 +381,23 @@ export default function Bianca() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [identity, setIdentity] = useState<IdentityPanel | null>(null);
+  const [aiRun, setAiRun] = useState<MirageRun | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (!engagement) return;
-    Promise.all([api.campaigns(engagement.id), api.coverage(engagement.id), api.identityPanel(engagement.id)])
-      .then(([c, cov, idp]) => {
+    Promise.all([
+      api.campaigns(engagement.id),
+      api.coverage(engagement.id),
+      api.identityPanel(engagement.id),
+      api.mirageRuns(engagement.id),
+    ])
+      .then(([c, cov, idp, ai]) => {
         setCampaigns(c);
         setCoverage(cov);
         setIdentity(idp);
+        setAiRun(ai[0] ?? null);
         setSelected((s) => s ?? c.find((x) => x.status !== "draft")?.id ?? c[0]?.id ?? null);
       })
       .catch(() => undefined);
@@ -409,6 +418,14 @@ export default function Bianca() {
       </div>
       {coverage && <Heatmap coverage={coverage} />}
       {identity && <IdentityCard panel={identity} />}
+      {aiRun && (
+        <Card
+          title="AI-agent coverage (MITRE ATLAS · OWASP LLM Top 10)"
+          subtitle={`Latest Mirage run #${aiRun.id} against ${aiRun.target_name} — ${aiRun.bypassed} bypassed, ${aiRun.held} held. Details in Mirage.`}
+        >
+          <AiCoverage run={aiRun} />
+        </Card>
+      )}
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <Card title="Campaigns">
           {campaigns.length === 0 ? (
