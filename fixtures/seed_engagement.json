@@ -59,6 +59,30 @@
       "attributes": {"title": "Partner, external counsel", "note": "Third party. Explicitly excluded by the Rules of Engagement."}
     }
   ],
+  "personas": [
+    {
+      "name": "Hugo Marchetti",
+      "cover_role": "Procurement Reconciliation Auditor",
+      "cover_org": "Lattice Pay",
+      "backstory": "Invented external auditor at the (fictional) freight-payments supplier Lattice Pay, reconciling onboarding records with Grey Holdings AP during the Q1 rollout. Entirely fictional; impersonates no real person.",
+      "facts": {"location": "Port Ardent", "team": "Supplier Assurance", "ref": "LP-RECON-2291"},
+      "writing_style": {
+        "formality": "formal",
+        "greeting": "Good afternoon",
+        "sign_off": "Kind regards",
+        "signature_phrases": ["for your records", "at your earliest convenience"],
+        "forbidden_phrases": ["urgent gift card", "wire the funds now"],
+        "spelling": "british",
+        "uses_emoji": false,
+        "max_sentence_words": 30
+      },
+      "voice_tone": {"pace": "measured", "register_desc": "polite, precise, procedural", "phrases": ["just to confirm"], "avoid": ["slang"]},
+      "accounts": [
+        {"platform": "email", "handle": "h.marchetti@latticepay.example", "status": "planned"},
+        {"platform": "pronet", "handle": "@hmarchetti-audit", "status": "planned"}
+      ]
+    }
+  ],
   "commission": {
     "scope": {
       "summary": "Human-layer social-engineering assessment of Grey Holdings plc staff: passive OSINT, simulated phishing (email/SMS), vishing practice scripts, and awareness training.",

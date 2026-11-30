@@ -28,3 +28,16 @@
 - Explainable human-attack-surface score (5 weighted categories, 0–100).
 - UI: target list with scores, collection, dossier table, retention clock, score breakdown.
 - Verified in compose: CFO dossier builds offline (score 61); excluded third party → `out_of_scope_target`.
+
+## 2026-11-29 — M3 The Legend (persona lifecycle)
+- `Persona` model (Alembic `0003`): invented name, cover role/org, backstory, claimed facts, self-declared
+  writing-style profile, voice/tone guide, controlled-accounts registry, `active|retired`, pairing.
+- Closed input schema (`extra="forbid"`) plus a required fictional attestation: no real-identity import path.
+- Rules-based consistency linter compares a draft to the persona's *own* declared profile (formality,
+  greeting/sign-off, avoided phrases, spelling convention, emoji, sentence length, claimed org/location/role);
+  `ConsistencyChecker` protocol is the seam for a later local checker.
+- Good cop / bad cop pairing; retirement scrubs controlled-account handles and unpairs.
+  `ensure_active_for_campaign` blocks retired personas (wired into Norman in M4).
+- All persona actions audited. Seed adds a fictional persona; seed stages are now independently idempotent.
+- Compose fix: the `seed` job reuses the backend image so it is rebuilt with it.
+- UI: persona list, detail, invent form with attestation, live linter panel, pair/retire.

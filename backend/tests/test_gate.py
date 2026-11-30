@@ -107,7 +107,10 @@ def test_tampered_commission_signature_is_not_active(
     from app.models.engagement import Commission
 
     c = session.get(Commission, world.commission_id)
-    c.allowlist_json = [world.in_scope_id, world.out_of_scope_id]  # widen scope after signing
+    c.allowlist_json = [
+        world.in_scope_id,
+        world.out_of_scope_id,
+    ]  # widen scope after signing
     session.add(c)
     session.commit()
 

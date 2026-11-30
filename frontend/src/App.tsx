@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout, { FLOW } from "./components/Layout";
 import Approach from "./routes/Approach";
 import CommissionView from "./routes/Commission";
+import Legend from "./routes/Legend";
 import Login from "./routes/Login";
 import Placeholder from "./routes/Placeholder";
 import { SessionProvider, useSession } from "./session";
@@ -10,6 +11,7 @@ import { SessionProvider, useSession } from "./session";
 const VIEWS: Record<string, ReactNode> = {
   "/commission": <CommissionView />,
   "/approach": <Approach />,
+  "/legend": <Legend />,
 };
 
 function Gatekeeper() {

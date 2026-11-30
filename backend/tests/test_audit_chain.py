@@ -55,7 +55,8 @@ def test_tampered_action_detected(
 ) -> None:
     target = session.exec(select(AuditEvent).order_by(AuditEvent.id)).all()[1]  # type: ignore[arg-type]
     session.execute(
-        text("UPDATE auditevent SET action = 'nothing.to.see' WHERE id = :id"), {"id": target.id}
+        text("UPDATE auditevent SET action = 'nothing.to.see' WHERE id = :id"),
+        {"id": target.id},
     )
     session.commit()
     report = verify(client, users, world.engagement_id)

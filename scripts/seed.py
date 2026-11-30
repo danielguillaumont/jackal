@@ -34,6 +34,8 @@ from app.modules.commission.schemas import (  # noqa: E402
     EngagementCreate,
     TargetCreate,
 )
+from app.modules.legend import service as legend  # noqa: E402
+from app.modules.legend.schemas import PersonaCreate  # noqa: E402
 
 
 def load_fixture() -> dict[str, Any]:
@@ -77,7 +79,10 @@ def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, 
             operator,
             e.id,
             TargetCreate(
-                kind=TargetKind(t["kind"]), name=t["name"], org=t["org"], attributes=t["attributes"]
+                kind=TargetKind(t["kind"]),
+                name=t["name"],
+                org=t["org"],
+                attributes=t["attributes"],
             ),
         )
         if t["in_scope"] and target.id is not None:
@@ -104,6 +109,37 @@ def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, 
     return e.id
 
 
+def seed_personas(
+    session: Session,
+    fixture: dict[str, Any],
+    users: dict[str, User],
+    engagement_id: int,
+) -> int:
+    """Create fixture personas that are not already present (by name). Returns how many."""
+    existing = {p.name for p in legend.list_personas(session, engagement_id)}
+    created = 0
+    for p in fixture.get("personas", []):
+        if p["name"] in existing:
+            continue
+        legend.create_persona(
+            session,
+            users["operator"],
+            engagement_id,
+            PersonaCreate(fictional_attestation=True, **p),
+        )
+        created += 1
+    print(f"seed: {created} persona(s) created")
+    return created
+
+
+def seed_all(session: Session, fixture: dict[str, Any]) -> int:
+    """Every stage is idempotent on its own, so re-running after an upgrade fills in new data."""
+    users = seed_users(session, fixture)
+    eid = seed_engagement(session, fixture, users)
+    seed_personas(session, fixture, users, eid)
+    return eid
+
+
 def migrate() -> None:
     """Bring the schema to head with Alembic (a no-op if the API container already did)."""
     from alembic import command
@@ -118,8 +154,7 @@ def main() -> None:
     migrate()
     fixture = load_fixture()
     with Session(get_engine()) as session:
-        users = seed_users(session, fixture)
-        seed_engagement(session, fixture, users)
+        seed_all(session, fixture)
     print("seed: done. Demo logins (password 'jackal-demo'):")
     for u in fixture["users"]:
         print(f"  {u['role']:<16} {u['email']}")

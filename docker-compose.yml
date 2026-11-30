@@ -1,6 +1,7 @@
 # Jackal demo environment. Runs fully offline against the fictional "Grey Holdings" engagement.
 services:
   backend:
+    image: jackal-backend:local
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -31,9 +32,7 @@ services:
 
   # One-shot job that loads the fictional engagement. Run with: docker compose run --rm seed
   seed:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+    image: jackal-backend:local  # same image as the API, so it is rebuilt with it
     profiles: ["seed", "demo"]
     environment:
       JACKAL_DATABASE_URL: sqlite:////data/jackal.db

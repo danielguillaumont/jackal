@@ -47,7 +47,9 @@ def test_client_observer_cannot_write(client: TestClient, users: Users, world: W
     assert r.status_code == 403
     assert r.json()["detail"]["reason"] == "role_forbidden"
     r = client.post(
-        "/gate/check", json={"target_id": world.in_scope_id, "channel": "email"}, headers=obs
+        "/gate/check",
+        json={"target_id": world.in_scope_id, "channel": "email"},
+        headers=obs,
     )
     assert r.status_code == 403
     # but can read
@@ -72,7 +74,9 @@ def test_operator_cannot_sign_or_kill(
     assert draft.status_code == 201
     assert client.post(f"/commissions/{draft.json()['id']}/sign", headers=op).status_code == 403
     r = client.post(
-        f"/commissions/{world.commission_id}/kill-switch", json={"engaged": True}, headers=op
+        f"/commissions/{world.commission_id}/kill-switch",
+        json={"engaged": True},
+        headers=op,
     )
     assert r.status_code == 403
 
