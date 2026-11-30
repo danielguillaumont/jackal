@@ -19,3 +19,12 @@
 - Seed: fictional Grey Holdings engagement (5 in-scope targets, 1 excluded third party), signed commission.
 - UI: login, demo-flow shell, Commission view (scope/RoE/allowlist, sign, kill switch, gate probe, audit + verify).
 - Verified in `docker compose` via nginx: out-of-scope probe → 403 `out_of_scope_target`, chain valid.
+
+## 2026-11-29 — M2 The Approach (recon / OSINT)
+- `DossierItem` model (Alembic `0002`); `OsintConnector` / `WebTestConnector` protocols.
+- Offline `MockOsintConnector` over `fixtures/osint/grey_holdings.json`; SpiderFoot/BBOT/theHarvester/Burp stubs.
+- `POST /targets/{id}/collect` gated on the `osint` channel and audited; dedupes on re-collect.
+- Every item carries source, confidence, citation and a retention `expires_at`; audited retention sweep purges.
+- Explainable human-attack-surface score (5 weighted categories, 0–100).
+- UI: target list with scores, collection, dossier table, retention clock, score breakdown.
+- Verified in compose: CFO dossier builds offline (score 61); excluded third party → `out_of_scope_target`.
