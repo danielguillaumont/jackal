@@ -36,6 +36,7 @@ from app.modules.commission.schemas import (  # noqa: E402
 )
 from app.modules.legend import service as legend  # noqa: E402
 from app.modules.legend.schemas import PersonaCreate  # noqa: E402
+from app.middleware.gate import GateRefused, authorize  # noqa: E402
 from app.models.campaign import Campaign, SimEventType  # noqa: E402
 from app.modules.bianca import service as bianca  # noqa: E402
 from app.modules.norman import service as norman  # noqa: E402
@@ -175,9 +176,11 @@ def seed_demo_campaign(
         ),
     )
     assert c.id is not None
-    norman.launch_gated(session, c.id, operator, utcnow())
+    # Gate at the real "now"; backdate only the simulated events so the history has timings.
+    delivered = utcnow() - timedelta(hours=spec.get("launched_hours_ago", 0))
+    norman.launch_gated(session, c.id, operator, utcnow(), occurred_at=delivered)
     for r in spec["recipients"]:
-        for stage in r["stages"]:
+        for stage, minutes in r["stages"]:
             norman.advance(
                 session,
                 operator,
@@ -186,13 +189,53 @@ def seed_demo_campaign(
                     recipient_ref=f"target:{by_name[r['name']]}",
                     event_type=SimEventType(stage),
                 ),
+                occurred_at=delivered + timedelta(minutes=minutes),
             )
     result = bianca.generate(session, operator, c.id)
+    seed_demo_history(session, fixture, users, engagement_id, by_name)
     print(
         f"seed: demo campaign '{c.name}' (id={c.id}) launched to {len(spec['recipients'])}; "
         f"{result.generated} detection artifact(s)"
     )
     return c.id
+
+
+def seed_demo_history(
+    session: Session,
+    fixture: dict[str, Any],
+    users: dict[str, User],
+    engagement_id: int,
+    by_name: dict[str, int | None],
+) -> None:
+    """A refused out-of-scope probe and a few trainer attempts, via the real gate and scorer."""
+    spec = fixture.get("demo_history") or {}
+    probe = spec.get("out_of_scope_probe")
+    if probe:
+        tid = by_name[probe["target"]]
+        assert tid is not None
+        try:
+            authorize(
+                session,
+                target_id=tid,
+                channel=Channel(probe["channel"]),
+                actor=users["operator"],
+                module="norman",
+                action=probe["action"],
+                now=utcnow(),
+            )
+            raise SystemExit("seed: expected the out-of-scope probe to be refused")
+        except GateRefused as refused:
+            print(f"seed: out-of-scope probe refused by the gate ({refused.reason.value})")
+    for a in spec.get("trainer_attempts", []):
+        bianca.score_attempt(
+            session,
+            users["client_observer"],
+            a["sample"],
+            [f"{a['sample']}:{i}" for i in a["selected_cues"]],
+            engagement_id,
+        )
+    if spec.get("trainer_attempts"):
+        print(f"seed: {len(spec['trainer_attempts'])} trainer attempt(s) scored")
 
 
 def seed_all(session: Session, fixture: dict[str, Any]) -> int:
