@@ -22,6 +22,9 @@ from app.modules.bianca.schemas import (
     TrainerSampleSummary,
     TrainerStats,
 )
+from app.modules.commission import service as commission
+from app.modules.killchain import service as killchain
+from app.modules.killchain.schemas import IdentityPanel
 
 router = APIRouter(prefix="/bianca", tags=["bianca"])
 
@@ -107,3 +110,16 @@ def trainer_stats(
     engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> TrainerStats:
     return service.trainer_stats(session, engagement_id)
+
+
+# --- identity detections (M8) ---------------------------------------------
+
+
+@router.get("/engagements/{engagement_id}/identity", response_model=IdentityPanel)
+def identity_detections(
+    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+) -> IdentityPanel:
+    """Every identity detection (KQL, Entra risk names, validated Sigma) and what it fires on in
+    the engagement's synthetic log store."""
+    commission.get_engagement(session, engagement_id)
+    return killchain.identity_panel(session, engagement_id)

@@ -39,26 +39,28 @@ def _fill(value: Any, context: dict[str, Any]) -> Any:
     return value
 
 
-def rule_id(campaign_id: int, attack_id: str) -> str:
-    return str(uuid.uuid5(_NAMESPACE, f"jackal:{campaign_id}:{attack_id}"))
+def rule_id(scope: int | str, attack_id: str) -> str:
+    """Stable rule id per scope (a campaign id, or "identity:<detection id>") and technique."""
+    return str(uuid.uuid5(_NAMESPACE, f"jackal:{scope}:{attack_id}"))
 
 
 def to_sigma_document(
     spec: SigmaRuleSpec,
     *,
     attack_id: str,
-    campaign_id: int,
+    scope: int | str,
     context: dict[str, Any],
     today: date | None = None,
+    source: str = "fixtures/detection_catalog.json",
 ) -> dict[str, Any]:
     body = spec.model_dump()
     doc: dict[str, Any] = {
         "title": body.pop("title"),
-        "id": rule_id(campaign_id, attack_id),
+        "id": rule_id(scope, attack_id),
         "status": body.pop("status"),
         "description": body.pop("description"),
         "references": [f"https://attack.mitre.org/techniques/{attack_id.replace('.', '/')}/"],
-        "author": "Jackal (generated from fixtures/detection_catalog.json)",
+        "author": f"Jackal (generated from {source})",
         "date": (today or date.today()).strftime("%Y-%m-%d"),
         "tags": body.pop("tags"),
         "logsource": body.pop("logsource"),
@@ -93,10 +95,15 @@ def validate_sigma_yaml(text: str) -> dict[str, Any]:
 
 
 def render(
-    spec: SigmaRuleSpec, *, attack_id: str, campaign_id: int, context: dict[str, Any]
+    spec: SigmaRuleSpec,
+    *,
+    attack_id: str,
+    scope: int | str,
+    context: dict[str, Any],
+    source: str = "fixtures/detection_catalog.json",
 ) -> str:
     text = dump_yaml(
-        to_sigma_document(spec, attack_id=attack_id, campaign_id=campaign_id, context=context)
+        to_sigma_document(spec, attack_id=attack_id, scope=scope, context=context, source=source)
     )
     validate_sigma_yaml(text)
     return text
