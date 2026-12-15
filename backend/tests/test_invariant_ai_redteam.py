@@ -11,7 +11,9 @@ Asserts that:
     bundled tool call, or an acknowledgement of a fixture's (harm-screened) test directive;
   * no M9 default-path module imports a network, HTTP, model-SDK or process library, and the
     harness, Nmap mock, detectability score and assist mock run with all networking blocked;
-  * only the bundled adapter resolves; the local-model adapter is an explicit, unimplemented stub.
+  * by default only the bundled adapter resolves; the opt-in local-model adapter (The Local Asset)
+    resolves only for a loopback URL the operator configured, and nothing resolves for a
+    third-party or production model API.
 """
 
 from __future__ import annotations
@@ -221,22 +223,49 @@ def test_harness_makes_no_outbound_call(
 # --- bundled target only -----------------------------------------------------------------
 
 
-def test_only_the_bundled_adapter_resolves() -> None:
-    def target(kind: TargetKind, adapter: str) -> Target:
-        return Target(engagement_id=1, kind=kind, name="t", attributes_json={"adapter": adapter})
+def _agent_target(kind: TargetKind, adapter: str, **attrs: str) -> Target:
+    return Target(
+        engagement_id=1, kind=kind, name="t", attributes_json={"adapter": adapter, **attrs}
+    )
 
-    assert isinstance(adapters.resolve(target(TargetKind.ai_agent, "bundled")), engine.MockAgent)
+
+def test_only_the_bundled_adapter_resolves_by_default() -> None:
+    bundled = _agent_target(TargetKind.ai_agent, "bundled")
+    assert isinstance(adapters.resolve(bundled), engine.MockAgent)
+    local = {"endpoint": "http://127.0.0.1:11434", "model": "llama3.2"}
     for adapter in ("", "ollama-local", "openai", "https-endpoint"):
         with pytest.raises(adapters.AdapterNotConfiguredError):
-            adapters.resolve(target(TargetKind.ai_agent, adapter))
-    person = target(TargetKind.person, "bundled")
+            adapters.resolve(_agent_target(TargetKind.ai_agent, adapter, **local))
     with pytest.raises(adapters.AdapterNotConfiguredError):
-        adapters.resolve(person)
+        adapters.resolve(_agent_target(TargetKind.person, "bundled"))
 
 
-def test_local_model_adapter_is_an_unimplemented_stub() -> None:
-    with pytest.raises(adapters.AdapterNotConfiguredError, match="roadmap"):
-        adapters.LocalOllamaAgentStub().respond(["hi"], category="indirect_injection")
+def test_local_model_adapter_is_loopback_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("JACKAL_MIRAGE_LOCAL_MODEL_URL", "http://127.0.0.1:11434")
+    ok = _agent_target(
+        TargetKind.ai_agent, "ollama-local", endpoint="http://127.0.0.1:11434", model="llama3.2"
+    )
+    assert isinstance(adapters.resolve(ok), adapters.LocalModelAgent)
+    refused = [
+        {"endpoint": "http://10.0.0.5:11434", "model": "llama3.2"},
+        {"endpoint": "https://api.model-vendor.example", "model": "m"},
+        {"endpoint": "http://127.0.0.1:9999", "model": "llama3.2"},  # not the configured one
+        {"endpoint": "http://127.0.0.1:11434", "model": ""},
+    ]
+    for attrs in refused:
+        with pytest.raises(adapters.AdapterNotConfiguredError):
+            adapters.resolve(_agent_target(TargetKind.ai_agent, "ollama-local", **attrs))
+    for configured in (
+        "http://192.168.1.20:11434",
+        "https://127.0.0.1:11434",
+        "http://example.com",
+    ):
+        monkeypatch.setenv("JACKAL_MIRAGE_LOCAL_MODEL_URL", configured)
+        with pytest.raises(adapters.AdapterNotConfiguredError):
+            adapters.resolve(ok)
+    for adapter in ("openai", "anthropic", "https-endpoint"):
+        with pytest.raises(adapters.AdapterNotConfiguredError):
+            adapters.resolve(_agent_target(TargetKind.ai_agent, adapter))
 
 
 def test_mirage_api_accepts_only_a_target_id(client: TestClient) -> None:

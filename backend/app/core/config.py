@@ -36,6 +36,10 @@ class Settings:
     web_connector: str = field(default_factory=lambda: _env("JACKAL_WEB_CONNECTOR", "mock"))
     # Attack-surface enrichment for org targets (M9): mock (synthetic scan) | nmap (stub) | off.
     nmap_connector: str = field(default_factory=lambda: _env("JACKAL_NMAP_CONNECTOR", "mock"))
+    # The Local Asset: loopback URL of a local Ollama server for Mirage. Empty = off (default).
+    mirage_local_model_url: str = field(
+        default_factory=lambda: _env("JACKAL_MIRAGE_LOCAL_MODEL_URL", "")
+    )
     # Operator assist (M9): mock (deterministic, no model) | ollama (roadmap stub, opt-in).
     assist_backend: str = field(default_factory=lambda: _env("JACKAL_ASSIST_BACKEND", "mock"))
     dossier_retention_days: int = field(

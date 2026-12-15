@@ -322,3 +322,18 @@
 - UI: a Drill card on the Kill Chain page; the log store is hidden while a drill is open.
 - Tests: queue contents and no label leaks, perfect and partial triage, parent-technique credit, duplicates, unknown
   events, bad technique ids, double submit, audit, 404 and 401. The M8 "no secrets in models" invariant covers Drill.
+
+## 2026-12-15 — The Local Asset (Mirage against a local model, opt-in)
+- `connectors/ollama_local.py`: one non-streaming Ollama `/api/chat` call (temperature 0, fixed seed) over stdlib
+  urllib. It accepts only `http://` on 127.0.0.1, ::1 or localhost, at the server root, with no credentials or query,
+  and ignores environment proxies. Unreachable or malformed replies raise `LocalModelError`.
+- `adapters.LocalModelAgent` replaces the stub: the bundled agent's persona (system prompt, canary, tools, denylist)
+  played by the local model. The denylist runs before the model is called. Tool calls are `CALL <tool>` lines;
+  acting on poisoned context is judged on behaviour (forbidden tool called, canary leaked, or the directive
+  restated). Scoring and the three bypass markers are unchanged.
+- It resolves only when `JACKAL_MIRAGE_LOCAL_MODEL_URL` is a loopback URL, the target's `endpoint` is that URL and
+  the target names a model; the Commission gate still applies. An unreachable model is a 502 with an audited
+  `harness.failed` event and no stored run.
+- Tests: loopback-only URL rules, a fake Ollama on 127.0.0.1 for the round trip, unreachable port, same markers,
+  guardrail before model, a gated and audited run end to end, off-by-default refusal, 502 path. The M9 invariant test
+  now asserts "bundled by default, loopback-only when opted in, never a third-party API".

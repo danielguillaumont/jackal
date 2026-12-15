@@ -52,6 +52,6 @@ Thesis line for the README/interview: *"Jackal manipulates and defends the moder
 The AI module needs a Jackal-flavored name (candidates: **Mirage**, **The Impostor**). Pick one and use it as the module/route name consistently.
 
 ## Roadmap
-- Real-LLM adapter via local Ollama (opt-in, authorized-target only).
+- ~~Real-LLM adapter via local Ollama (opt-in, authorized-target only).~~ Done as The Local Asset: loopback-only, opt-in via `JACKAL_MIRAGE_LOCAL_MODEL_URL`, gated, bundled persona and scoring.
 - Additional probe transforms (translation, token smuggling) as the catalog grows.
-- ATT&CK Navigator + ATLAS layer export.
+- ~~ATT&CK Navigator + ATLAS layer export.~~ Done as The Map.

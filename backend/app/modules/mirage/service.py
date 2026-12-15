@@ -16,6 +16,7 @@ from collections import OrderedDict
 from fastapi import HTTPException
 from sqlmodel import Session, col, select
 
+from app.connectors.ollama_local import LocalModelError
 from app.middleware.gate import GatePass, RefusalReason, refuse
 from app.models.engagement import Target
 from app.models.enums import Channel
@@ -157,7 +158,18 @@ def ensure_supported(session: Session, gate: GatePass) -> None:
 def run_harness(session: Session, gate: GatePass) -> MirageRunRead:
     ensure_supported(session, gate)
     agent = adapters.resolve(gate.target)
-    results = run_probes(agent)
+    try:
+        results = run_probes(agent)
+    except LocalModelError as exc:
+        # The Local Asset was configured but did not answer: audit the failed attempt, store no run.
+        gate.audit(
+            session,
+            module=MODULE,
+            action="harness.failed",
+            payload={"adapter": agent.adapter, "error": str(exc)[:200]},
+        )
+        session.commit()
+        raise HTTPException(status_code=502, detail="local_model_unreachable") from exc
     assert gate.target.id is not None
     run = MirageRun(
         engagement_id=gate.target.engagement_id,
