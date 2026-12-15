@@ -22,6 +22,7 @@ from app.api import (
     mirage,
     norman,
     sniper,
+    tabletop,
 )
 from app.core.config import get_settings
 from app.middleware.gate import install_gate_handler
@@ -43,6 +44,7 @@ ROUTERS = (
     assist,
     bianca,
     debrief,
+    tabletop,
 )
 
 

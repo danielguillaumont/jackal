@@ -10,6 +10,7 @@ from app.models.killchain import ChainRun, Drill, SyntheticLogEvent
 from app.models.ledger import LedgerEntry
 from app.models.mirage import MirageRun
 from app.models.persona import Persona
+from app.models.tabletop import TabletopSession
 from app.models.user import User
 
 __all__ = [
@@ -28,6 +29,7 @@ __all__ = [
     "DetectionArtifact",
     "Engagement",
     "SyntheticLogEvent",
+    "TabletopSession",
     "Target",
     "TrainerAttempt",
     "User",

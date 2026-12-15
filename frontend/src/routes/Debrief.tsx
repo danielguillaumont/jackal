@@ -12,6 +12,7 @@ import {
   type Severity,
 } from "../api/client";
 import AuditLog from "../components/AuditLog";
+import WinthropRoom from "../components/WinthropRoom";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime, short } from "../components/ui";
 import { useSession } from "../session";
 
@@ -480,6 +481,7 @@ export default function Debrief() {
           </Card>
         )}
       </div>
+      <WinthropRoom engagementId={engagement.id} onChange={() => setTick((t) => t + 1)} />
       <AuditLog engagementId={engagement.id} refreshKey={tick} limit={6} moduleFilter="debrief" />
     </div>
   );

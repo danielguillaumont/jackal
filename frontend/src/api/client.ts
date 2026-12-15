@@ -774,6 +774,34 @@ export interface Drill {
   result: DrillResult | null;
 }
 
+// --- The Winthrop Room: board tabletop ----------------------------------------------------
+
+export interface TabletopScenario {
+  id: string;
+  title: string;
+  summary: string;
+  injects: number;
+}
+
+export interface TabletopSession {
+  id: number;
+  engagement_id: number;
+  scenario_id: string;
+  title: string;
+  created_at: string;
+  finished_at: string | null;
+  answers: { inject_id: string; option_id: string; text: string; score: number; best: string; consequence: string }[];
+  next: {
+    id: string;
+    clock: string;
+    narrative: string;
+    question: string;
+    options: { id: string; text: string }[];
+  } | null;
+  score: number;
+  max_score: number;
+}
+
 export type Audience = "technical" | "executive" | "legal";
 
 // --- M9: Mirage (AI-agent red team), Sniper, attack surface, detectability, assist ----------
@@ -1094,6 +1122,11 @@ export const api = {
   trainerStats: (eid: number) => get<TrainerStats>(`/bianca/engagements/${eid}/trainer/stats`),
 
   debriefs: (eid: number) => get<DebriefSummary[]>(`/engagements/${eid}/debriefs`),
+  tabletopScenarios: () => get<TabletopScenario[]>("/tabletop/scenarios"),
+  startTabletop: (eid: number, scenario_id: string) =>
+    post<TabletopSession>(`/tabletop/engagements/${eid}/sessions`, { scenario_id }),
+  answerTabletop: (sid: number, inject_id: string, option_id: string) =>
+    post<TabletopSession>(`/tabletop/sessions/${sid}/answer`, { inject_id, option_id }),
   generateDebrief: (eid: number) => post<DebriefRead>(`/engagements/${eid}/debriefs`),
   debrief: (id: number) => get<DebriefRead>(`/debriefs/${id}`),
   downloadDebrief: (id: number, kind: "md" | "pdf", audience: Audience = "technical") =>

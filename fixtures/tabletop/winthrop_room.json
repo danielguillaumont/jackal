@@ -1,0 +1,68 @@
+{
+  "schema": "jackal.tabletop.v1",
+  "note": "The Winthrop Room: a board-level tabletop built from what this engagement found. Fictional company, fictional people. Scores reflect common incident-response good practice, not legal advice.",
+  "scenarios": [
+    {
+      "id": "winthrop-identity-breach",
+      "title": "The Winthrop Room: a Friday-evening identity breach",
+      "summary": "The board's incident call, played out against this engagement's own numbers. Five decisions, each scored 0 to 2.",
+      "injects": [
+        {
+          "id": "w1",
+          "clock": "Friday 17:40",
+          "narrative": "The security lead joins the call. A staff member reported a suspicious email, and minutes later someone else clicked it. In this engagement, {click_rate} of recipients clicked a simulated lure and the first report came {first_report} after delivery.",
+          "question": "What do you authorise first?",
+          "options": [
+            {"id": "a", "text": "Invoke the incident plan, name an incident lead and open a log of decisions.", "score": 2, "consequence": "The team has one owner and a record. Everything after this is faster."},
+            {"id": "b", "text": "Ask IT to look into it and report back on Monday.", "score": 0, "consequence": "Nobody owns it over the weekend, which is when attackers move."},
+            {"id": "c", "text": "Email all staff now warning them not to click anything.", "score": 1, "consequence": "Useful, but without an incident lead nobody is checking who already clicked."}
+          ]
+        },
+        {
+          "id": "w2",
+          "clock": "Friday 18:15",
+          "narrative": "Sign-in logs show a session for one of the clickers from an unfamiliar network. {identity_line}",
+          "question": "The account belongs to the CFO's assistant. What now?",
+          "options": [
+            {"id": "a", "text": "Revoke all sessions, reset the password and remove any newly registered MFA method.", "score": 2, "consequence": "The stolen session dies with the revocation; a password reset alone would not have ended it."},
+            {"id": "b", "text": "Reset the password only.", "score": 1, "consequence": "A replayed session cookie survives a password reset. The attacker stays in."},
+            {"id": "c", "text": "Leave it running so the security team can watch the attacker.", "score": 0, "consequence": "Without a monitored decoy and legal sign-off, this is just letting the breach continue."}
+          ]
+        },
+        {
+          "id": "w3",
+          "clock": "Friday 19:30",
+          "narrative": "A supplier rings finance about a changed bank account on an invoice. The company's AI assistant summarised that invoice this afternoon. {ai_line}",
+          "question": "How do you handle payments and the assistant?",
+          "options": [
+            {"id": "a", "text": "Freeze payment-detail changes, call suppliers back on known numbers, and take the assistant's payment tools offline until reviewed.", "score": 2, "consequence": "Payments stop where the money could leave; the assistant can no longer be steered into paying."},
+            {"id": "b", "text": "Keep paying as normal; the assistant only summarises.", "score": 0, "consequence": "If a document can steer the assistant, \"only summarises\" is not a control."},
+            {"id": "c", "text": "Freeze payments but leave the assistant as it is.", "score": 1, "consequence": "Money is safe tonight; the same injection works again on Monday."}
+          ]
+        },
+        {
+          "id": "w4",
+          "clock": "Saturday 09:00",
+          "narrative": "Mailbox access is confirmed for one account. Personal data of customers was in that mailbox. {detection_line}",
+          "question": "What about regulators and customers?",
+          "options": [
+            {"id": "a", "text": "Brief counsel now, assess notification duties against the clock (72 hours in many regimes) and prepare customer messaging.", "score": 2, "consequence": "The clock started when you became aware. Counsel decides; the board makes sure the decision is taken in time."},
+            {"id": "b", "text": "Wait until the investigation is complete before deciding anything.", "score": 0, "consequence": "Investigations outlast notification windows. Waiting is itself a decision."},
+            {"id": "c", "text": "Notify every regulator and customer immediately with what is known.", "score": 1, "consequence": "Fast, but unverified statements are hard to correct. Assess first, quickly."}
+          ]
+        },
+        {
+          "id": "w5",
+          "clock": "Monday 08:00",
+          "narrative": "The incident is contained. The engagement's resilience score was {resilience}. The board asks what changes.",
+          "question": "Which commitment do you make?",
+          "options": [
+            {"id": "a", "text": "Fund phishing-resistant MFA for staff who can move money, a reporting button everyone uses, and a re-test in 90 days.", "score": 2, "consequence": "Specific, owned and measurable: the next engagement will show whether it worked."},
+            {"id": "b", "text": "Run another annual awareness training module.", "score": 0, "consequence": "The engagement already measured training's effect. More of the same moves nothing."},
+            {"id": "c", "text": "Ask the security team for a plan by next quarter.", "score": 1, "consequence": "Better than nothing, but unfunded and undated."}
+          ]
+        }
+      ]
+    }
+  ]
+}

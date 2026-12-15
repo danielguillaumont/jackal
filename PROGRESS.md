@@ -369,3 +369,13 @@
   request that holds) and `spray-then-helpdesk`. The bundled run is now 6 held / 15 bypassed.
 - Tests: packs load and are tagged, nine ways a probe pack is refused, duplicate pack names, chain packs cannot make
   an identity stage live, invent detections or reuse a chain id.
+
+## 2026-12-15 — Tier 3: The Winthrop Room (board tabletop)
+- `fixtures/tabletop/winthrop_room.json`: a five-inject Friday-evening identity breach for leadership (incident lead,
+  session revocation, payments and the AI assistant, notification clock, commitments). Each option scores 0–2 and
+  carries its consequence; every inject must have a 2-point answer, and unknown placeholders fail the load.
+- `modules/tabletop/service.py` fills the injects with this engagement's numbers (click rate, first report, identity
+  stages caught, AI probes bypassed, Ledger detection rate, resilience score), frozen at the start of a session.
+  Answers must follow the script; scores stay hidden until answered. Start and finish are audited.
+- `TabletopSession` table (migration 0011), routes under `/tabletop`, and a Winthrop Room card on the Debrief page.
+- Tests: scenario rules, injects quote the engagement, full session score and audit, order and option checks, 404/401.
