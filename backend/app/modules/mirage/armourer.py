@@ -94,6 +94,11 @@ class ReviewRequest(BaseModel):
 
     manifest: dict[str, Any]
     pinned_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    engagement_id: int | None = Field(
+        default=None,
+        description="If set, record the review verdict in that engagement's audit chain "
+        "(caller must be a member). Omit for a standalone pre-install check.",
+    )
 
 
 class Finding(BaseModel):

@@ -10,7 +10,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from app.modules.mirage import armourer
-from tests.conftest import Users
+from tests.conftest import Users, World
 
 MODULE = Path(armourer.__file__)
 
@@ -121,3 +121,71 @@ def test_armourer_routes(client: TestClient, users: Users) -> None:
     no_name = {"manifest": {"tools": []}}
     assert client.post("/armourer/review", json=no_name, headers=h).status_code == 422
     assert client.get("/armourer/samples").status_code == 401
+
+
+def test_review_without_engagement_is_not_audited(
+    client: TestClient, users: Users, world: World
+) -> None:
+    """A standalone pre-install check records nothing in any audit chain."""
+    before = client.get(
+        f"/engagements/{world.engagement_id}/audit", headers=users.headers("observer")
+    ).json()
+    manifest = client.get(
+        "/armourer/samples/meeting-notes", headers=users.headers("operator")
+    ).json()["manifest"]
+    r = client.post(
+        "/armourer/review", json={"manifest": manifest}, headers=users.headers("operator")
+    )
+    assert r.status_code == 200
+    after = client.get(
+        f"/engagements/{world.engagement_id}/audit", headers=users.headers("observer")
+    ).json()
+    assert len(after) == len(before)
+
+
+def test_review_with_engagement_is_audited(client: TestClient, users: Users, world: World) -> None:
+    """Naming an engagement records the verdict (not the manifest) in that chain."""
+    manifest = client.get(
+        "/armourer/samples/meeting-notes", headers=users.headers("operator")
+    ).json()["manifest"]
+    r = client.post(
+        "/armourer/review",
+        json={"manifest": manifest, "engagement_id": world.engagement_id},
+        headers=users.headers("operator"),
+    )
+    assert r.status_code == 200
+    log = client.get(
+        f"/engagements/{world.engagement_id}/audit", headers=users.headers("observer")
+    ).json()
+    reviewed = [e for e in log if e["action"] == "armourer.reviewed"]
+    assert reviewed, "the review should be audited when an engagement is named"
+    payload = reviewed[0]["payload"]
+    assert payload["verdict"] == "block"
+    assert "manifest" not in payload and "tools" not in payload  # contents never logged
+    assert set(payload) >= {"manifest_sha256", "verdict", "risk_score", "finding_count"}
+
+
+def test_review_rejects_non_member_engagement(
+    client: TestClient, users: Users, world: World
+) -> None:
+    manifest = client.get("/armourer/samples/grey-calendar", headers=users.headers("lead")).json()[
+        "manifest"
+    ]
+    # A fresh engagement the operator is not a member of.
+    other = client.post(
+        "/engagements", json={"name": "Other", "client_name": "Z"}, headers=users.headers("lead")
+    ).json()
+    r = client.post(
+        "/armourer/review",
+        json={"manifest": manifest, "engagement_id": other["id"]},
+        headers=users.headers("operator"),
+    )
+    assert r.status_code == 403
+    assert (
+        client.post(
+            "/armourer/review",
+            json={"manifest": manifest, "engagement_id": 999999},
+            headers=users.headers("operator"),
+        ).status_code
+        == 404
+    )

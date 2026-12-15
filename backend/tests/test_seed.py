@@ -77,3 +77,25 @@ def test_seeded_engagement_supports_the_m9_beats(session: Session) -> None:
     points, problem = sniper.fictional_check(session, targets["Marguerite Vasseur"])
     assert problem is None and points == ["m.vasseur@greyholdings.example"]
     assert verify_chain(session, eid).valid
+
+
+def test_seed_refuses_production_without_force(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """main() must not load demo accounts into a production environment unless forced."""
+    import pytest
+
+    seed = load_seed()
+
+    class _ProdSettings:
+        env = "production"
+
+        def is_production(self) -> bool:
+            return True
+
+    monkeypatch.setattr(seed, "get_settings", lambda: _ProdSettings())
+    monkeypatch.delenv("JACKAL_SEED_FORCE", raising=False)
+    # migrate()/seed_all() must never be reached; make them explode if they are.
+    monkeypatch.setattr(seed, "migrate", lambda: (_ for _ in ()).throw(AssertionError("migrated")))
+
+    with pytest.raises(SystemExit) as exc:
+        seed.main()
+    assert exc.value.code == 2

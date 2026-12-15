@@ -10,6 +10,7 @@ services, so the audit chain for the seeded engagement is complete and verifies.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -282,13 +283,28 @@ def migrate() -> None:
 
 
 def main() -> None:
+    settings = get_settings()
+    # The seed loads fictional "Grey Holdings" accounts with a shared, public demo password. That
+    # is fine for an offline demo and dangerous in a real deployment, so refuse to run against a
+    # production/staging JACKAL_ENV unless explicitly forced (SECURITY_REVIEW: seed hygiene).
+    if settings.is_production() and os.environ.get("JACKAL_SEED_FORCE") != "1":
+        print(
+            f"seed: refusing to seed demo data in JACKAL_ENV='{settings.env}'. "
+            "Set JACKAL_SEED_FORCE=1 only if you really mean to.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
     migrate()
     fixture = load_fixture()
     with Session(get_engine()) as session:
         seed_all(session, fixture)
-    print("seed: done. Demo logins (password 'jackal-demo'):")
-    for u in fixture["users"]:
-        print(f"  {u['role']:<16} {u['email']}")
+    # Only echo the demo password outside production, so it never lands in a prod log stream.
+    if settings.is_production():
+        print("seed: done. Demo accounts created; credentials are in fixtures/.env.example.")
+    else:
+        print("seed: done. Demo logins (password 'jackal-demo'):")
+        for u in fixture["users"]:
+            print(f"  {u['role']:<16} {u['email']}")
 
 
 if __name__ == "__main__":

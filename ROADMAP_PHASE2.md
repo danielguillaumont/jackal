@@ -102,7 +102,8 @@ in [`THREAT_MODEL.md`](THREAT_MODEL.md); fix map in [`SECURITY_REVIEW.md`](SECUR
 | Request body-size limit + capped audit log (full per-endpoint pagination queued) | **built** |
 | CI supply-chain: `pip-audit`, `npm audit`, CodeQL, gitleaks, Dependabot, backend constraints | **built** |
 | Four-eyes commission signing (`drafted_by`, signer≠drafter), self-sign attempt audited | **built** |
-| Audit `POST /armourer/review`; CORS guard; scrub seed stdout; field-level dossier encryption | queued |
+| Audit `POST /armourer/review` (verdict only); CORS prod guard; seed refuses prod & dev-only creds echo | **built** |
+| Field-level dossier encryption at rest | queued |
 | Seal key in KMS/HSM + external witness for checkpoints; step-up auth for destructive actions | queued |
 
 ### Tier 1 — Capability depth vs. the landscape
