@@ -7,6 +7,7 @@ import {
   api,
   type Campaign,
   type Coverage,
+  type DetectionStrategy,
   type IdentityPanel,
   type LedgerEntry,
   type LedgerOutcome,
@@ -569,6 +570,97 @@ function LedgerCard({
   );
 }
 
+function DetectionStrategies() {
+  const [strategies, setStrategies] = useState<DetectionStrategy[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    api.detectionStrategies().then(setStrategies).catch(setError);
+  }, []);
+  if (error) return <ErrorNote error={error} />;
+  if (strategies.length === 0) return null;
+  return (
+    <Card
+      title="Detection strategies (ATT&CK v18)"
+      subtitle="The catalog projected into v18's structured shape: each technique's analytic, its data components and platforms, and the mutable elements a defender tunes before deploying it."
+    >
+      <ul className="divide-y divide-ink-800">
+        {strategies.map((s) => {
+          const a = s.analytics[0];
+          const expanded = open === s.id;
+          return (
+            <li key={s.id} className="py-2">
+              <button
+                onClick={() => setOpen(expanded ? null : s.id)}
+                className="flex w-full items-center justify-between gap-3 text-left"
+              >
+                <span className="min-w-0">
+                  <span className="font-mono text-[11px] text-paper-500">{s.attack_id}</span>{" "}
+                  <span className="text-sm text-paper-100">{s.technique}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  {a.platforms.map((p) => (
+                    <Badge key={p} tone="neutral">
+                      {p}
+                    </Badge>
+                  ))}
+                  <Badge tone={a.log_based ? "good" : "warn"}>
+                    {a.log_based ? "log-based" : "out-of-band"}
+                  </Badge>
+                </span>
+              </button>
+              {expanded && (
+                <div className="mt-2 space-y-2 text-[11px] text-paper-300">
+                  <div>
+                    <span className="font-mono text-paper-500">{a.id}</span> — {a.logic}
+                  </div>
+                  <div>
+                    <span className="uppercase tracking-wider text-paper-500">Data components</span>
+                    <ul className="mt-1 space-y-0.5">
+                      {a.log_sources.map((ls, i) => (
+                        <li key={i} className="font-mono text-sky-200">
+                          {ls.data_component}
+                          <span className="text-paper-500">
+                            {" "}
+                            · {ls.name}/{ls.channel}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {a.mutable_elements.length > 0 && (
+                    <div>
+                      <span className="uppercase tracking-wider text-paper-500">
+                        Mutable elements
+                      </span>
+                      <ul className="mt-1 space-y-0.5">
+                        {a.mutable_elements.map((m) => (
+                          <li key={m.field}>
+                            <span className="font-mono text-paper-100">{m.field}</span>{" "}
+                            <Badge tone={m.kind === "threshold" ? "warn" : "neutral"}>
+                              {m.kind}
+                              {m.current ? ` = ${m.current}` : ""}
+                            </Badge>
+                            <span className="ml-1 text-paper-400">{m.guidance}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="text-paper-400">
+                    <span className="uppercase tracking-wider text-paper-500">Awareness</span>{" "}
+                    {s.awareness_lesson}
+                  </div>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 export default function Bianca() {
   const { engagement } = useSession();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -610,6 +702,7 @@ export default function Bianca() {
         </p>
       </div>
       {coverage && <Heatmap coverage={coverage} />}
+      <DetectionStrategies />
       {identity && <IdentityCard panel={identity} />}
       {aiRun && (
         <Card

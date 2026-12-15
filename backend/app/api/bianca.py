@@ -15,7 +15,7 @@ from sqlmodel import Session
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.models.user import User
-from app.modules.bianca import callback, ledger, service, trainer
+from app.modules.bianca import callback, detection_strategy, ledger, service, trainer
 from app.modules.bianca.schemas import (
     CoverageRead,
     DetectionArtifactRead,
@@ -108,6 +108,29 @@ def scorecard(
     engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> ledger.Scorecard:
     return ledger.scorecard(session, engagement_id)
+
+
+# --- detection strategies (ATT&CK v18 projection) --------------------------
+
+
+@router.get("/detection-strategies", response_model=list[detection_strategy.DetectionStrategy])
+def detection_strategies(
+    _: User = Depends(any_user),
+) -> list[detection_strategy.DetectionStrategy]:
+    return detection_strategy.load_strategies()
+
+
+@router.get(
+    "/detection-strategies/{attack_id}",
+    response_model=detection_strategy.DetectionStrategy,
+)
+def detection_strategy_detail(
+    attack_id: str, _: User = Depends(any_user)
+) -> detection_strategy.DetectionStrategy:
+    strategy = detection_strategy.strategy_by_id(attack_id)
+    if strategy is None:
+        raise HTTPException(status_code=404, detail="no detection strategy for that technique")
+    return strategy
 
 
 # --- trainer (transcripts only) --------------------------------------------
