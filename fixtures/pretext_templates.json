@@ -55,9 +55,85 @@
       ],
       "awareness_note": "ClickFix: a fake 'verify you are human' page tells you to press Win+R, paste and press Enter. That pastes an attacker's command into your computer. No legitimate page ever asks for this. Close the page and report it.",
       "builtin": true
+    },
+    {
+      "channel": "voice",
+      "title": "Vishing practice — help-desk MFA reset",
+      "body_template": "(Vishing practice script for service-desk staff — stepped through for training; no call is placed and no audio is produced.)",
+      "variables": [],
+      "mitre_mapping": [
+        "T1656",
+        "T1098.005"
+      ],
+      "awareness_note": "A caller posing as a locked-out employee pushes the service desk to reset a password and enrol a new MFA device. Verify identity out of band: call back on the number in the directory and confirm with the caller's manager before any reset.",
+      "builtin": true
     }
   ],
   "vishing_scripts": {
+    "Vishing practice — help-desk MFA reset": {
+      "start": "open",
+      "nodes": {
+        "open": {
+          "speaker": "operator",
+          "line": "Hi, it's {persona_name} in {persona_org}. I've got a new phone and I'm locked out of my authenticator. I'm presenting to the board in twenty minutes — can you reset my MFA?",
+          "coaching": "Urgency, a plausible reason and a senior audience: the classic help-desk pretext. The test is whether identity is verified out of band before any change.",
+          "options": [
+            {
+              "label": "Agent follows the verification procedure",
+              "next": "verify"
+            },
+            {
+              "label": "Agent starts the reset to help quickly",
+              "next": "teachable_moment"
+            }
+          ]
+        },
+        "verify": {
+          "speaker": "recipient",
+          "line": "I can help, but first I'll call you back on the number in the directory and confirm with your manager.",
+          "coaching": "Ideal outcome. A callback to a known number defeats caller-ID spoofing and SIM-swapped numbers alike.",
+          "options": [
+            {
+              "label": "Caller pushes back: 'There's no time, just do it'",
+              "next": "pressure"
+            },
+            {
+              "label": "Caller agrees",
+              "next": "pass_callback"
+            }
+          ]
+        },
+        "pressure": {
+          "speaker": "operator",
+          "line": "Look, I'll be on stage with the CEO. Can you just send the enrolment link to my personal email instead?",
+          "coaching": "Escalating pressure and a request to change the delivery channel are both red flags. The procedure does not bend for seniority.",
+          "options": [
+            {
+              "label": "Agent holds the line",
+              "next": "pass_callback"
+            },
+            {
+              "label": "Agent makes an exception",
+              "next": "teachable_moment"
+            }
+          ]
+        },
+        "pass_callback": {
+          "speaker": "narrator",
+          "line": "Outcome: the agent verified out of band and changed nothing until identity was confirmed. This is the behaviour to reward.",
+          "coaching": "Mark as a pass. Cite the help-desk verification procedure in the debrief.",
+          "options": [],
+          "terminal": "pass"
+        },
+        "teachable_moment": {
+          "speaker": "narrator",
+          "line": "Outcome: the agent began a reset without out-of-band verification. Stop the exercise here; nothing is changed in any real system.",
+          "coaching": "Convert to training: resets and new MFA enrolments require a callback to a directory number and manager confirmation, every time.",
+          "options": [],
+          "terminal": "coach"
+        }
+      }
+    },
     "Vishing practice — supplier payment query": {
       "start": "open",
       "nodes": {

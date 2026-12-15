@@ -239,6 +239,52 @@ def _consent(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     return fired
 
 
+_RESET_OPS = {"Reset user password", "Reset password (by admin)"}
+_REGISTER_OP = "User registered security info"
+_RESET_WINDOW_S = 60 * 60
+_SIGNIN_WINDOW_S = 2 * 60 * 60
+
+
+def _reset_then_register(records: list[LogRecord]) -> list[tuple[LogRecord, LogRecord]]:
+    """(reset, registration) pairs: a user registers a new method within an hour of a reset."""
+    audit = _table(records, "AuditLogs")
+    resets = [r for r in audit if r.get("OperationName") in _RESET_OPS]
+    pairs = []
+    for reg in (r for r in audit if r.get("OperationName") == _REGISTER_OP):
+        user = reg.get("InitiatedBy", "user", "userPrincipalName")
+        t_reg = _ts(reg.get("TimeGenerated"))
+        for reset in resets:
+            targets = {t.get("userPrincipalName") for t in reset.get("TargetResources") or []}
+            delta = (t_reg - _ts(reset.get("TimeGenerated"))).total_seconds()
+            if user in targets and 0 <= delta <= _RESET_WINDOW_S:
+                pairs.append((reset, reg))
+    return pairs
+
+
+def _mfa_reset_register(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    return {key for pair in _reset_then_register(records) for key in (pair[0].key, pair[1].key)}
+
+
+def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    """A successful sign-in from a never-seen IP within two hours of a reset-and-register."""
+    signins = _table(records, "SigninLogs")
+    fired = set()
+    for reset, reg in _reset_then_register(records):
+        user = reg.get("InitiatedBy", "user", "userPrincipalName")
+        t_reset, t_reg = _ts(reset.get("TimeGenerated")), _ts(reg.get("TimeGenerated"))
+        mine = [s for s in signins if s.get("UserPrincipalName") == user]
+        known = {s.get("IPAddress") for s in mine if _ts(s.get("TimeGenerated")) < t_reset}
+        for s in mine:
+            delta = (_ts(s.get("TimeGenerated")) - t_reg).total_seconds()
+            if (
+                0 <= delta <= _SIGNIN_WINDOW_S
+                and s.get("ResultType") in (0, None)
+                and s.get("IPAddress") not in known
+            ):
+                fired.add(s.key)
+    return fired
+
+
 # KQL-intent evaluators, keyed by detection id. A detection without one is shown as
 # "production query only" rather than guessed at.
 EVALUATORS: dict[str, Evaluator] = {
@@ -248,6 +294,8 @@ EVALUATORS: dict[str, Evaluator] = {
     "det-anomalous-token": _anomalous_token,
     "det-devicecode": _device_code,
     "det-consent": _consent,
+    "det-mfa-reset-register": _mfa_reset_register,
+    "det-signin-after-reset": _signin_after_reset,
 }
 
 

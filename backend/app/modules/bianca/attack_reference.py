@@ -12,4 +12,5 @@ ATTACK_REFERENCE: dict[str, tuple[str, str]] = {
     "T1528": ("Steal Application Access Token", "credential-access"),
     "T1078.004": ("Valid Accounts: Cloud Accounts", "initial-access"),
     "T1114.002": ("Email Collection: Remote Email Collection", "collection"),
+    "T1098.005": ("Account Manipulation: Device Registration", "persistence"),
 }

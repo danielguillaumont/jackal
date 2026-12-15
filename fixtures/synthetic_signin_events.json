@@ -43,7 +43,32 @@
       "TimeGenerated": "2026-11-29T08:30:00Z", "UserPrincipalName": "callum.reeve@greyholdings.example",
       "IPAddress": "203.0.113.42", "AuthenticationProtocol": "ropc_or_browser",
       "AppDisplayName": "Microsoft Teams", "ResourceDisplayName": "Microsoft Teams"
-    }
+    },
+      {
+        "_label": "negative",
+        "TimeGenerated": "2026-11-29T08:05:00Z",
+        "UserPrincipalName": "theo.marchetti@greyholdings.example",
+        "IPAddress": "203.0.113.55",
+        "AuthenticationProtocol": "ropc_or_browser",
+        "ResultType": 0,
+        "AppDisplayName": "Microsoft Teams",
+        "ResourceDisplayName": "Microsoft Teams"
+      },
+      {
+        "_label": "positive",
+        "_detection_id": "det-signin-after-reset",
+        "TimeGenerated": "2026-11-29T14:12:00Z",
+        "UserPrincipalName": "theo.marchetti@greyholdings.example",
+        "IPAddress": "198.51.100.90",
+        "AuthenticationProtocol": "ropc_or_browser",
+        "ResultType": 0,
+        "AppDisplayName": "Microsoft Office",
+        "ResourceDisplayName": "Office 365 Exchange Online",
+        "DeviceDetail": {
+          "deviceId": "",
+          "isManaged": false
+        }
+      }
   ],
   "AADUserRiskEvents": [
     {
@@ -64,6 +89,62 @@
       "TimeGenerated": "2026-11-28T11:00:00Z", "OperationName": "Add service principal",
       "InitiatedBy": { "user": { "userPrincipalName": "it.admin@greyholdings.example" } },
       "TargetResources": [ { "displayName": "Approved HR App", "modifiedProperties": "User.Read" } ]
-    }
+    },
+      {
+        "_label": "positive",
+        "_detection_id": "det-mfa-reset-register",
+        "TimeGenerated": "2026-11-29T14:02:00Z",
+        "OperationName": "Reset user password",
+        "InitiatedBy": {
+          "user": {
+            "userPrincipalName": "servicedesk.agent@greyholdings.example",
+            "ipAddress": "203.0.113.10"
+          }
+        },
+        "TargetResources": [
+          {
+            "userPrincipalName": "theo.marchetti@greyholdings.example",
+            "displayName": "Theo Marchetti",
+            "modifiedProperties": "PasswordProfile"
+          }
+        ]
+      },
+      {
+        "_label": "positive",
+        "_detection_id": "det-mfa-reset-register",
+        "TimeGenerated": "2026-11-29T14:09:00Z",
+        "OperationName": "User registered security info",
+        "InitiatedBy": {
+          "user": {
+            "userPrincipalName": "theo.marchetti@greyholdings.example",
+            "ipAddress": "198.51.100.90"
+          }
+        },
+        "TargetResources": [
+          {
+            "userPrincipalName": "theo.marchetti@greyholdings.example",
+            "displayName": "Authenticator app",
+            "modifiedProperties": "Microsoft Authenticator (new device)"
+          }
+        ]
+      },
+      {
+        "_label": "negative",
+        "TimeGenerated": "2026-11-28T10:15:00Z",
+        "OperationName": "User registered security info",
+        "InitiatedBy": {
+          "user": {
+            "userPrincipalName": "callum.reeve@greyholdings.example",
+            "ipAddress": "203.0.113.42"
+          }
+        },
+        "TargetResources": [
+          {
+            "userPrincipalName": "callum.reeve@greyholdings.example",
+            "displayName": "Authenticator app",
+            "modifiedProperties": "Microsoft Authenticator (routine enrolment)"
+          }
+        ]
+      }
   ]
 }
