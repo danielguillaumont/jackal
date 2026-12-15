@@ -9,7 +9,7 @@
       "jackal_module": "approach",
       "detectability": "exposure-monitoring",
       "expected_telemetry": [
-        "Not visible in internal logs — collection happens on third-party and public sources",
+        "Not visible in internal logs \u2014 collection happens on third-party and public sources",
         "Breach / dark-web exposure monitoring for employee emails and identifiers",
         "Canary / honeytoken identities seeded into public data that alert when used"
       ],
@@ -32,14 +32,26 @@
         "title": "High-rate crawling of public org / people pages",
         "status": "experimental",
         "description": "Flags crude scraping of organisational and personnel pages, a common precursor to social-engineering target selection.",
-        "logsource": { "category": "webserver" },
+        "logsource": {
+          "category": "webserver"
+        },
         "detection": {
-          "selection": { "cs-uri-stem|contains": ["/team", "/people", "/leadership", "/about"] },
+          "selection": {
+            "cs-uri-stem|contains": [
+              "/team",
+              "/people",
+              "/leadership",
+              "/about"
+            ]
+          },
           "condition": "selection | count() by src_ip > 100",
           "timeframe": "1h"
         },
         "level": "medium",
-        "tags": ["attack.reconnaissance", "attack.t1591"]
+        "tags": [
+          "attack.reconnaissance",
+          "attack.t1591"
+        ]
       },
       "sigma_note": "Catches crude scraping only; distributed or low-and-slow recon will evade it.",
       "awareness_lesson": "Org charts, tech stack and vendor names are attacker fuel. Treat public org detail as intel the adversary already holds."
@@ -59,13 +71,21 @@
         "title": "Canary token callback from public document",
         "status": "experimental",
         "description": "A honeytoken seeded in a public document or repo was accessed, indicating active reconnaissance.",
-        "logsource": { "category": "webserver", "service": "canarytoken" },
+        "logsource": {
+          "category": "webserver",
+          "service": "canarytoken"
+        },
         "detection": {
-          "selection": { "token_type": "public_doc" },
+          "selection": {
+            "token_type": "public_doc"
+          },
           "condition": "selection"
         },
         "level": "high",
-        "tags": ["attack.reconnaissance", "attack.t1593"]
+        "tags": [
+          "attack.reconnaissance",
+          "attack.t1593"
+        ]
       },
       "sigma_note": null,
       "awareness_lesson": "Secrets and internal detail leak through public repos and cached pages. Scan for them, and seed canaries so misuse is noisy."
@@ -85,13 +105,21 @@
         "title": "First-seen look-alike sender domain",
         "status": "experimental",
         "description": "A sender domain closely resembling the brand is seen for the first time, consistent with persona/domain pre-staging.",
-        "logsource": { "product": "email_gateway" },
+        "logsource": {
+          "product": "email_gateway"
+        },
         "detection": {
-          "selection": { "sender_domain_similarity_to_brand|gte": 0.8, "sender_domain_first_seen": true },
+          "selection": {
+            "sender_domain_similarity_to_brand|gte": 0.8,
+            "sender_domain_first_seen": true
+          },
           "condition": "selection"
         },
         "level": "medium",
-        "tags": ["attack.resource_development", "attack.t1585"]
+        "tags": [
+          "attack.resource_development",
+          "attack.t1585"
+        ]
       },
       "sigma_note": "Similarity scoring is approximate; pair with newly-registered-domain feeds.",
       "awareness_lesson": "Adversaries pre-build personas and domains weeks ahead of an operation. Monitor for look-alikes before they are ever used."
@@ -111,14 +139,23 @@
         "title": "Display-name impersonation of VIP from external domain",
         "status": "experimental",
         "description": "Inbound mail whose display name matches a known VIP while the sender domain is outside the organisation.",
-        "logsource": { "product": "email_gateway" },
+        "logsource": {
+          "product": "email_gateway"
+        },
         "detection": {
-          "selection": { "display_name|contains": "{{vip_names}}" },
-          "filter": { "sender_domain|contains": "{{org_domains}}" },
+          "selection": {
+            "display_name|contains": "{{vip_names}}"
+          },
+          "filter": {
+            "sender_domain|contains": "{{org_domains}}"
+          },
           "condition": "selection and not filter"
         },
         "level": "high",
-        "tags": ["attack.defense_evasion", "attack.t1656"]
+        "tags": [
+          "attack.defense_evasion",
+          "attack.t1656"
+        ]
       },
       "sigma_note": "T1656 is used here at initial access even though ATT&CK files it under Defense Evasion.",
       "awareness_lesson": "A display name is not an identity. Verify any urgent request out-of-band on a channel you already trust."
@@ -135,7 +172,7 @@
         "URL detonation / attachment sandbox verdicts"
       ],
       "sigma_rule": null,
-      "sigma_note": "Umbrella technique — detect via the sub-techniques (.002 / .003 / .004) and T1598 below.",
+      "sigma_note": "Umbrella technique \u2014 detect via the sub-techniques (.002 / .003 / .004) and T1598 below.",
       "awareness_lesson": "Most intrusions still start with a message. A fast, blame-free report button is the single highest-value control."
     },
     {
@@ -153,13 +190,21 @@
         "title": "Click to newly-registered domain matching campaign landing",
         "status": "experimental",
         "description": "A user browsed to a very young domain whose path matches the simulated landing pattern.",
-        "logsource": { "category": "proxy" },
+        "logsource": {
+          "category": "proxy"
+        },
         "detection": {
-          "selection": { "dest_domain_age_days|lt": 30, "c-uri|contains": "{{landing_path}}" },
+          "selection": {
+            "dest_domain_age_days|lt": 30,
+            "c-uri|contains": "{{landing_path}}"
+          },
           "condition": "selection"
         },
         "level": "high",
-        "tags": ["attack.initial_access", "attack.t1566.002"]
+        "tags": [
+          "attack.initial_access",
+          "attack.t1566.002"
+        ]
       },
       "sigma_note": null,
       "awareness_lesson": "Hover before you click, check the domain, and when unsure report rather than open."
@@ -172,20 +217,29 @@
       "detectability": "out-of-band",
       "expected_telemetry": [
         "Collaboration-platform audit logs: an external message containing a link (Teams / Slack)",
-        "Limited visibility for SMS and personal social — rely on user reports",
+        "Limited visibility for SMS and personal social \u2014 rely on user reports",
         "Mobile threat defence / MDM where SMS is managed"
       ],
       "sigma_rule": {
         "title": "External chat message containing a link",
         "status": "experimental",
         "description": "An externally-originated collaboration-platform message carrying a URL.",
-        "logsource": { "product": "collaboration", "service": "teams" },
+        "logsource": {
+          "product": "collaboration",
+          "service": "teams"
+        },
         "detection": {
-          "selection": { "sender_type": "external", "message|contains": "http" },
+          "selection": {
+            "sender_type": "external",
+            "message|contains": "http"
+          },
           "condition": "selection"
         },
         "level": "low",
-        "tags": ["attack.initial_access", "attack.t1566.003"]
+        "tags": [
+          "attack.initial_access",
+          "attack.t1566.003"
+        ]
       },
       "sigma_note": "Platform-dependent and noisy; tune to your collaboration tooling.",
       "awareness_lesson": "Phishing also arrives by SMS, LinkedIn and chat. The same verify-and-report rules apply off email."
@@ -219,19 +273,29 @@
       "sigma_rule": {
         "title": "External email eliciting credentials or MFA with no payload",
         "status": "experimental",
-        "description": "Inbound external mail that asks for secrets but carries no link or attachment — classic information elicitation.",
-        "logsource": { "product": "email_gateway" },
+        "description": "Inbound external mail that asks for secrets but carries no link or attachment \u2014 classic information elicitation.",
+        "logsource": {
+          "product": "email_gateway"
+        },
         "detection": {
           "selection": {
             "sender_type": "external",
-            "body|contains": ["verify your password", "one-time code", "MFA code", "confirm your credentials"],
+            "body|contains": [
+              "verify your password",
+              "one-time code",
+              "MFA code",
+              "confirm your credentials"
+            ],
             "has_attachment": false,
             "has_url": false
           },
           "condition": "selection"
         },
         "level": "medium",
-        "tags": ["attack.reconnaissance", "attack.t1598"]
+        "tags": [
+          "attack.reconnaissance",
+          "attack.t1598"
+        ]
       },
       "sigma_note": null,
       "awareness_lesson": "Elicitation needs no link. Never confirm credentials, codes or internal details to an unverified contact."
@@ -291,6 +355,104 @@
       },
       "sigma_note": "Pair with a registry rule on RunMRU writes and enable PowerShell Constrained Language Mode plus script block logging. AppLocker or WDAC rules that stop mshta and script hosts outside their normal context remove most of the payload paths.",
       "awareness_lesson": "No real website, CAPTCHA or IT page ever asks you to press Win+R, paste something and press Enter. If a page tells you to run a command to 'verify' or 'fix' something, close it and report it."
+    },
+    {
+      "attack_id": "T1219",
+      "name": "Remote Access Software (RMM install)",
+      "tactic": "command-and-control",
+      "jackal_module": "norman",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Process creation: AnyDesk.exe, ScreenConnect.ClientService.exe / ScreenConnect.Client.exe, TeamViewer.exe, *.exe named like 'support'/'helpdesk' spawned shortly after a browser or mail client",
+        "Service install (event 7045) or new autorun for a remote-monitoring agent not on the IT allowlist",
+        "Network: outbound to RMM vendor infrastructure (AnyDesk relay, ScreenConnect instance host) from a workstation that has never used it",
+        "The inbound/outbound phone call and the lure page or email visited just before the download (TOAD precursor)"
+      ],
+      "sigma_rule": {
+        "title": "Remote-access tool launched just after browser or mail (callback / TOAD endgame)",
+        "status": "experimental",
+        "description": "A remote-monitoring-and-management binary started with a browser or mail client as its parent, the pattern of a victim talked through installing AnyDesk/ScreenConnect/TeamViewer on a scam call.",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows"
+        },
+        "detection": {
+          "selection_parent": {
+            "ParentImage|endswith": [
+              "\\chrome.exe",
+              "\\msedge.exe",
+              "\\firefox.exe",
+              "\\outlook.exe"
+            ]
+          },
+          "selection_rmm": {
+            "Image|endswith": [
+              "\\AnyDesk.exe",
+              "\\TeamViewer.exe",
+              "\\ScreenConnect.Client.exe",
+              "\\ScreenConnect.ClientService.exe",
+              "\\AteraAgent.exe"
+            ]
+          },
+          "condition": "selection_parent and selection_rmm"
+        },
+        "level": "high",
+        "tags": [
+          "attack.command_and_control",
+          "attack.t1219"
+        ]
+      },
+      "sigma_note": "Maintain an allowlist of the RMM tool your IT actually uses and alert on every other remote-access binary. Block consumer RMM downloads at the proxy. Pair with a rule on service-install event 7045 for unapproved agents.",
+      "awareness_lesson": "No real support desk will cold-call you and talk you through installing AnyDesk, TeamViewer or ScreenConnect to 'fix' a problem. If someone on a call asks you to install remote-control software, hang up and call IT on a number you already have."
+    },
+    {
+      "attack_id": "T1608.006",
+      "name": "SEO Poisoning / malvertising fake installer",
+      "tactic": "resource-development",
+      "jackal_module": "norman",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Out-of-band: the poisoned search result or sponsored ad and the typosquatted download domain are not in internal logs",
+        "Process creation: an installer run from a browser-download path (Downloads, %TEMP%) whose file name impersonates a known tool but whose signer is absent, invalid or unexpected",
+        "Proxy / DNS: download from a domain that mimics the vendor (lookalike or newly registered) rather than the vendor's real domain",
+        "Masquerading: a signed-looking setup that side-loads a DLL or spawns a script host after launch"
+      ],
+      "sigma_rule": {
+        "title": "Installer run from a browser-download folder with no valid signature",
+        "status": "experimental",
+        "description": "An executable named like a popular tool's installer, launched from a download or temp folder, that is unsigned or whose signature did not validate \u2014 the tail end of an SEO-poisoning or malvertising fake-installer lure.",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows"
+        },
+        "detection": {
+          "selection_path": {
+            "Image|contains": [
+              "\\Downloads\\",
+              "\\AppData\\Local\\Temp\\"
+            ]
+          },
+          "selection_name": {
+            "Image|endswith": [
+              "setup.exe",
+              "installer.exe",
+              "-install.exe",
+              "_setup.exe"
+            ]
+          },
+          "filter_signed": {
+            "SignatureStatus": "Valid"
+          },
+          "condition": "selection_path and selection_name and not filter_signed"
+        },
+        "level": "medium",
+        "tags": [
+          "attack.resource_development",
+          "attack.t1608.006"
+        ]
+      },
+      "sigma_note": "Prefer a managed software portal over web search for installers. Enforce WDAC/AppLocker publisher rules so only signed, known-publisher installers run. Alert on execution from Downloads/Temp of binaries masquerading as popular tools.",
+      "awareness_lesson": "The top search result or the sponsored ad for a download is not always the real one. Get software from the vendor's own domain or your IT software portal, never from a search ad, and be wary of a 'download' that arrives as setup.exe from an unfamiliar site."
     }
   ]
 }

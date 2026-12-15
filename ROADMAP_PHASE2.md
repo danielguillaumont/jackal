@@ -141,9 +141,10 @@ called out as **partial** or **missing** and are the Phase-2.1 build targets.
    Detection-Strategy object schema is not yet emitted.
 10. **ClickFix / malicious copy-paste detection content** — T1204.004. **built**: detection
     (RunMRU → powershell/mshta, 4104) + lure + `test_clickfix.py`.
-11. **Callback / TOAD + RMM-install scenario and detection** — T1566 / T1219 / T1598. **partial**:
-    the callback/TOAD drill and impersonation detections are built; **no RMM-install
-    (AnyDesk/ScreenConnect/TeamViewer) scenario or detection exists** — a Phase-2.1 target.
+11. **Callback / TOAD + RMM-install scenario and detection** — T1566 / T1219 / T1598. **built**:
+    the callback/TOAD drill and impersonation detections plus a new **T1219 RMM-install detection**
+    (AnyDesk/ScreenConnect/TeamViewer parented by a browser/mail client — the TOAD endgame) with
+    multi-backend Sigma.
 12. **System-prompt-leakage & unsafe-output-handling probes** — OWASP LLM07/LLM05. **partial**:
     LLM07 system-prompt-leakage probes are built; **LLM05 insecure-output-handling probes are
     missing** — a Phase-2.1 target.
@@ -154,7 +155,8 @@ called out as **partial** or **missing** and are the Phase-2.1 build targets.
     verifies the whole thing offline against a pinned key; the export records one audit event, so
     the receipt inside names its own export.
 14. **SEO-poisoning / malvertising fake-installer lure + detection** — T1608.006 / T1583.008.
-    **missing** — a Phase-2.1 target.
+    **built**: a **T1608.006 detection** for an unsigned installer run from a browser-download path
+    masquerading as a known tool, with multi-backend Sigma and an awareness lesson.
 15. **Self-defense in CI** — OWASP LLM06/LLM01; ATLAS. **built**: `mirage_regress.py --strict` fails
     the build if any probe expected to be held now bypasses the guardrail (the bundled demo agent;
     Jackal ships no production LLM surface of its own).
