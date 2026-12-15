@@ -49,7 +49,16 @@ HOOK_CATEGORIES = ("authority", "pretext", "social")
 RESERVED_SUFFIXES = (".example", ".test", ".invalid", ".localhost")
 RESERVED_DOMAINS = frozenset({"example.com", "example.net", "example.org"})
 CONTACT_KEYS = ("email", "domain", "website", "url")
-_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:/{2}")
+# Identifier extraction for the fiction gate: find every domain anywhere in the subject record —
+# in an email, a URL (with or without scheme), or a bare hostname — not only in the contact-keyed
+# fields. This closes the bypass where a real identity hid in a free-text attribute that contained
+# no "@" (SECURITY_REVIEW §3). The final label must be alphabetic, so documentation IPs
+# (203.0.113.0/24) and tokens like "v1.2" are not treated as domains.
+_EMAIL_DOMAIN = re.compile(r"[A-Za-z0-9._%+\-]+@([A-Za-z0-9.\-]+\.[A-Za-z]{2,})")
+# Host after a "//" (any scheme). Written without the three-character scheme separator so this
+# default-path file holds no network-URL literal (M9 no-network invariant).
+_URL_HOST = re.compile(r"/{2}([A-Za-z0-9.\-]+)")
+_BARE_HOST = re.compile(r"\b([A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})\b")
 
 SAFETY = {
     Channel.email: "Link resolves to the static training page; no form, no capture.",
@@ -59,14 +68,6 @@ SAFETY = {
 
 
 # --- fictional-only ---------------------------------------------------------------
-
-
-def _domain(value: str) -> str:
-    v = value.strip().lower()
-    if "@" in v:
-        v = v.rsplit("@", 1)[1]
-    v = _SCHEME.sub("", v)
-    return v.split("/", 1)[0].split(":", 1)[0].rstrip(".")
 
 
 def is_reserved_domain(domain: str) -> bool:
@@ -79,6 +80,7 @@ def is_reserved_domain(domain: str) -> bool:
 
 
 def contact_points(session: Session, target: Target) -> list[str]:
+    """The reserved contact identifiers shown as the fictional basis (display only)."""
     attrs = target.attributes_json or {}
     points = [str(attrs[k]) for k in CONTACT_KEYS if attrs.get(k)]
     points += [str(v) for k, v in attrs.items() if k not in CONTACT_KEYS and "@" in str(v)]
@@ -91,21 +93,47 @@ def contact_points(session: Session, target: Target) -> list[str]:
     return sorted(set(points))
 
 
+def _domains_in(text: str) -> set[str]:
+    s = str(text)
+    found = set(_EMAIL_DOMAIN.findall(s)) | set(_URL_HOST.findall(s))
+    # Remove emails and scheme-URLs, then scan the remainder for bare hostnames — so an email's
+    # dotted local part (e.g. "m.vasseur" in "m.vasseur@...") is never mistaken for a domain.
+    stripped = _URL_HOST.sub(" ", _EMAIL_DOMAIN.sub(" ", s))
+    found |= set(_BARE_HOST.findall(stripped))
+    return {d.lower().rstrip(".") for d in found}
+
+
+def record_domains(session: Session, target: Target) -> set[str]:
+    """Every domain found anywhere in the subject record — all attribute values and all collected
+    dossier values (not citations, which are provenance, not the subject's identifiers)."""
+    domains: set[str] = set()
+    for v in (target.attributes_json or {}).values():
+        domains |= _domains_in(v)
+    assert target.id is not None
+    for item in approach.dossier(session, target.id).items:
+        domains |= _domains_in(item.value)
+    return domains
+
+
 def fictional_check(session: Session, target: Target) -> tuple[list[str], str | None]:
-    """(reserved contact points, refusal message or None)."""
+    """(reserved contact points, refusal message or None).
+
+    Fiction is proven over the WHOLE record: every domain found in any attribute or dossier value
+    must be a reserved documentation domain, and at least one reserved contact point must exist.
+    """
     if target.kind != TargetKind.person:
         return [], f"Sniper mode plans against one person; '{target.name}' is a {target.kind.value}"
+    real = sorted(d for d in record_domains(session, target) if not is_reserved_domain(d))
+    if real:
+        return [], (
+            f"'{target.name}' has identifier(s) outside reserved documentation domains "
+            f"({', '.join(real[:5])}); Sniper mode targets fictional subjects only"
+        )
     points = contact_points(session, target)
     if not points:
         return [], (
             f"'{target.name}' has no contact point on a reserved documentation domain, so it "
             "cannot be shown to be fictional"
-        )
-    real = [p for p in points if not is_reserved_domain(_domain(p))]
-    if real:
-        return [], (
-            f"'{target.name}' has contact point(s) outside reserved documentation domains "
-            f"({', '.join(real)}); Sniper mode targets fictional subjects only"
         )
     return points, None
 

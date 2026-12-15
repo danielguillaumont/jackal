@@ -216,3 +216,31 @@ def test_ollama_backend_is_an_unimplemented_opt_in_stub(
         headers=users.headers("operator"),
     )
     assert r.status_code == 503 and "roadmap" in r.json()["detail"]
+
+
+# --- the fiction gate inspects the whole record, not only contact-keyed fields --------
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        {"email": "alias@example.com", "linkedin_url": "https://www.linkedin.com/in/realcfo"},
+        {"email": "alias@example.com", "handle": "pronet-real.com/in/realperson"},
+        {"email": "alias@example.com", "notes": "verify via corp site realcorp.co.uk"},
+    ],
+    ids=["linkedin-url", "bare-domain", "domain-in-free-text"],
+)
+def test_fiction_gate_catches_real_domains_in_free_text(
+    client: TestClient,
+    users: Users,
+    world: World,
+    clock: Clock,
+    attributes: dict[str, str],
+) -> None:
+    # A real identity hidden in a non-contact-keyed field with no "@" used to slip past the gate,
+    # which only scanned contact keys and "@"-values (SECURITY_REVIEW section 3).
+    tid = add_target(client, users, world, name="Hidden Real Subject", attributes=attributes)
+    sign_commission(client, users, world, clock, allowlist=[tid], channels=["osint", "email"])
+    r = _plan(client, users, tid)
+    assert r.status_code == 403, r.text
+    assert r.json()["detail"]["reason"] == "non_fictional_target"
