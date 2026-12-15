@@ -32,12 +32,13 @@ def _rendered(t: Any) -> dict[str, Any]:
 def test_every_catalog_rule_translates_or_says_why(t: Any) -> None:
     tr = translate.translate(_rendered(t))
     if "|" in str(t.sigma_rule.detection.get("condition", "")):
-        assert tr.kql is None and tr.note and "aggregation" in tr.note
+        assert tr.kql is None and tr.esql is None and tr.note and "aggregation" in tr.note
         return
     assert tr.kql and "| where " in tr.kql
     assert tr.splunk and tr.splunk.startswith("search ")
     assert tr.elastic
-    assert "{{" not in tr.kql + tr.splunk + tr.elastic
+    assert tr.esql and tr.esql.startswith("FROM ") and "\n| WHERE " in tr.esql
+    assert "{{" not in tr.kql + tr.splunk + tr.elastic + tr.esql
 
 
 @pytest.mark.parametrize("det", IDENTITY, ids=lambda d: d.id)
@@ -60,6 +61,8 @@ def test_clickfix_rule_maps_fields_per_backend() -> None:
     assert 'InitiatingProcessFolderPath endswith "\\\\explorer.exe"' in tr.kql
     assert "Sysmon/Operational" in tr.splunk and 'ParentImage="*\\\\explorer.exe"' in tr.splunk
     assert "process.parent.executable:*\\\\explorer.exe" in tr.elastic
+    assert tr.esql is not None and tr.esql.startswith("FROM logs-endpoint.events.process-*")
+    assert 'ENDS_WITH(process.parent.executable, "\\\\explorer.exe")' in tr.esql
     assert tr.note is None
 
 
@@ -68,6 +71,7 @@ def test_negation_and_lists() -> None:
     assert tr.kql is not None and "not(" in tr.kql and " or " in tr.kql
     assert tr.splunk is not None and "NOT " in tr.splunk
     assert tr.elastic is not None and "AND NOT " in tr.elastic
+    assert tr.esql is not None and "AND NOT (" in tr.esql
     assert tr.note and "placeholder" in tr.note
 
 
@@ -76,6 +80,7 @@ def test_numeric_modifier() -> None:
     assert tr.kql is not None and "dest_domain_age_days < 30" in tr.kql
     assert tr.splunk is not None and "dest_domain_age_days<30" in tr.splunk
     assert tr.elastic is not None and "dest_domain_age_days:<30" in tr.elastic
+    assert tr.esql is not None and "dest_domain_age_days < 30" in tr.esql
 
 
 @pytest.mark.parametrize(

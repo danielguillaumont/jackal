@@ -5,7 +5,8 @@ Elastic, so each rule is translated into:
 
 * **KQL** (Microsoft Sentinel / Defender),
 * **SPL** (Splunk),
-* **Lucene query string** (Elastic / OpenSearch).
+* **Lucene query string** (Elastic / OpenSearch),
+* **ES|QL** (Elastic's piped query language).
 
 Only the Sigma subset Jackal's catalog uses is supported: named selections (fields AND-ed, list
 values OR-ed), the `contains`, `startswith`, `endswith`, `lt`, `lte`, `gt`, `gte` modifiers, and
@@ -25,7 +26,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
-BACKENDS = ("kql", "splunk", "elastic")
+BACKENDS = ("kql", "splunk", "elastic", "esql")
 NUMERIC = {"lt": "<", "lte": "<=", "gt": ">", "gte": ">="}
 STRING_MODIFIERS = {"contains", "startswith", "endswith"}
 
@@ -61,6 +62,13 @@ ELASTIC_FIELDS = {
         "CommandLine": "process.command_line",
     },
     ("", "proxy"): {"c-uri": "url.original"},
+}
+# ES|QL targets the same ECS fields as Lucene (ELASTIC_FIELDS), but needs a FROM index pattern.
+ESQL_FROM = {
+    ("azure", "signinlogs"): "logs-azure.signinlogs-*",
+    ("azure", "auditlogs"): "logs-azure.auditlogs-*",
+    ("windows", "process_creation"): "logs-endpoint.events.process-*",
+    ("", "proxy"): "logs-network.proxy-*",
 }
 
 
@@ -316,6 +324,38 @@ def _render_lucene(node: Node, fields: dict[str, str]) -> str:
     return f"NOT {_render_lucene(node.item, fields)}"
 
 
+def _esql_str(v: Any) -> str:
+    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _render_esql(node: Node, fields: dict[str, str]) -> str:
+    if isinstance(node, Match):
+        f = fields.get(node.field, node.field)
+        parts = []
+        for v in node.values:
+            if node.modifier in NUMERIC:
+                parts.append(f"{f} {NUMERIC[node.modifier]} {v}")
+            elif isinstance(v, bool):
+                parts.append(f"{f} == {str(v).lower()}")
+            elif isinstance(v, (int, float)) and node.modifier is None:
+                parts.append(f"{f} == {v}")
+            elif node.modifier is None:
+                # ES|QL == is case-sensitive; TO_LOWER mirrors the case-insensitive Sigma match.
+                parts.append(f"TO_LOWER({f}) == {_esql_str(str(v).lower())}")
+            elif node.modifier == "contains":
+                parts.append(f"{f} LIKE {_esql_str('*' + str(v) + '*')}")
+            elif node.modifier == "startswith":
+                parts.append(f"STARTS_WITH({f}, {_esql_str(v)})")
+            else:  # endswith
+                parts.append(f"ENDS_WITH({f}, {_esql_str(v)})")
+        return parts[0] if len(parts) == 1 else "(" + " OR ".join(parts) + ")"
+    if isinstance(node, And):
+        return "(" + " AND ".join(_render_esql(i, fields) for i in node.items) + ")"
+    if isinstance(node, Or):
+        return "(" + " OR ".join(_render_esql(i, fields) for i in node.items) + ")"
+    return f"NOT ({_render_esql(node.item, fields)})"
+
+
 def _strip_outer(expr: str) -> str:
     """Drop one redundant pair of outer parentheses for readability."""
     if not (expr.startswith("(") and expr.endswith(")")):
@@ -333,6 +373,7 @@ class Translations(BaseModel):
     kql: str | None = None
     splunk: str | None = None
     elastic: str | None = None
+    esql: str | None = None
     note: str | None = None  # why a rule could not be translated, or what to map
 
 
@@ -347,12 +388,16 @@ def translate(rule: dict[str, Any]) -> Translations:
     kql_where = _strip_outer(_render_kql(tree, kql_fields))
     source = _lookup(SPLUNK_SOURCES, key)
     spl = _strip_outer(_render_spl(tree))
-    lucene = _strip_outer(_render_lucene(tree, _lookup(ELASTIC_FIELDS, key) or {}))
+    ecs_fields = _lookup(ELASTIC_FIELDS, key) or {}
+    lucene = _strip_outer(_render_lucene(tree, ecs_fields))
+    esql_from = _lookup(ESQL_FROM, key)
+    esql_where = _strip_outer(_render_esql(tree, ecs_fields))
     placeholders = [name for name, found in (("KQL", table), ("SPL", source)) if found is None]
     return Translations(
         kql=f"{table or '<YourTable>'}\n| where {kql_where}",
         splunk=f"search {source or 'index=<your_index>'} {spl}",
         elastic=lucene,
+        esql=f"FROM {esql_from or 'logs-*'}\n| WHERE {esql_where}",
         note=(
             f"No standard {' or '.join(placeholders)} source for this logsource: replace the "
             "placeholder with yours. Field names are Sigma's; map them to your schema."

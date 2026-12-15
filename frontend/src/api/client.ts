@@ -97,6 +97,7 @@ export interface Translations {
   kql: string | null;
   splunk: string | null;
   elastic: string | null;
+  esql: string | null;
   note: string | null;
 }
 

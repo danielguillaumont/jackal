@@ -3,8 +3,14 @@
 import { useState } from "react";
 import type { Translations } from "../api/client";
 
-type Tab = "sigma" | "kql" | "splunk" | "elastic";
-const LABELS: Record<Tab, string> = { sigma: "Sigma", kql: "KQL", splunk: "SPL", elastic: "Elastic" };
+type Tab = "sigma" | "kql" | "splunk" | "elastic" | "esql";
+const LABELS: Record<Tab, string> = {
+  sigma: "Sigma",
+  kql: "KQL",
+  splunk: "SPL",
+  elastic: "Elastic",
+  esql: "ES|QL",
+};
 
 export default function QueryTabs({
   sigma,
@@ -16,7 +22,10 @@ export default function QueryTabs({
   size?: string;
 }) {
   const [tab, setTab] = useState<Tab>("sigma");
-  const tabs: Tab[] = ["sigma", ...(translations?.kql ? (["kql", "splunk", "elastic"] as Tab[]) : [])];
+  const tabs: Tab[] = [
+    "sigma",
+    ...(translations?.kql ? (["kql", "splunk", "elastic", "esql"] as Tab[]) : []),
+  ];
   const text = tab === "sigma" ? sigma : (translations?.[tab] ?? "");
   return (
     <div className="mt-1">
