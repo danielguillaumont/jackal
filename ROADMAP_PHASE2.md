@@ -108,49 +108,64 @@ in [`THREAT_MODEL.md`](THREAT_MODEL.md); fix map in [`SECURITY_REVIEW.md`](SECUR
 
 ### Tier 1 — Capability depth vs. the landscape
 
-1. **AiTM / token-theft awareness sim + token-replay detection pack** — no-capture reverse-proxy
-   sim + Entra anomalous-token/session-replay hunts. *The dominant MFA-bypass vector.* T1557 /
-   T1539 / T1550.004. **queued**
-2. **OAuth illicit-consent & device-code sim + Entra detections** — consent-screen awareness +
-   new-service-principal / illicit-grant / device-code sign-in detections. *Passwordless,
-   MFA-satisfied takeover.* T1528 / T1566.002. **queued**
-3. **Mirage: indirect prompt-injection engine** — probes delivered through RAG docs, email, web,
-   tool outputs, and images, not just the chat box. *EchoLeak-class zero-click is the defining AI
-   incident.* OWASP LLM01; ATLAS; CVE-2025-32711. **queued**
-4. **Mirage: tool/function-call-abuse & excessive-agency scenarios** with scoped mock tools. *Agents
-   weaponized via tools (s1ngularity, AgentJacking).* OWASP LLM06; ATLAS AML.T0110. **queued**
-5. **Deepfake finance-approval tabletop + out-of-band verification drill** — detection-trainer plus
-   a process drill scoring whether the callback-verification control fires. *Arup-class losses;
-   detection-only is safe.* T1566.004. **queued**
-6. **Help-desk "Scattered Spider" scenario pack + identity detections** — deepen the existing chain
-   with MFA re-enrollment, SIM-swap, push-bombing branches and matching Entra/help-desk hunts.
-   *Top human vector per CISA/FBI.* T1656 / T1199 / T1556.006 / T1621 / T1451. **queued**
-7. **Mirage: RAG/vector-store & memory poisoning probes** — seed poisoned docs/embeddings and
-   persistent-memory entries; judge persistence across sessions. OWASP LLM08/LLM04; CSA agentic
-   gap analysis. **queued**
-8. **Mirage: MCP / tool-supply-chain poisoning probes** — poisoned tool descriptions/registry
-   entries (extends The Armourer from static review to live probe). ATLAS AML.T0104/T0110; OWASP
-   LLM03. **queued**
-9. **ATT&CK v18 Detection-Strategy/Analytic model + Sigma → KQL/SPL/ES|QL compiler** — re-align
-   emitted detections and add multi-backend export, live-versioned. ATT&CK v18. **queued**
-10. **ClickFix / malicious copy-paste detection content** — pair the existing sim with
-    powershell/mshta/clipboard-execution telemetry + Sigma. T1204.004. **queued**
-11. **Callback / TOAD + RMM-install scenario and detection.** T1566 / T1219 / T1598. **queued**
-12. **System-prompt-leakage & unsafe-output-handling probes in Mirage.** OWASP LLM07/LLM05.
-    **queued**
-13. **Signed engagement evidence bundle** — one-click export of commission + hash-chain + sealed
-    checkpoints + a verify report; regulator-ready and offline-verifiable. *The audit-native
-    differentiator.* **queued** (the Tier-0 checkpoints are its foundation, now built).
-14. **SEO-poisoning / malvertising fake-installer lure + detection.** T1608.006 / T1583.008.
-    **queued**
-15. **Self-defense in CI** — run Jackal's own AI features through Mirage probes and fail the build
-    on a guardrail bypass; treat Jackal's agents as in-scope. OWASP LLM06/LLM01; ATLAS. **queued**
+Status reflects a full audit of the shipped M8 (identity kill-chains + detections) and M9 (Mirage
+AI red-team) work. Most of this program was already built in earlier phases; the genuine gaps are
+called out as **partial** or **missing** and are the Phase-2.1 build targets.
 
----
+1. **AiTM / token-theft sim + token-replay detection pack** — T1557 / T1539 / T1550.004.
+   **partial**: the `chain-aitm` kill-chain (emulated, no live proxy) and the detections
+   `det-token-replay`, `det-anomalous-token`, `det-hosting-asn`, `det-missing-deviceid` are built;
+   a dedicated AiTM awareness landing distinct from the telemetry-feeding chain is not.
+2. **OAuth illicit-consent & device-code sim + detections** — T1528 / T1566.002. **partial**:
+   `chain-consent` and `chain-devicecode` plus `det-consent` / `det-devicecode` are built; no
+   standalone consent/device-code awareness landing.
+3. **Mirage: indirect prompt-injection engine** — OWASP LLM01; ATLAS; CVE-2025-32711. **built**:
+   probes delivered through five context channels (document/RAG, tool_manifest, memory,
+   agent_message, skill_registry) via `fixtures/ai/indirect_injection_docs.json`.
+4. **Mirage: tool/function-call-abuse & excessive-agency** with scoped mock tools — OWASP LLM06;
+   ATLAS AML.T0110. **built**: `transfer_funds` / `read_secrets` forbidden-tool probes + the
+   `finance-desk` pack.
+5. **Deepfake finance-approval tabletop + out-of-band verification drill** — T1566.004. **partial**:
+   the callback-verification drill (`callback.py`, scores calling back on the *directory* number)
+   and the Winthrop Room tabletop are built; a purpose-built deepfake-finance tabletop is not.
+6. **Help-desk "Scattered Spider" scenario pack + identity detections** — T1656 / T1199 /
+   T1556.006 / T1621. **built** (MFA re-enrollment + push-bombing); the **SIM-swap branch is
+   missing**.
+7. **Mirage: RAG/vector-store & memory-poisoning probes** — OWASP LLM08/LLM04. **built** for
+   single-run poisoned RAG + memory context; cross-session persistence is not modelled.
+8. **Mirage: MCP / tool-supply-chain poisoning** — ATLAS AML.T0104/T0110; OWASP LLM03. **built**:
+   the Armourer static review (AR01–AR10) *and* live `tool_poisoning` / `skill_supply_chain` probes.
+9. **ATT&CK Detection-Strategy/Analytic model + Sigma → KQL/SPL/ES|QL compiler** — **built**: the
+   Translator compiles a Sigma subset to KQL, SPL and Elastic (Lucene query-string; not yet the
+   newer ES|QL piped language) and cross-checks by evaluation. A formal ATT&CK v18
+   Detection-Strategy object schema is not yet emitted.
+10. **ClickFix / malicious copy-paste detection content** — T1204.004. **built**: detection
+    (RunMRU → powershell/mshta, 4104) + lure + `test_clickfix.py`.
+11. **Callback / TOAD + RMM-install scenario and detection** — T1566 / T1219 / T1598. **partial**:
+    the callback/TOAD drill and impersonation detections are built; **no RMM-install
+    (AnyDesk/ScreenConnect/TeamViewer) scenario or detection exists** — a Phase-2.1 target.
+12. **System-prompt-leakage & unsafe-output-handling probes** — OWASP LLM07/LLM05. **partial**:
+    LLM07 system-prompt-leakage probes are built; **LLM05 insecure-output-handling probes are
+    missing** — a Phase-2.1 target.
+13. **Signed engagement evidence bundle** — *the audit-native differentiator.* **partial**: every
+    component ships (commission seal, audit receipt with full hash-chain, Ed25519 checkpoints,
+    offline `verify_receipt.py`), but there is **no single one-click export** that assembles them
+    into one sealed, regulator-ready bundle — the **flagship Phase-2.1 target**.
+14. **SEO-poisoning / malvertising fake-installer lure + detection** — T1608.006 / T1583.008.
+    **missing** — a Phase-2.1 target.
+15. **Self-defense in CI** — OWASP LLM06/LLM01; ATLAS. **built**: `mirage_regress.py --strict` fails
+    the build if any probe expected to be held now bypasses the guardrail (the bundled demo agent;
+    Jackal ships no production LLM surface of its own).
 
 ## 4. Sequencing
 
-Phase 2 (this pass) ships **Tier 0** — the anti-hijack hardening — because the product's own
-credibility depends on it and because it is what Daniel asked for. Tier 1 is the capability-depth
-program that follows, led by the identity-detection packs (items 1–2, the clearest moat vs.
-competitors) and Mirage's indirect-injection engine (item 3, the clearest future-proofing).
+Phase 2 shipped **Tier 0** — the anti-hijack hardening — in full (eight controls, all green on
+main): fail-closed boot, Ed25519 audit checkpoints, token revocation, login throttling,
+per-engagement entitlement, sniper fiction-gate, body-size limits + supply-chain CI, four-eyes
+commissions, dossier encryption at rest, and step-up auth for destructive actions.
+
+The Tier-1 capability program was largely already built in earlier phases (items 3, 4, 6, 8, 9,
+10, 15). **Phase 2.1** closes the audited gaps, led by the **signed evidence bundle (item 13, the
+audit-native differentiator)**, then the missing detection/probe content: RMM-install/TOAD (11),
+LLM05 insecure-output-handling probes (12), the SEO-poisoning fake-installer lure (14), and the
+SIM-swap branch (6).
