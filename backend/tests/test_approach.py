@@ -156,7 +156,7 @@ def test_mock_connector_through_the_api(
             "valid_from": (clock.now - timedelta(hours=1)).isoformat(),
             "valid_to": (clock.now + timedelta(days=1)).isoformat(),
         },
-        headers=lead,
+        headers=users.headers("operator"),
     ).json()
     client.post(f"/commissions/{c['id']}/sign", headers=lead)
     body = collect(client, users, t["id"]).json()

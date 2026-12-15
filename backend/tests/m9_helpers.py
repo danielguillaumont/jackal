@@ -37,7 +37,7 @@ def sign_commission(
     allowlist: list[int],
     channels: list[str],
 ) -> int:
-    lead = users.headers("lead")
+    # Operator drafts, lead signs: four-eyes forbids one account doing both.
     c = client.post(
         f"/engagements/{world.engagement_id}/commissions",
         json={
@@ -48,9 +48,9 @@ def sign_commission(
             "valid_from": (clock.now - timedelta(hours=1)).isoformat(),
             "valid_to": (clock.now + timedelta(days=7)).isoformat(),
         },
-        headers=lead,
+        headers=users.headers("operator"),
     ).json()
-    r = client.post(f"/commissions/{c['id']}/sign", headers=lead)
+    r = client.post(f"/commissions/{c['id']}/sign", headers=users.headers("lead"))
     assert r.status_code == 200, r.text
     return int(c["id"])
 

@@ -147,6 +147,8 @@ def build_world(
         json={"name": "Out Of Scope", "org": "Vendor Ltd"},
         headers=lead,
     ).json()
+    # The operator drafts; the lead signs. Separation of duties (four-eyes) forbids the same
+    # account doing both, so the shared fixture drafts as a different member than it signs.
     c = client.post(
         f"/engagements/{e['id']}/commissions",
         json={
@@ -157,7 +159,7 @@ def build_world(
             "valid_from": (clock.now - timedelta(hours=1)).isoformat(),
             "valid_to": (clock.now + timedelta(days=7)).isoformat(),
         },
-        headers=lead,
+        headers=users.headers("operator"),
     ).json()
     if sign:
         r = client.post(f"/commissions/{c['id']}/sign", headers=lead)

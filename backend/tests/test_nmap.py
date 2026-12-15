@@ -94,7 +94,7 @@ def test_collect_enriches_the_org_attack_surface(
             "valid_from": (clock.now - timedelta(hours=1)).isoformat(),
             "valid_to": (clock.now + timedelta(days=1)).isoformat(),
         },
-        headers=lead,
+        headers=users.headers("operator"),
     ).json()
     client.post(f"/commissions/{c['id']}/sign", headers=lead)
 

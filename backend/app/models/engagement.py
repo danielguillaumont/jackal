@@ -27,6 +27,7 @@ class Commission(SQLModel, table=True):
     channels_json: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
     valid_from: datetime
     valid_to: datetime
+    drafted_by: int | None = Field(default=None, foreign_key="user.id")
     signed_by: int | None = Field(default=None, foreign_key="user.id")
     signed_at: datetime | None = None
     signature_hash: str | None = None

@@ -101,7 +101,7 @@ in [`THREAT_MODEL.md`](THREAT_MODEL.md); fix map in [`SECURITY_REVIEW.md`](SECUR
 | Sniper fiction-gate hardening (scan the whole record + dossier, reserved-domains-only) | **built** |
 | Request body-size limit + capped audit log (full per-endpoint pagination queued) | **built** |
 | CI supply-chain: `pip-audit`, `npm audit`, CodeQL, gitleaks, Dependabot, backend constraints | **built** |
-| Four-eyes commission signing (`drafted_by`, signer≠drafter); sign status/kill fields | queued |
+| Four-eyes commission signing (`drafted_by`, signer≠drafter), self-sign attempt audited | **built** |
 | Audit `POST /armourer/review`; CORS guard; scrub seed stdout; field-level dossier encryption | queued |
 | Seal key in KMS/HSM + external witness for checkpoints; step-up auth for destructive actions | queued |
 

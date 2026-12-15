@@ -18,6 +18,7 @@ def signing_payload(c: Commission) -> dict[str, Any]:
         "engagement_id": c.engagement_id,
         "scope": c.scope_json,
         "roe": c.roe_text,
+        "drafted_by": c.drafted_by,
         "allowlist": sorted(c.allowlist_json),
         "channels": sorted(c.channels_json),
         "valid_from": c.valid_from.isoformat(),

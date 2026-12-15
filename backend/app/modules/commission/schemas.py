@@ -95,6 +95,8 @@ class CommissionRead(BaseModel):
     channels: list[Channel]
     valid_from: UTCDatetime
     valid_to: UTCDatetime
+    drafted_by: int | None
+    drafted_by_name: str | None
     signed_by: int | None
     signed_by_name: str | None
     signed_at: UTCDatetime | None

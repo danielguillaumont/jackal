@@ -163,6 +163,8 @@ export interface Commission {
   channels: Channel[];
   valid_from: string;
   valid_to: string;
+  drafted_by: number | null;
+  drafted_by_name: string | null;
   signed_by: number | null;
   signed_by_name: string | null;
   signed_at: string | null;

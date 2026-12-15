@@ -263,9 +263,12 @@ def add_target(session: Session, actor: User, engagement_id: int, data: TargetCr
 def to_commission_read(session: Session, c: Commission) -> CommissionRead:
     assert c.id is not None
     signer = session.get(User, c.signed_by) if c.signed_by else None
+    drafter = session.get(User, c.drafted_by) if c.drafted_by else None
     return CommissionRead(
         id=c.id,
         engagement_id=c.engagement_id,
+        drafted_by=c.drafted_by,
+        drafted_by_name=(drafter.display_name or drafter.email) if drafter else None,
         scope=c.scope_json,
         roe_text=c.roe_text,
         allowlist=c.allowlist_json,
@@ -316,6 +319,7 @@ def draft_commission(
         )
     c = Commission(
         engagement_id=engagement_id,
+        drafted_by=actor.id,
         scope_json=data.scope,
         roe_text=data.roe_text,
         allowlist_json=sorted(set(data.allowlist)),
@@ -348,6 +352,20 @@ def sign_commission(session: Session, actor: User, commission_id: int) -> Commis
     c = get_commission(session, commission_id)
     if c.status != CommissionStatus.draft:
         raise _conflict("commission_not_draft")
+    # Four-eyes / separation of duties: whoever signs must not be whoever drafted. A single
+    # compromised account therefore cannot both author and authorize an operation. The attempt
+    # is itself audited (THREAT_MODEL: insider / single-account takeover).
+    if c.drafted_by is not None and actor.id == c.drafted_by:
+        audit.record(
+            session,
+            engagement_id=c.engagement_id,
+            actor_id=actor.id,
+            module=MODULE,
+            action="commission.sign_refused",
+            payload={"commission_id": c.id, "reason": "four_eyes_required"},
+        )
+        session.commit()
+        raise _conflict("four_eyes_required")
     c.signed_by = actor.id
     c.signed_at = utcnow()
     c.signature_hash = signing.sign(c, get_settings().signing_key)

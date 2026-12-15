@@ -118,3 +118,63 @@ def test_window_must_be_ordered(
         headers=users.headers("lead"),
     )
     assert r.status_code == 422
+
+
+def _draft(client: TestClient, world: World, clock: Clock, headers: dict[str, str]) -> int:
+    r = client.post(
+        f"/engagements/{world.engagement_id}/commissions",
+        json={
+            "roe_text": "x",
+            "allowlist": [world.in_scope_id],
+            "channels": ["sms"],
+            "valid_from": clock.now.isoformat(),
+            "valid_to": (clock.now + timedelta(days=1)).isoformat(),
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    return int(r.json()["id"])
+
+
+def test_four_eyes_lead_cannot_sign_own_draft(
+    client: TestClient, users: Users, world: World, clock: Clock
+) -> None:
+    """A lead who drafts a commission cannot also sign it — separation of duties."""
+    lead = users.headers("lead")
+    cid = _draft(client, world, clock, lead)
+    r = client.post(f"/commissions/{cid}/sign", headers=lead)
+    assert r.status_code == 409
+    assert r.json()["detail"] == "four_eyes_required"
+    # Still a draft; no signature was applied.
+    got = client.get(f"/commissions/{cid}", headers=lead).json()
+    assert got["status"] == "draft"
+    assert got["signed_by"] is None
+
+
+def test_four_eyes_refusal_is_audited(
+    client: TestClient, users: Users, world: World, clock: Clock
+) -> None:
+    lead = users.headers("lead")
+    cid = _draft(client, world, clock, lead)
+    client.post(f"/commissions/{cid}/sign", headers=lead)
+    log = client.get(
+        f"/engagements/{world.engagement_id}/audit", headers=users.headers("observer")
+    ).json()
+    refusals = [e for e in log if e["action"] == "commission.sign_refused"]
+    assert refusals, "the self-sign attempt should be audited"
+    assert refusals[-1]["payload"]["reason"] == "four_eyes_required"
+
+
+def test_four_eyes_second_lead_can_sign(
+    client: TestClient, users: Users, world: World, clock: Clock
+) -> None:
+    """Operator drafts, a lead signs — the normal two-person path succeeds."""
+    cid = _draft(client, world, clock, users.headers("operator"))
+    r = client.post(f"/commissions/{cid}/sign", headers=users.headers("lead"))
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "active"
+    assert body["signature_valid"] is True
+    assert body["drafted_by_name"] == "Operator"
+    assert body["signed_by_name"] == "Lead"
+    assert body["drafted_by"] != body["signed_by"]
