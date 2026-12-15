@@ -212,7 +212,7 @@ test stays green.
 | 2 | Cross-engagement IDOR | Engagement membership + per-engagement entitlement checks | **built** |
 | 3 | Operator-controlled fiction gate | Scan *all* record values + dossier; reserved-domain-only; deny real domains | **built** |
 | 4 | Un-audited supply chain | `pip-audit` + `npm audit` + CodeQL + gitleaks + Dependabot + backend constraints | **built** |
-| 5 | No DoS limits | Pagination caps + request body-size limit | **built** |
+| 5 | No DoS limits | Request body-size limit + capped audit log (full per-endpoint pagination queued) | **built** |
 | 6 | Misc (armourer audit, CORS guard, seed) | hardening pass | roadmap |
 | 7 | Landscape feature gaps | Mirage indirect-injection, identity detections, evidence bundle, ATT&CK v18 | roadmap |
 

@@ -99,7 +99,7 @@ in [`THREAT_MODEL.md`](THREAT_MODEL.md); fix map in [`SECURITY_REVIEW.md`](SECUR
 | Login rate-limit / failed-attempt lockout | **built** |
 | Engagement membership + per-engagement entitlement (close the cross-client IDOR) | **built** |
 | Sniper fiction-gate hardening (scan the whole record + dossier, reserved-domains-only) | **built** |
-| Pagination caps + request body-size limit | **built** |
+| Request body-size limit + capped audit log (full per-endpoint pagination queued) | **built** |
 | CI supply-chain: `pip-audit`, `npm audit`, CodeQL, gitleaks, Dependabot, backend constraints | **built** |
 | Four-eyes commission signing (`drafted_by`, signer≠drafter); sign status/kill fields | queued |
 | Audit `POST /armourer/review`; CORS guard; scrub seed stdout; field-level dossier encryption | queued |

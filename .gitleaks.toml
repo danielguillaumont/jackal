@@ -1,0 +1,22 @@
+# Gitleaks config: keep the full default ruleset, but allowlist Jackal's known, intentional
+# non-secrets so the secret scan fails only on a REAL leak. Everything allowlisted here is a
+# placeholder or test fixture that ships on purpose (and is itself guarded by the fail-closed
+# boot check in app/core/boot.py, which refuses to start on these dev defaults in production).
+
+title = "Jackal gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Demo/test placeholders and fixtures — not real credentials"
+paths = [
+  '''\.env\.example$''',          # placeholder env with change-me values
+  '''backend/tests/.*''',         # unit-test constants (canary passphrases, test seeds)
+  '''fixtures/.*''',              # synthetic offline demo data
+  '''scripts/seed\.py$''',        # seeds the offline demo with a printed demo password
+  '''backend/constraints\.txt$''', # pinned dependency versions
+]
+regexes = [
+  '''dev-only-[A-Za-z0-9-]+''',   # the published dev-default JWT/signing keys (boot-guarded)
+]
