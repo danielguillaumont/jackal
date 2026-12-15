@@ -32,7 +32,7 @@ The design choice that defines it: Jackal orchestrates, simulates, and **detects
 
 | Module | What it does |
 | --- | --- |
-| **The Commission** | Authorization spine — signed scope, rules of engagement, target allowlist, time window, kill-switch, and a hash-chained audit log you can verify. Nothing runs without it. |
+| **The Commission** | Authorization spine — signed scope, rules of engagement, target allowlist, time window, kill-switch, and a hash-chained audit log you can verify. **The Seal** issues Ed25519-sealed audit receipts and commission seals that a client verifies offline with `scripts/verify_receipt.py` and Jackal's public key. Nothing runs without it. |
 | **The Approach** | OSINT / recon orchestration into a sourced, confidence-scored dossier with a retention clock and a human-attack-surface score, plus an Nmap connector (synthetic scan) that maps the org's exposed services. Offline by default. |
 | **The Sniper** | Single-target precision mode: one fictional, commissioned subject's dossier, simulations, emulated chains and refusals fused into a timeline, then a benign multi-channel plan. It plans; it never sends. |
 | **The Legend** | Fictional-persona lifecycle — invented identities only, a writing-style consistency linter, good-cop/bad-cop pairing, and clean retirement. |
@@ -96,7 +96,9 @@ make demo        # build, boot API + UI, migrate, and seed the fictional "Grey H
 
 Runs fully offline — no external network calls, no real targets. Copy `.env.example` to `.env` to change
 settings; the built-in JWT and commission-signing secrets are dev-only placeholders, so set
-`JACKAL_JWT_SECRET` and `JACKAL_SIGNING_KEY` for anything beyond a local demo.
+`JACKAL_JWT_SECRET` and `JACKAL_SIGNING_KEY` for anything beyond a local demo. Set `JACKAL_SEAL_KEY` (base64 of a
+32-byte Ed25519 seed, e.g. `python -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"`) so seals
+are made with your own key; without it every seal is marked `dev_key: true`.
 
 | Make target | What it does |
 | --- | --- |

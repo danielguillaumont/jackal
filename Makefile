@@ -4,7 +4,7 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo up seed down reset logs test lint mirage-regress
+.PHONY: demo up seed down reset logs test lint mirage-regress verify-receipt
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
@@ -31,6 +31,9 @@ test:  ## Backend tests + frontend type-check/build
 
 mirage-regress:  ## Re-run every Mirage probe offline; fail if a held guardrail now bypasses
 	python scripts/mirage_regress.py --strict
+
+verify-receipt:  ## Verify a sealed audit receipt or commission seal offline: make verify-receipt FILE=receipt.json
+	python scripts/verify_receipt.py $(FILE) $(if $(KEY),--public-key $(KEY))
 
 lint:
 	cd backend && ruff check . && black --check . && mypy app

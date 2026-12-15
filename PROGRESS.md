@@ -286,3 +286,15 @@
 - The Debrief gains section 9, the purple-team scorecard; later sections move down by one.
 - Bianca shows the scorecard, a recording form and the latest entries.
 - Tests: rates, gaps, latest-outcome rule, audit chain, validation, roles, 404, and the Debrief section.
+
+## 2026-12-15 — The Seal (Ed25519 receipts, offline verification)
+- `core/seal.py` signs canonical JSON with Ed25519 (`cryptography`, the one new dependency: the stdlib has no
+  Ed25519). The key comes from `JACKAL_SEAL_KEY`; without it a dev key is derived and every seal says `dev_key: true`.
+- `GET /seal/public-key`, `GET /engagements/{id}/audit/receipt` (every event's hash inputs, not payloads, plus chain
+  summary, sealed) and `GET /commissions/{id}/seal` (the signed commission's authorizing content, sealed; 409 for
+  drafts). Issuing either is audited, so the next receipt includes the issuance.
+- `scripts/verify_receipt.py` needs no Jackal code: it checks the seal against a pinned key and recomputes the chain
+  from genesis. `make verify-receipt FILE=...`.
+- UI: "Sealed receipt" on the audit card, "Download Ed25519 seal" on a signed commission.
+- Tests: offline verification with a pinned key, tampered/dropped events, wrong key, scope widening, issuance chained,
+  draft 409, 401s, bad key config. OIDC sign-in stays on the roadmap.

@@ -1053,4 +1053,8 @@ export const api = {
 
   audit: (eid: number) => get<AuditEvent[]>(`/engagements/${eid}/audit`),
   verifyChain: (eid: number) => get<ChainReport>(`/engagements/${eid}/audit/verify`),
+  downloadAuditReceipt: (eid: number) =>
+    download(`/engagements/${eid}/audit/receipt`, `jackal-engagement-${eid}-audit-receipt.json`),
+  downloadCommissionSeal: (cid: number) =>
+    download(`/commissions/${cid}/seal`, `jackal-commission-${cid}-seal.json`),
 };

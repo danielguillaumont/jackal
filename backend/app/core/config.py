@@ -26,6 +26,8 @@ class Settings:
     signing_key: str = field(
         default_factory=lambda: _env("JACKAL_SIGNING_KEY", "dev-only-commission-signing-key")
     )
+    # The Seal: base64 of a 32-byte Ed25519 seed. Unset means a dev key derived from signing_key.
+    seal_key: str = field(default_factory=lambda: _env("JACKAL_SEAL_KEY", ""))
     jwt_ttl_minutes: int = field(default_factory=lambda: int(_env("JACKAL_JWT_TTL_MINUTES", "480")))
     fixtures_dir: Path = field(
         default_factory=lambda: Path(_env("JACKAL_FIXTURES_DIR", str(REPO_ROOT / "fixtures")))

@@ -59,6 +59,18 @@ export default function AuditLog({
           <Button variant="ghost" onClick={verify}>
             Verify chain
           </Button>
+          <Button
+            variant="ghost"
+            title="Ed25519-sealed copy of the chain. Check it offline with scripts/verify_receipt.py."
+            onClick={() =>
+              api
+                .downloadAuditReceipt(engagementId)
+                .then(load)
+                .catch(setError)
+            }
+          >
+            Sealed receipt
+          </Button>
         </>
       }
     >

@@ -121,6 +121,15 @@ function CommissionCard({
             <p className="font-mono text-xs text-paper-500" title={c.signature_hash ?? ""}>
               HMAC-SHA256 {short(c.signature_hash, 24)}
             </p>
+            {c.status !== "draft" && (
+              <button
+                className="mt-1 text-xs text-brass-400 underline-offset-2 hover:underline"
+                title="The commission under Jackal's Ed25519 seal, verifiable offline with scripts/verify_receipt.py"
+                onClick={() => api.downloadCommissionSeal(c.id).catch(setError)}
+              >
+                Download Ed25519 seal
+              </button>
+            )}
           </div>
         </div>
       </div>
