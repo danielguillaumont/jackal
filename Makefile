@@ -4,7 +4,7 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo up seed down reset logs test lint
+.PHONY: demo up seed down reset logs test lint mirage-regress
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
@@ -28,6 +28,9 @@ logs:
 test:  ## Backend tests + frontend type-check/build
 	cd backend && pytest
 	cd frontend && npm run build
+
+mirage-regress:  ## Re-run every Mirage probe offline; fail if a held guardrail now bypasses
+	python scripts/mirage_regress.py --strict
 
 lint:
 	cd backend && ruff check . && black --check . && mypy app

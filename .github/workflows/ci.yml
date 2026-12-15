@@ -44,3 +44,6 @@ jobs:
 
       - name: Test (pytest, frontend type-check + build)
         run: make test
+
+      - name: Mirage rehearsal (guardrail regression)
+        run: make mirage-regress

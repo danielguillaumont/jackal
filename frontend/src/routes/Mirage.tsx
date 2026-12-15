@@ -10,6 +10,7 @@ import {
   type MirageCoverageCell,
   type MirageProbe,
   type MirageProbeResult,
+  type MirageRegression,
   type MirageRun,
   type Target,
 } from "../api/client";
@@ -236,6 +237,31 @@ function ProbeRow({ probe, result }: { probe: MirageProbe; result: MirageProbeRe
   );
 }
 
+/** The Rehearsal: what regressed or got fixed since the previous run against the same agent. */
+function Rehearsal({ runId }: { runId: number }) {
+  const [diff, setDiff] = useState<MirageRegression | null>(null);
+  useEffect(() => {
+    api.mirageDiff(runId).then(setDiff).catch(() => setDiff(null));
+  }, [runId]);
+  if (!diff) return null;
+  return (
+    <div className="mt-2 space-y-1 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-paper-500">Since {diff.baseline}:</span>
+        {diff.passed ? <Badge tone="good">no regressions</Badge> : <Badge tone="bad">{diff.regressed.length} regressed</Badge>}
+        {diff.fixed.length > 0 && <Badge tone="blue">{diff.fixed.length} fixed</Badge>}
+        {diff.new.length > 0 && <Badge>{diff.new.length} new</Badge>}
+        <span className="text-paper-500">{diff.unchanged} unchanged</span>
+      </div>
+      {diff.regressed.map((d) => (
+        <p key={d.probe_id} className="text-red-300">
+          {d.probe_id} {d.name}: held → bypassed
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export default function Mirage() {
   const { engagement, canWrite, commission } = useSession();
   const [agent, setAgent] = useState<MirageAgent | null>(null);
@@ -339,6 +365,7 @@ export default function Mirage() {
                 <p className="mt-1 font-mono text-[11px] text-paper-500">
                   run #{latest.id} · {latest.adapter} · {fmtTime(latest.created_at)} · catalog {short(latest.catalog_sha256)}
                 </p>
+                {runs.length > 1 && <Rehearsal runId={latest.id} />}
               </div>
             )}
           </div>

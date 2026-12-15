@@ -229,3 +229,11 @@
   outlines that turn.
 - Invariant suite extended, not relaxed: directive targets must pass the harmful-topic screen and the agent's only
   new output is acknowledging a fixture's test directive. Run totals are now 4 held / 10 bypassed.
+
+## 2026-12-15 — The Rehearsal (Mirage regression)
+- `modules/mirage/regression.py` compares probe outcomes: regressed (held -> bypass), fixed, unchanged, new, removed.
+- `GET /mirage/runs/{id}/diff[?against=]` compares a run with the previous run against the same target (or a chosen
+  run in the same engagement); the Mirage view shows "since run #N" badges and lists regressions.
+- `scripts/mirage_regress.py` (`make mirage-regress`) runs the whole catalog offline against the bundled mock and
+  checks each outcome against the catalog's `expected`; CI runs it with `--strict`.
+- Tests: diff semantics, endpoint (404 with no earlier run), script pass, regression and stale-expectation paths.

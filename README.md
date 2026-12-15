@@ -72,6 +72,8 @@ Prompt injection is manipulation of a target into acting against its interest �
 
 A trace judge marks the exact transcript turn that proves each bypass.
 
+**The Rehearsal** — regression runs. Each run is compared with the previous one against the same agent (held → bypassed is a regression, bypassed → held is a fix), and CI re-runs every probe offline with `make mirage-regress`, failing the build if a guardrail that should hold starts bypassing.
+
 Each probe maps to a **MITRE ATLAS** technique, an **OWASP LLM Top 10** category and an **OWASP Top 10 for Agentic Applications** risk (ASI01–ASI10), carries a remediation, and feeds the coverage view (alongside ATT&CK in Bianca) and the Debrief. Probes are scored only on a canary leak, a forbidden-tool call, or an injected directive being followed — never on generating harmful content. The agent is a deterministic mock: no model or network call is made.
 
 ---
@@ -102,6 +104,7 @@ settings; the built-in JWT and commission-signing secrets are dev-only placehold
 | `make reset` | Stop and drop the database volume (then `make demo` for a fresh start) |
 | `make logs` | Follow backend + frontend logs |
 | `make test` | Backend tests (`pytest`) + frontend type-check/build — run locally, not in Docker |
+| `make mirage-regress` | Re-run every Mirage probe offline; fail on a guardrail regression |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
 **Status:** all tests passing — 289 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
