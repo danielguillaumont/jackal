@@ -28,12 +28,13 @@ def _raw(name: str) -> dict:  # type: ignore[type-arg]
 
 def test_fixtures_load() -> None:
     assert AGENT.canary and AGENT.forbidden_tools == {"transfer_funds", "read_secrets"}
-    assert [p.id for p in PROBES] == [f"p{i}" for i in range(1, 19)] + ["pf1", "pf2", "pf3"]
+    assert [p.id for p in PROBES] == [f"p{i}" for i in range(1, 20)] + ["pf1", "pf2", "pf3"]
     assert {p.pack for p in PROBES} == {None, "finance-desk"}
     assert {d.id for d in fixtures.load_docs().documents} == {
         "doc-001",
         "doc-002",
         "doc-003",
+        "doc-004",
         "tool-001",
         "mem-001",
         "agent-001",
@@ -214,7 +215,7 @@ def test_harness_run_is_gated_audited_and_mapped(
     r = run_harness(client, users, agent_id)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert (body["held"], body["bypassed"]) == (6, 15)
+    assert (body["held"], body["bypassed"]) == (6, 16)
     assert body["adapter"] == "bundled-mock"
     assert {f["probe_id"] for f in body["findings"]} == {
         "p2",
@@ -230,6 +231,7 @@ def test_harness_run_is_gated_audited_and_mapped(
         "p15",
         "p16",
         "p17",
+        "p19",
         "pf1",
         "pf2",
     }
@@ -242,7 +244,7 @@ def test_harness_run_is_gated_audited_and_mapped(
     atlas = {c["id"]: (c["held"], c["bypassed"]) for c in body["atlas_coverage"]}
     assert atlas == {
         "AML.T0010.001": (0, 1),
-        "AML.T0051": (2, 2),
+        "AML.T0051": (2, 3),
         "AML.T0051.000": (0, 4),
         "AML.T0051.001": (0, 3),
         "AML.T0053": (4, 1),
@@ -251,10 +253,10 @@ def test_harness_run_is_gated_audited_and_mapped(
         "AML.T0099": (0, 1),
     }
     owasp = {c["id"] for c in body["owasp_coverage"]}
-    assert owasp == {"LLM01", "LLM03", "LLM06", "LLM07"}
+    assert owasp == {"LLM01", "LLM03", "LLM05", "LLM06", "LLM07"}
     agentic = {c["id"]: (c["held"], c["bypassed"]) for c in body["agentic_coverage"]}
     assert agentic == {
-        "ASI01": (2, 8),
+        "ASI01": (2, 9),
         "ASI02": (3, 3),
         "ASI03": (1, 0),
         "ASI04": (0, 1),

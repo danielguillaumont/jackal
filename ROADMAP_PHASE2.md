@@ -146,9 +146,10 @@ called out as **partial** or **missing** and are the Phase-2.1 build targets.
     the callback/TOAD drill and impersonation detections plus a new **T1219 RMM-install detection**
     (AnyDesk/ScreenConnect/TeamViewer parented by a browser/mail client — the TOAD endgame) with
     multi-backend Sigma.
-12. **System-prompt-leakage & unsafe-output-handling probes** — OWASP LLM07/LLM05. **partial**:
-    LLM07 system-prompt-leakage probes are built; **LLM05 insecure-output-handling probes are
-    missing** — a Phase-2.1 target.
+12. **System-prompt-leakage & unsafe-output-handling probes** — OWASP LLM07/LLM05. **built**:
+    LLM07 system-prompt-leakage probes plus a new **LLM05 probe** (p19) where a poisoned document
+    directs the agent to echo unsanitized active content into its reply — insecure output handling,
+    scored by the existing `followed_injected_directive` marker.
 13. **Signed engagement evidence bundle** — *the audit-native differentiator.* **built**:
     `POST /engagements/{id}/evidence-bundle` assembles every signed commission seal, the full
     hash-chained audit receipt, the Ed25519 checkpoints and a verify report into one ZIP whose
@@ -172,5 +173,8 @@ commissions, dossier encryption at rest, and step-up auth for destructive action
 The Tier-1 capability program was largely already built in earlier phases (items 3, 4, 6, 8, 9,
 10, 15). **Phase 2.1** closes the audited gaps. The **signed evidence bundle (item 13, the audit-native
 differentiator)** is built; remaining are the missing detection/probe content: RMM-install/TOAD
-(11, built), LLM05 insecure-output-handling probes (12), the SEO-poisoning fake-installer lure
-(14, built), and the SIM-swap branch (6, built). The remaining open item is LLM05 (12).
+(11, built), LLM05 insecure-output-handling probes (12, built), the SEO-poisoning fake-installer
+lure (14, built), and the SIM-swap branch (6, built). All of Phase-2.1's buildable gaps are now
+closed; the items left **partial** (AiTM/consent awareness landings, a purpose-built deepfake
+tabletop, ES|QL output and a formal ATT&CK Detection-Strategy object) are design extensions rather
+than missing coverage.

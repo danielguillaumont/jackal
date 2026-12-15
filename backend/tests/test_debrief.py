@@ -409,7 +409,7 @@ def test_debrief_reports_the_mirage_harness_in_every_audience(
     body = _generate(client, users, world)
     report = body["report"]
     ai = report["ai_harness"]
-    assert (ai["held"], ai["bypassed"]) == (6, 15)
+    assert (ai["held"], ai["bypassed"]) == (6, 16)
     bypass = next(
         f for f in report["findings"] if f["title"] == "AI agent guardrails were bypassed"
     )
@@ -423,7 +423,7 @@ def test_debrief_reports_the_mirage_harness_in_every_audience(
     assert "## 8. AI agent red team (Mirage)" in tech
     assert "AML.T0054" in tech and "LLM06 Excessive Agency" in tech and "**bypassed**" in tech
     exec_md = client.get(f"/debriefs/{body['id']}/report.md?audience=executive", headers=h).text
-    assert "AI probes bypassed" in exec_md and "15 / 21" in exec_md
+    assert "AI probes bypassed" in exec_md and "16 / 22" in exec_md
     legal = client.get(f"/debriefs/{body['id']}/report.md?audience=legal", headers=h).text
     assert "AI-agent harness (bundled mock)" in legal
     for audience in ("technical", "executive", "legal"):
