@@ -235,6 +235,62 @@
       },
       "sigma_note": null,
       "awareness_lesson": "Elicitation needs no link. Never confirm credentials, codes or internal details to an unverified contact."
+    },
+    {
+      "attack_id": "T1204.004",
+      "name": "Malicious Copy and Paste",
+      "tactic": "execution",
+      "jackal_module": "norman",
+      "detectability": "log-based",
+      "expected_telemetry": [
+        "Process creation: powershell.exe, pwsh.exe, mshta.exe or cmd.exe spawned directly by explorer.exe (the Run dialog) with a URL, -enc or download cradle on the command line",
+        "Registry: a new value under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU containing powershell, mshta or a URL",
+        "PowerShell script block logging (event 4104) for the pasted one-liner",
+        "Proxy / DNS: the fake CAPTCHA, browser-update or meeting-error page visited just before"
+      ],
+      "sigma_rule": {
+        "title": "Shell launched from the Run dialog with a download or encoded command (ClickFix)",
+        "status": "experimental",
+        "description": "explorer.exe spawned a script host whose command line fetches or decodes a payload, the pattern of a user pasting a command from a fake verification page.",
+        "logsource": {
+          "category": "process_creation",
+          "product": "windows"
+        },
+        "detection": {
+          "selection_parent": {
+            "ParentImage|endswith": "\\explorer.exe"
+          },
+          "selection_child": {
+            "Image|endswith": [
+              "\\powershell.exe",
+              "\\pwsh.exe",
+              "\\mshta.exe",
+              "\\cmd.exe"
+            ]
+          },
+          "selection_cmd": {
+            "CommandLine|contains": [
+              "http://",
+              "https://",
+              "-enc",
+              "-EncodedCommand",
+              "iwr ",
+              "irm ",
+              "Invoke-WebRequest",
+              "DownloadString",
+              "iex"
+            ]
+          },
+          "condition": "selection_parent and selection_child and selection_cmd"
+        },
+        "level": "high",
+        "tags": [
+          "attack.execution",
+          "attack.t1204.004"
+        ]
+      },
+      "sigma_note": "Pair with a registry rule on RunMRU writes and enable PowerShell Constrained Language Mode plus script block logging. AppLocker or WDAC rules that stop mshta and script hosts outside their normal context remove most of the payload paths.",
+      "awareness_lesson": "No real website, CAPTCHA or IT page ever asks you to press Win+R, paste something and press Enter. If a page tells you to run a command to 'verify' or 'fix' something, close it and report it."
     }
   ]
 }
