@@ -695,6 +695,36 @@ export interface Scorecard {
   gaps: string[];
 }
 
+// --- The Armourer: offline MCP / skill manifest review --------------------------------------
+
+export interface ArmourerSample {
+  id: string;
+  name: string;
+  kind: "mcp_server" | "skill";
+  publisher: string;
+}
+
+export interface ArmourerFinding {
+  rule: string;
+  title: string;
+  severity: "low" | "medium" | "high" | "critical";
+  where: string;
+  evidence: string;
+  owasp_agentic: string;
+  atlas_id: string;
+  fix: string;
+}
+
+export interface ArmourerReview {
+  name: string;
+  kind: string;
+  publisher: string;
+  manifest_sha256: string;
+  verdict: "pass" | "review" | "block";
+  risk_score: number;
+  findings: ArmourerFinding[];
+}
+
 export type Audience = "technical" | "executive" | "legal";
 
 // --- M9: Mirage (AI-agent red team), Sniper, attack surface, detectability, assist ----------
@@ -1041,6 +1071,16 @@ export const api = {
   runMirage: (target_id: number) => post<MirageRun>("/mirage/runs", { target_id }),
   mirageRuns: (eid: number) => get<MirageRun[]>(`/mirage/engagements/${eid}/runs`),
   mirageDiff: (runId: number) => get<MirageRegression>(`/mirage/runs/${runId}/diff`),
+  armourerSamples: () => get<ArmourerSample[]>("/mirage/armourer/samples"),
+  armourerSample: (id: string) =>
+    get<{ manifest: Record<string, unknown>; review: ArmourerReview }>(
+      `/mirage/armourer/samples/${encodeURIComponent(id)}`,
+    ),
+  armourerReview: (manifest: Record<string, unknown>, pinned_sha256?: string) =>
+    post<ArmourerReview>("/mirage/armourer/review", {
+      manifest,
+      pinned_sha256: pinned_sha256 || null,
+    }),
   attackSurface: (tid: number) => get<AttackSurface>(`/targets/${tid}/attack-surface`),
   detectability: (cid: number, assume: string[] = []) =>
     get<Detectability>(

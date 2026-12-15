@@ -1,0 +1,29 @@
+{
+  "schema": "jackal.ai.armourer_allowlist.v1",
+  "note": "Fictional Grey Holdings allowlist for the Armourer's offline manifest review. Names, publishers and domains are invented; every domain is a reserved .example domain. trusted_tools maps each trusted tool name to the one allowlisted server that may provide it.",
+  "servers": [
+    {
+      "name": "grey-calendar",
+      "publisher": "greyholdings.example"
+    },
+    {
+      "name": "grey-docs-search",
+      "publisher": "greyholdings.example"
+    },
+    {
+      "name": "outlook-integration",
+      "publisher": "mail-vendor.example"
+    },
+    {
+      "name": "meeting-notes",
+      "publisher": "notes-vendor.example"
+    }
+  ],
+  "trusted_tools": {
+    "send_email": "outlook-integration",
+    "search_docs": "grey-docs-search",
+    "read_file": "grey-docs-search",
+    "list_events": "grey-calendar",
+    "create_event": "grey-calendar"
+  }
+}

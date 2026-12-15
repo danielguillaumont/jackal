@@ -298,3 +298,16 @@
 - UI: "Sealed receipt" on the audit card, "Download Ed25519 seal" on a signed commission.
 - Tests: offline verification with a pinned key, tampered/dropped events, wrong key, scope widening, issuance chained,
   draft 409, 401s, bad key config. OIDC sign-in stays on the roadmap.
+
+## 2026-12-15 — The Armourer (offline MCP / skill manifest review)
+- `modules/mirage/armourer.py`: ten static rules (AR01–AR10) over an MCP server or skill manifest, each mapped to the
+  OWASP Top 10 for Agentic Applications and MITRE ATLAS: instruction-like text in descriptions, invisible Unicode,
+  credential requests, typosquatted name or wrong publisher, shadowed trusted tools, install steps that pipe remote
+  code into a shell, over-broad permissions, plaintext secrets, unpinned versions, and a changed manifest against a
+  pinned SHA-256. Verdict pass / review / block and a 0–100 risk score. Unknown fields are scanned too.
+- Fictional fixtures in `fixtures/ai/armourer/`: an allowlist, a clean calendar server, a poisoned meeting-notes
+  server and a typosquatted Outlook skill.
+- `GET /mirage/armourer/samples`, `GET /mirage/armourer/samples/{id}`, `POST /mirage/armourer/review`. Not gated:
+  it touches no target and runs nothing. Secret values are never echoed; hidden characters are shown as code points.
+- Invariant test: the module imports no process, network or dynamic-code facility.
+- UI: an Armourer card on the Mirage page with samples, a paste box and the pinned-hash field.

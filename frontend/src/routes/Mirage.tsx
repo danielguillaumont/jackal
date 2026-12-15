@@ -14,6 +14,7 @@ import {
   type MirageRun,
   type Target,
 } from "../api/client";
+import Armourer from "../components/Armourer";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime, short } from "../components/ui";
 import { useSession } from "../session";
@@ -413,6 +414,8 @@ export default function Mirage() {
           </ul>
         </Card>
       )}
+
+      <Armourer />
 
       <AuditLog engagementId={engagement.id} refreshKey={tick} limit={6} moduleFilter="mirage" />
     </div>
