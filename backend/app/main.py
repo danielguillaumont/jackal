@@ -61,6 +61,9 @@ def create_app() -> FastAPI:
             "Authorized engagements only. No credential capture, no real-person cloning."
         ),
     )
+    from app.middleware.limits import BodySizeLimitMiddleware
+
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

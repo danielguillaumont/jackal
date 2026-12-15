@@ -61,6 +61,12 @@ class Settings:
     login_lockout_seconds: int = field(
         default_factory=lambda: int(_env("JACKAL_LOGIN_LOCKOUT_SECONDS", "300"))
     )
+    # Reject any request whose body exceeds this many bytes (DoS guard). Default 1 MiB.
+    max_request_bytes: int = field(
+        default_factory=lambda: int(_env("JACKAL_MAX_REQUEST_BYTES", str(1024 * 1024)))
+    )
+    # Hard cap on rows any list endpoint returns in one page (DoS guard).
+    max_page_size: int = field(default_factory=lambda: int(_env("JACKAL_MAX_PAGE_SIZE", "500")))
     cors_origins: list[str] = field(
         default_factory=lambda: _env(
             "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8088"

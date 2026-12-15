@@ -131,13 +131,22 @@ def verify_chain(session: Session, engagement_id: int) -> ChainReport:
     return ChainReport(engagement_id, True, len(events))
 
 
-def list_events(session: Session, engagement_id: int, limit: int = 500) -> list[AuditEvent]:
+def list_events(
+    session: Session, engagement_id: int, limit: int | None = None, offset: int = 0
+) -> list[AuditEvent]:
+    """Newest-first page of events. `limit` is clamped to the configured max page size (DoS
+    guard); the default is that maximum."""
+    from app.core.config import get_settings
+
+    cap = get_settings().max_page_size
+    size = cap if limit is None else max(1, min(limit, cap))
     return list(
         session.exec(
             select(AuditEvent)
             .where(AuditEvent.engagement_id == engagement_id)
             .order_by(col(AuditEvent.id).desc())
-            .limit(limit)
+            .offset(max(0, offset))
+            .limit(size)
         ).all()
     )
 

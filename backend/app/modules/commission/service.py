@@ -407,7 +407,9 @@ def revoke_commission(session: Session, actor: User, commission_id: int) -> Comm
 # --- audit views -----------------------------------------------------------
 
 
-def audit_log(session: Session, engagement_id: int) -> list[AuditEventRead]:
+def audit_log(
+    session: Session, engagement_id: int, limit: int | None = None, offset: int = 0
+) -> list[AuditEventRead]:
     get_engagement(session, engagement_id)
     return [
         AuditEventRead(
@@ -422,5 +424,5 @@ def audit_log(session: Session, engagement_id: int) -> list[AuditEventRead]:
             hash=ev.hash,
             created_at=ev.created_at,
         )
-        for ev in audit.list_events(session, engagement_id)
+        for ev in audit.list_events(session, engagement_id, limit=limit, offset=offset)
     ]

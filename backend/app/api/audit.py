@@ -39,9 +39,12 @@ router = APIRouter(tags=["audit"])
 @router.get("/engagements/{engagement_id}/audit", response_model=list[AuditEventRead])
 def audit_log(
     engagement_id: int = Depends(access.require_engagement_access),
+    limit: int | None = None,
+    offset: int = 0,
     session: Session = Depends(get_session),
 ) -> list[AuditEventRead]:
-    return service.audit_log(session, engagement_id)
+    """Newest-first page of audit events. `limit` is clamped to the server's max page size."""
+    return service.audit_log(session, engagement_id, limit=limit, offset=offset)
 
 
 @router.get("/engagements/{engagement_id}/audit/verify", response_model=ChainReportRead)
