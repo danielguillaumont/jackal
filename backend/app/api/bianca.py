@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
 
+from app.core import access
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.models.user import User
@@ -26,46 +27,54 @@ from app.modules.bianca.schemas import (
     TrainerSampleSummary,
     TrainerStats,
 )
-from app.modules.commission import service as commission
 from app.modules.killchain import service as killchain
 from app.modules.killchain.schemas import IdentityPanel
+from app.modules.norman import service as norman
 
 router = APIRouter(prefix="/bianca", tags=["bianca"])
+
+
+def _campaign_member(campaign_id: int, user: User, session: Session) -> None:
+    """Engagement membership guard for campaign-scoped routes (per-engagement entitlement)."""
+    access.assert_member(session, user, norman.get_campaign(session, campaign_id).engagement_id)
 
 
 @router.post("/campaigns/{campaign_id}/artifacts", response_model=GenerationResult)
 def generate_artifacts(
     campaign_id: int, user: User = Depends(writer), session: Session = Depends(get_session)
 ) -> GenerationResult:
+    _campaign_member(campaign_id, user, session)
     return service.generate(session, user, campaign_id)
 
 
 @router.get("/campaigns/{campaign_id}/artifacts", response_model=list[DetectionArtifactRead])
 def list_artifacts(
-    campaign_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    campaign_id: int, user: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> list[DetectionArtifactRead]:
+    _campaign_member(campaign_id, user, session)
     return [service.to_read(a) for a in service.artifacts_for(session, campaign_id)]
 
 
 @router.get("/campaigns/{campaign_id}/mirror", response_model=MirrorRead)
 def campaign_mirror(
-    campaign_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    campaign_id: int, user: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> MirrorRead:
+    _campaign_member(campaign_id, user, session)
     return service.mirror(session, campaign_id)
 
 
 @router.get("/engagements/{engagement_id}/coverage", response_model=CoverageRead)
 def engagement_coverage(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> CoverageRead:
     return service.coverage(session, engagement_id)
 
 
 @router.get("/engagements/{engagement_id}/navigator/{kind}.json")
 def navigator_layer(
-    engagement_id: int,
     kind: Literal["attack", "atlas"],
-    _: User = Depends(any_user),
+    engagement_id: int = Depends(access.require_engagement_access),
     session: Session = Depends(get_session),
 ) -> JSONResponse:
     """The Map: ATT&CK or ATLAS Navigator layer (format 4.5) as a downloadable file."""
@@ -87,9 +96,9 @@ def navigator_layer(
     "/engagements/{engagement_id}/ledger", response_model=ledger.LedgerRead, status_code=201
 )
 def record_outcome(
-    engagement_id: int,
     body: ledger.LedgerCreate,
     user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
     session: Session = Depends(get_session),
 ) -> ledger.LedgerRead:
     """Record what the blue team's tooling did for one exercised technique (audited)."""
@@ -98,14 +107,16 @@ def record_outcome(
 
 @router.get("/engagements/{engagement_id}/ledger", response_model=list[ledger.LedgerRead])
 def list_outcomes(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[ledger.LedgerRead]:
     return [ledger.to_read(e) for e in ledger.entries(session, engagement_id)]
 
 
 @router.get("/engagements/{engagement_id}/scorecard", response_model=ledger.Scorecard)
 def scorecard(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> ledger.Scorecard:
     return ledger.scorecard(session, engagement_id)
 
@@ -178,6 +189,8 @@ def trainer_answer(
     session: Session = Depends(get_session),
 ) -> trainer.QuizResult:
     """Score the user's flagged cues. Any role may train, including client observers."""
+    if body.engagement_id is not None:
+        access.assert_member(session, user, body.engagement_id)
     return service.score_attempt(session, user, sample_id, body.selected, body.engagement_id)
 
 
@@ -206,6 +219,8 @@ def callback_answer(
     session: Session = Depends(get_session),
 ) -> callback.CallbackResult:
     """Any role may practise. Counts toward the engagement's trainer pass rate."""
+    if body.engagement_id is not None:
+        access.assert_member(session, user, body.engagement_id)
     return service.score_callback(
         session, user, scenario_id, body.action, body.number, body.engagement_id
     )
@@ -213,7 +228,8 @@ def callback_answer(
 
 @router.get("/engagements/{engagement_id}/trainer/stats", response_model=TrainerStats)
 def trainer_stats(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> TrainerStats:
     return service.trainer_stats(session, engagement_id)
 
@@ -223,9 +239,9 @@ def trainer_stats(
 
 @router.get("/engagements/{engagement_id}/identity", response_model=IdentityPanel)
 def identity_detections(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> IdentityPanel:
     """Every identity detection (KQL, Entra risk names, validated Sigma) and what it fires on in
     the engagement's synthetic log store."""
-    commission.get_engagement(session, engagement_id)
     return killchain.identity_panel(session, engagement_id)

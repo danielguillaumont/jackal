@@ -41,12 +41,48 @@ def test_non_member_cannot_read_engagement_resources(
         ("get", f"/engagements/{eid}/audit/verify"),
         ("get", f"/engagements/{eid}/personas"),
         ("get", f"/norman/engagements/{eid}/campaigns"),
+        ("get", f"/bianca/engagements/{eid}/coverage"),
+        ("get", f"/bianca/engagements/{eid}/ledger"),
+        ("get", f"/bianca/engagements/{eid}/scorecard"),
+        ("get", f"/bianca/engagements/{eid}/identity"),
+        ("get", f"/bianca/engagements/{eid}/trainer/stats"),
+        ("get", f"/bianca/engagements/{eid}/navigator/attack.json"),
         ("get", f"/killchain/engagements/{eid}/runs"),
         ("get", f"/mirage/engagements/{eid}/runs"),
         ("get", f"/engagements/{eid}/checkpoints"),
         ("get", f"/targets/{tid}"),
         ("get", f"/targets/{tid}/dossier"),
         ("get", f"/targets/{tid}/attack-surface"),
+    ]:
+        r = client.request(method, path, headers=op)
+        assert r.status_code == 403, f"{path} returned {r.status_code}"
+        assert r.json()["detail"]["reason"] == "not_a_member", path
+
+
+def test_non_member_cannot_read_bianca_campaign_resources(
+    client: TestClient, users: Users, world: World
+) -> None:
+    from tests.norman_helpers import pretext_id
+
+    eid, tid = _make_foreign_engagement(client, users)
+    lead = users.headers("lead")
+    pid = pretext_id(client, users, "Supplier onboarding — document review")
+    cid = client.post(
+        f"/norman/engagements/{eid}/campaigns",
+        json={
+            "name": "Foreign campaign",
+            "channel": "email",
+            "pretext_id": pid,
+            "recipient_target_ids": [tid],
+        },
+        headers=lead,
+    ).json()["id"]
+    # operator is a member of `world`, not of the foreign campaign's engagement.
+    op = users.headers("operator")
+    for method, path in [
+        ("get", f"/bianca/campaigns/{cid}/artifacts"),
+        ("get", f"/bianca/campaigns/{cid}/mirror"),
+        ("post", f"/bianca/campaigns/{cid}/artifacts"),
     ]:
         r = client.request(method, path, headers=op)
         assert r.status_code == 403, f"{path} returned {r.status_code}"
