@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from collections.abc import Callable
 from datetime import datetime
 
 from fastapi import HTTPException, status
@@ -323,11 +324,33 @@ def landing_page(session: Session, token: str) -> LandingPage:
 
 CLICKFIX = "T1204.004"
 
+# Specialised awareness landings, most specific first. Each is chosen when its trigger techniques
+# are all present in the campaign. Every one is static and inert (`training.assert_inert`): no
+# input, no form, no script, no capture endpoint — CLAUDE.md §2.1.
+AWARENESS_PAGES: list[tuple[frozenset[str], Callable[[str, list[str]], str]]] = [
+    (frozenset({CLICKFIX}), training.render_clickfix_html),
+    (frozenset({"T1557"}), training.render_aitm_html),  # adversary-in-the-middle
+    (frozenset({"T1528"}), training.render_consent_html),  # OAuth illicit consent
+    (frozenset({"T1566.002", "T1078.004"}), training.render_quishing_html),  # scan-to-confirm QR
+]
+
+
+def select_awareness_renderer(
+    techniques: list[str],
+) -> Callable[[str, list[str]], str] | None:
+    """The specialised landing for a campaign's techniques, or None for the generic page."""
+    present = set(techniques)
+    for triggers, render in AWARENESS_PAGES:
+        if triggers <= present:
+            return render
+    return None
+
 
 def landing_html(session: Session, token: str) -> str:
     page = landing_page(session, token)
-    if CLICKFIX in page.techniques:
-        return training.render_clickfix_html(page.lesson, page.techniques)
+    render = select_awareness_renderer(page.techniques)
+    if render is not None:
+        return render(page.lesson, page.techniques)
     return training.render_training_html(page.headline, page.lesson, page.techniques)
 
 
