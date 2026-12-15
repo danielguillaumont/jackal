@@ -349,3 +349,12 @@
   placeholder encodes only the static training link.
 - Tests: chain shape, positives fire and negatives do not, window and threshold edges, both chains caught end to end,
   pretext mapping.
+
+## 2026-12-15 — Tier 3: resilience score
+- `modules/debrief/resilience.py`: a 0–100 score from five parts, each 0–1 with a stated basis: people
+  (0.5 × (1 − click rate) + 0.5 × report rate, weight 30), awareness (trainer pass rate, 10), detection (Ledger
+  detection rate, or emulated identity stages caught, 25), SOC triage (mean Drill score, 15) and AI guardrails (Mirage
+  held share, 20). Unmeasured parts are dropped and the weights rescaled; grades: strong ≥ 80, fair ≥ 60, else weak.
+- In the Debrief content, the technical report's Metrics section, the executive summary's first line, and a card at the
+  top of the Debrief preview.
+- Tests: no data, single part, rescaling, all parts, Ledger over identity stages, grade bands, end to end.

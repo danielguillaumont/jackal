@@ -547,6 +547,15 @@ export interface DebriefContent {
     evaluated?: boolean;
   }[];
   ai_harness?: DebriefAiHarness | null;
+  purple_scorecard?: Scorecard | null;
+  resilience?: Resilience | null;
+}
+
+export interface Resilience {
+  score: number | null;
+  grade: "strong" | "fair" | "weak" | null;
+  components: { key: string; label: string; value: number; weight: number; basis: string }[];
+  not_measured: string[];
 }
 
 export interface DebriefChainRun {

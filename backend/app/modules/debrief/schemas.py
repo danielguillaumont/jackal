@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.core.schemas import UTCDatetime
 from app.modules.bianca.ledger import Scorecard
 from app.modules.bianca.schemas import CoverageRead
+from app.modules.debrief.resilience import Resilience
 
 Severity = Literal["high", "medium", "low", "positive"]
 Audience = Literal["technical", "executive", "legal"]
@@ -190,6 +191,7 @@ class DebriefContent(BaseModel):
     ai_harness: AiHarnessSummary | None = None
     # Bianca's Ledger — absent from snapshots generated before the ledger existed.
     purple_scorecard: Scorecard | None = None
+    resilience: Resilience | None = None
 
 
 class DebriefSummary(BaseModel):

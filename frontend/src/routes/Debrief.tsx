@@ -41,10 +41,45 @@ function heat(n: number): string {
   return "bg-red-team/70 text-white";
 }
 
+const GRADE_TONE = { strong: "text-emerald-300", fair: "text-amber-300", weak: "text-red-300" } as const;
+
+function ResilienceCard({ res }: { res: NonNullable<DebriefContent["resilience"]> }) {
+  if (res.score === null) return null;
+  return (
+    <section className="rounded-lg border border-ink-700 p-4">
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h3 className="font-display text-lg text-paper-100">Resilience score</h3>
+        <span className={`font-display text-4xl ${res.grade ? GRADE_TONE[res.grade] : ""}`}>{res.score}</span>
+        <span className="text-sm text-paper-500">/ 100 · {res.grade}</span>
+      </div>
+      <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
+        {res.components.map((c) => (
+          <div key={c.key} className="rounded border border-ink-700 p-2 text-xs">
+            <div className="flex justify-between text-paper-100">
+              <span>{c.label}</span>
+              <span className="font-mono">{Math.round(c.value * 100)}%</span>
+            </div>
+            <div className="mt-1 h-1.5 rounded bg-ink-800">
+              <div className="h-1.5 rounded bg-brass-400" style={{ width: `${Math.round(c.value * 100)}%` }} />
+            </div>
+            <div className="mt-1 text-paper-500">
+              weight {c.weight} · {c.basis}
+            </div>
+          </div>
+        ))}
+      </div>
+      {res.not_measured.length > 0 && (
+        <p className="mt-2 text-xs text-paper-500">Not measured, so left out: {res.not_measured.join(", ")}.</p>
+      )}
+    </section>
+  );
+}
+
 function Preview({ r }: { r: DebriefContent }) {
   const m = r.metrics;
   return (
     <div className="space-y-6">
+      {r.resilience && <ResilienceCard res={r.resilience} />}
       <section>
         <h3 className="mb-2 font-display text-lg text-paper-100">Executive summary</h3>
         <div className="space-y-2 text-sm text-paper-300">

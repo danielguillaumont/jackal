@@ -27,6 +27,7 @@ from app.modules.bianca import identity, ledger
 from app.modules.bianca import service as bianca
 from app.modules.bianca.catalog import load_catalog
 from app.modules.commission import service as commission
+from app.modules.debrief import resilience
 from app.modules.debrief.schemas import (
     AiHarnessSummary,
     AiProbeOutcome,
@@ -45,6 +46,7 @@ from app.modules.debrief.schemas import (
     Integrity,
     Remediation,
 )
+from app.modules.killchain import drill
 from app.modules.killchain import service as killchain
 from app.modules.killchain.chains import load_chains
 from app.modules.mirage import service as mirage
@@ -257,6 +259,32 @@ def _identity_detections(session: Session, engagement_id: int) -> list[IdentityD
         )
         for d in panel.detections
     ]
+
+
+def _resilience(
+    session: Session,
+    engagement_id: int,
+    m: EngagementMetrics,
+    scorecard: ledger.Scorecard | None,
+    chains: list[ChainRunSummary],
+    ai: AiHarnessSummary | None,
+) -> resilience.Resilience:
+    stages = [s for c in chains for s in c.emulated_stages]
+    drills = [
+        int(d.score_json["score"])
+        for d in drill.list_for_engagement(session, engagement_id)
+        if d.score_json
+    ]
+    return resilience.compute(
+        sent=m.sent,
+        click_rate=m.click_rate,
+        report_rate=m.report_rate,
+        trainer_pass_rate=m.trainer_pass_rate,
+        ledger_detection_rate=scorecard.detection_rate if scorecard else None,
+        identity_stages=(sum(bool(s.caught_by) for s in stages), len(stages)) if stages else None,
+        drill_scores=drills,
+        ai_held_bypassed=(ai.held, ai.bypassed) if ai else None,
+    )
 
 
 def _purple_scorecard(session: Session, engagement_id: int) -> ledger.Scorecard | None:
@@ -711,6 +739,7 @@ def build(
     integrity = _integrity(session, engagement_id)
     chains = _chain_runs(session, engagement_id)
     ai = _ai_harness(session, engagement_id)
+    scorecard = _purple_scorecard(session, engagement_id)
     findings = _findings(metrics, per_campaign, departments, exposure, integrity, gaps, chains, ai)
 
     return DebriefContent(
@@ -735,5 +764,6 @@ def build(
         chains=chains,
         identity_detections=_identity_detections(session, engagement_id) if chains else [],
         ai_harness=ai,
-        purple_scorecard=_purple_scorecard(session, engagement_id),
+        purple_scorecard=scorecard,
+        resilience=_resilience(session, engagement_id, metrics, scorecard, chains, ai),
     )

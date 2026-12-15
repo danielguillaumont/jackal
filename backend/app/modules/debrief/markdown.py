@@ -99,6 +99,7 @@ def _technical(r: DebriefContent) -> str:
         ],
     )
     L.append("")
+    L += _resilience_section(r)
     if r.campaigns:
         L += ["### By campaign", ""]
         L += table(
@@ -315,6 +316,35 @@ def _purple_section(r: DebriefContent, n: int) -> list[str]:
     return L
 
 
+def _resilience_line(r: DebriefContent) -> str | None:
+    res = r.resilience
+    if res is None or res.score is None:
+        return None
+    return f"**Resilience score: {res.score}/100 ({res.grade}).**"
+
+
+def _resilience_section(r: DebriefContent) -> list[str]:
+    res = r.resilience
+    if res is None:
+        return []
+    L = ["### Resilience score", ""]
+    if res.score is None:
+        return L + ["Nothing was measured yet, so there is no score.", ""]
+    L += [
+        f"{_resilience_line(r)} A weighted blend of what this engagement measured; parts that "
+        "were not tested are left out and the weights rescaled.",
+        "",
+    ]
+    L += table(
+        ["Part", "Weight", "Score", "Basis"],
+        [[c.label, c.weight, pct(c.value), c.basis] for c in res.components],
+    )
+    if res.not_measured:
+        L += ["", "Not measured: " + ", ".join(res.not_measured) + "."]
+    L.append("")
+    return L
+
+
 def _ai_headline(r: DebriefContent) -> str:
     ai = r.ai_harness
     return f"{ai.bypassed} / {ai.held + ai.bypassed}" if ai else "—"
@@ -345,6 +375,9 @@ def _executive(r: DebriefContent) -> str:
         "CONFIDENTIAL — a one-page view for leadership. The technical report has the evidence.",
     )
     L += ["## Summary", ""]
+    line = _resilience_line(r)
+    if line:
+        L += [line, ""]
     for p in r.executive_summary:
         L += [p, ""]
     L += ["## Headline numbers", ""]
