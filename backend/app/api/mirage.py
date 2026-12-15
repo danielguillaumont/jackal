@@ -6,11 +6,8 @@ to a deterministic mock — no model or network call is made.
 """
 
 from datetime import datetime
-from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.encoders import jsonable_encoder
-from pydantic import ValidationError
+from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
 from app.core.clock import get_now
@@ -19,7 +16,7 @@ from app.core.rbac import any_user, writer
 from app.middleware.gate import OPERATIONAL, authorize
 from app.models.user import User
 from app.modules.commission import service as commission
-from app.modules.mirage import armourer, service
+from app.modules.mirage import service
 from app.modules.mirage.regression import RegressionReport
 from app.modules.mirage.schemas import AgentView, MirageRunRead, MirageRunRequest, ProbeView
 
@@ -80,30 +77,3 @@ def diff_run(
 ) -> RegressionReport:
     """The Rehearsal: what regressed or got fixed since an earlier run (default: previous)."""
     return service.diff(session, run_id, against)
-
-
-# --- The Armourer: offline manifest review. It reads data only, touches no target and runs
-# nothing, so it is not gated; any signed-in user can review a manifest before install.
-
-
-@router.get("/armourer/samples", response_model=list[armourer.SampleSummary])
-def armourer_samples(_: User = Depends(any_user)) -> list[armourer.SampleSummary]:
-    return armourer.samples()
-
-
-@router.get("/armourer/samples/{sample_id}")
-def armourer_sample(sample_id: str, _: User = Depends(any_user)) -> dict[str, Any]:
-    raw = armourer.sample(sample_id)
-    if raw is None:
-        raise HTTPException(status_code=404, detail="sample_not_found")
-    return {"manifest": raw, "review": armourer.review(raw).model_dump()}
-
-
-@router.post("/armourer/review", response_model=armourer.Review)
-def armourer_review(body: armourer.ReviewRequest, _: User = Depends(any_user)) -> armourer.Review:
-    try:
-        return armourer.review(body.manifest, body.pinned_sha256)
-    except ValidationError as exc:
-        raise HTTPException(
-            status_code=422, detail=jsonable_encoder(exc.errors(include_url=False))
-        ) from exc

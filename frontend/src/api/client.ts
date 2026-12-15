@@ -1071,13 +1071,13 @@ export const api = {
   runMirage: (target_id: number) => post<MirageRun>("/mirage/runs", { target_id }),
   mirageRuns: (eid: number) => get<MirageRun[]>(`/mirage/engagements/${eid}/runs`),
   mirageDiff: (runId: number) => get<MirageRegression>(`/mirage/runs/${runId}/diff`),
-  armourerSamples: () => get<ArmourerSample[]>("/mirage/armourer/samples"),
+  armourerSamples: () => get<ArmourerSample[]>("/armourer/samples"),
   armourerSample: (id: string) =>
     get<{ manifest: Record<string, unknown>; review: ArmourerReview }>(
-      `/mirage/armourer/samples/${encodeURIComponent(id)}`,
+      `/armourer/samples/${encodeURIComponent(id)}`,
     ),
   armourerReview: (manifest: Record<string, unknown>, pinned_sha256?: string) =>
-    post<ArmourerReview>("/mirage/armourer/review", {
+    post<ArmourerReview>("/armourer/review", {
       manifest,
       pinned_sha256: pinned_sha256 || null,
     }),

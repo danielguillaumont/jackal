@@ -307,7 +307,7 @@
   pinned SHA-256. Verdict pass / review / block and a 0–100 risk score. Unknown fields are scanned too.
 - Fictional fixtures in `fixtures/ai/armourer/`: an allowlist, a clean calendar server, a poisoned meeting-notes
   server and a typosquatted Outlook skill.
-- `GET /mirage/armourer/samples`, `GET /mirage/armourer/samples/{id}`, `POST /mirage/armourer/review`. Not gated:
+- `GET /armourer/samples`, `GET /armourer/samples/{id}`, `POST /armourer/review`. Not gated:
   it touches no target and runs nothing. Secret values are never echoed; hidden characters are shown as code points.
 - Invariant test: the module imports no process, network or dynamic-code facility.
 - UI: an Armourer card on the Mirage page with samples, a paste box and the pinned-hash field.

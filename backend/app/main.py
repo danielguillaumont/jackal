@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     approach,
+    armourer,
     assist,
     audit,
     auth,
@@ -35,6 +36,7 @@ ROUTERS = (
     norman,
     killchain,
     mirage,
+    armourer,
     sniper,
     assist,
     bianca,

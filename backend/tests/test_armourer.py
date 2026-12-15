@@ -106,18 +106,18 @@ def test_armourer_never_executes_anything() -> None:
 
 def test_armourer_routes(client: TestClient, users: Users) -> None:
     h = users.headers("observer")
-    listed = client.get("/mirage/armourer/samples", headers=h).json()
+    listed = client.get("/armourer/samples", headers=h).json()
     assert {s["id"] for s in listed} == {"grey-calendar", "meeting-notes", "outlok-integration"}
 
-    one = client.get("/mirage/armourer/samples/meeting-notes", headers=h).json()
+    one = client.get("/armourer/samples/meeting-notes", headers=h).json()
     assert one["review"]["verdict"] == "block"
 
-    r = client.post("/mirage/armourer/review", json={"manifest": one["manifest"]}, headers=h)
+    r = client.post("/armourer/review", json={"manifest": one["manifest"]}, headers=h)
     assert r.status_code == 200 and r.json()["verdict"] == "block"
 
-    assert client.get("/mirage/armourer/samples/nope", headers=h).status_code == 404
+    assert client.get("/armourer/samples/nope", headers=h).status_code == 404
     bad_pin = {"manifest": one["manifest"], "pinned_sha256": "xyz"}
-    assert client.post("/mirage/armourer/review", json=bad_pin, headers=h).status_code == 422
+    assert client.post("/armourer/review", json=bad_pin, headers=h).status_code == 422
     no_name = {"manifest": {"tools": []}}
-    assert client.post("/mirage/armourer/review", json=no_name, headers=h).status_code == 422
-    assert client.get("/mirage/armourer/samples").status_code == 401
+    assert client.post("/armourer/review", json=no_name, headers=h).status_code == 422
+    assert client.get("/armourer/samples").status_code == 401
