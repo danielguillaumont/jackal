@@ -24,6 +24,7 @@ from app.api import (
     sniper,
     tabletop,
 )
+from app.core.boot import enforce_boot
 from app.core.config import get_settings
 from app.middleware.gate import install_gate_handler
 
@@ -50,6 +51,8 @@ ROUTERS = (
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    # Fail-closed in staging/prod if the master keys are insecure; advisory in dev.
+    enforce_boot(settings)
     app = FastAPI(
         title="Jackal API",
         version="0.1.0",
