@@ -37,6 +37,11 @@ class Settings:
     # from signing_key via HKDF, so the offline demo needs no extra secret.
     dossier_key: str = field(default_factory=lambda: _env("JACKAL_DOSSIER_KEY", ""))
     jwt_ttl_minutes: int = field(default_factory=lambda: int(_env("JACKAL_JWT_TTL_MINUTES", "60")))
+    # Step-up: destructive actions (revoke, account-disable) require a token issued within this
+    # window; otherwise the operator must re-authenticate. Defeats a stolen long-lived token.
+    step_up_window_minutes: int = field(
+        default_factory=lambda: int(_env("JACKAL_STEP_UP_WINDOW_MINUTES", "5"))
+    )
     fixtures_dir: Path = field(
         default_factory=lambda: Path(_env("JACKAL_FIXTURES_DIR", str(REPO_ROOT / "fixtures")))
     )

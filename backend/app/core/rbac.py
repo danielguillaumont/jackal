@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session
 
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.security import decode_access_token
 from app.models.enums import Role
@@ -43,6 +45,35 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="account_disabled",
             headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user
+
+
+def require_recent_auth(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    user: User = Depends(get_current_user),
+) -> User:
+    """Step-up authentication for destructive actions.
+
+    The action is allowed only with a freshly issued access token. An older session token is
+    refused with 403 ``step_up_required``; the operator re-authenticates (POST /auth/login, the
+    one credential route) to mint a fresh token and retries. A stolen long-lived bearer token
+    therefore cannot, on its own, perform the hardest-to-undo actions (THREAT_MODEL: token theft).
+    """
+    assert creds is not None  # get_current_user already rejected a missing/invalid token
+    window = timedelta(minutes=get_settings().step_up_window_minutes)
+    try:
+        iat = int(decode_access_token(creds.credentials)["iat"])
+        issued = datetime.fromtimestamp(iat, UTC)
+    except (jwt.PyJWTError, KeyError, ValueError, OSError, OverflowError):
+        issued = datetime.now(UTC) - window - timedelta(seconds=1)
+    if datetime.now(UTC) - issued > window:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "reason": "step_up_required",
+                "window_seconds": int(window.total_seconds()),
+            },
         )
     return user
 

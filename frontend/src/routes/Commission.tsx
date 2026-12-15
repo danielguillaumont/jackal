@@ -1,7 +1,7 @@
 // Step 1 — Commission: the signed authorization, its scope, the kill switch, the gate, the audit log.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, CHANNELS, type Channel, type Commission, type Target } from "../api/client";
+import { api, ApiError, CHANNELS, type Channel, type Commission, type Target } from "../api/client";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls, short } from "../components/ui";
 import { useSession } from "../session";
@@ -20,13 +20,37 @@ function CommissionCard({
   targets: Target[];
   onChange: () => void;
 }) {
-  const { isLead } = useSession();
+  const { isLead, user, login } = useSession();
   const [error, setError] = useState<unknown>(null);
+  // When a destructive action needs step-up, we stash it here and show a password confirm.
+  const [pending, setPending] = useState<(() => Promise<unknown>) | null>(null);
+  const [pwd, setPwd] = useState("");
+
+  const run = async (fn: () => Promise<unknown>) => {
+    await fn();
+    onChange();
+  };
   const act = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
-      await fn();
-      onChange();
+      await run(fn);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403 && (e.detail as { reason?: string })?.reason === "step_up_required") {
+        setPending(() => fn); // hold the action; confirm with a fresh login below
+        return;
+      }
+      setError(e);
+    }
+  };
+  const confirmStepUp = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (!pending || !user) return;
+    setError(null);
+    try {
+      await login(user.email, pwd); // re-authenticate → fresh token (iat), then retry
+      await run(pending);
+      setPending(null);
+      setPwd("");
     } catch (e) {
       setError(e);
     }
@@ -156,6 +180,33 @@ function CommissionCard({
           )}
           {c.kill_switch_engaged && (
             <span className="text-sm text-red-300">All operational actions are halted.</span>
+          )}
+          {pending && (
+            <form onSubmit={confirmStepUp} className="flex w-full flex-wrap items-center gap-2">
+              <span className="text-sm text-brass-300">
+                Step-up required — re-enter your password to confirm this sensitive action.
+              </span>
+              <input
+                type="password"
+                autoFocus
+                value={pwd}
+                onChange={(e) => setPwd(e.target.value)}
+                className={`${inputCls} max-w-[16rem]`}
+                placeholder="Password"
+                aria-label="Confirm password"
+              />
+              <Button type="submit">Confirm</Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setPending(null);
+                  setPwd("");
+                }}
+              >
+                Cancel
+              </Button>
+            </form>
           )}
         </div>
       )}

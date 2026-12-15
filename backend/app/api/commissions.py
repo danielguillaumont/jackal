@@ -8,7 +8,7 @@ from sqlmodel import Session
 from app.core import access
 from app.core.clock import get_now
 from app.core.db import get_session
-from app.core.rbac import get_current_user, lead_only, writer
+from app.core.rbac import get_current_user, lead_only, require_recent_auth, writer
 from app.middleware.gate import OPERATIONAL, authorize
 from app.models.user import User
 from app.modules.commission import service
@@ -86,8 +86,12 @@ def kill_switch(
 
 @router.post("/commissions/{commission_id}/revoke", response_model=CommissionRead)
 def revoke_commission(
-    commission_id: int, user: User = Depends(lead_only), session: Session = Depends(get_session)
+    commission_id: int,
+    user: User = Depends(lead_only),
+    _step_up: User = Depends(require_recent_auth),
+    session: Session = Depends(get_session),
 ) -> CommissionRead:
+    # Revoking a commission is terminal and hard to undo: require step-up (a fresh login).
     _commission_member(commission_id, user, session)
     c = service.revoke_commission(session, user, commission_id)
     return service.to_commission_read(session, c)

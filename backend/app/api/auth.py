@@ -4,7 +4,7 @@ from sqlmodel import Session
 
 from app.core.db import get_session
 from app.core.ratelimit import LoginThrottle
-from app.core.rbac import get_current_user, lead_only
+from app.core.rbac import get_current_user, lead_only, require_recent_auth
 from app.core.security import create_access_token
 from app.models.user import User
 from app.modules.commission import service
@@ -89,6 +89,7 @@ def set_account_state(
     user_id: int,
     body: AccountStateRequest,
     _: User = Depends(lead_only),
+    _step_up: User = Depends(require_recent_auth),
     session: Session = Depends(get_session),
 ) -> AccountStateResponse:
     """Lead-only: disable or re-enable an operator account. Disabling also revokes live tokens.
