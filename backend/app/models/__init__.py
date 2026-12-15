@@ -1,6 +1,6 @@
 """SQLModel tables. Importing this package registers every table on the shared metadata."""
 
-from app.models.audit import AuditEvent
+from app.models.audit import AuditCheckpoint, AuditEvent
 from app.models.campaign import Campaign, PretextTemplate, SimEvent
 from app.models.debrief import DebriefReport
 from app.models.detection import DetectionArtifact, TrainerAttempt
@@ -14,6 +14,7 @@ from app.models.tabletop import TabletopSession
 from app.models.user import User
 
 __all__ = [
+    "AuditCheckpoint",
     "AuditEvent",
     "Campaign",
     "ChainRun",

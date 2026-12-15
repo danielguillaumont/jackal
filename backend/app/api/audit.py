@@ -7,10 +7,31 @@ from sqlmodel import Session
 
 from app.core import audit, seal
 from app.core.db import get_session
-from app.core.rbac import any_user
+from app.core.rbac import any_user, lead_only
+from app.models.audit import AuditCheckpoint
 from app.models.user import User
 from app.modules.commission import receipts, service
-from app.modules.commission.schemas import AuditEventRead, ChainReportRead
+from app.modules.commission.schemas import (
+    AuditEventRead,
+    ChainReportRead,
+    CheckpointRead,
+    CheckpointVerifyRead,
+)
+
+
+def _to_checkpoint_read(cp: AuditCheckpoint) -> CheckpointRead:
+    assert cp.id is not None
+    return CheckpointRead(
+        id=cp.id,
+        engagement_id=cp.engagement_id,
+        through_event_id=cp.through_event_id,
+        event_count=cp.event_count,
+        tip_hash=cp.tip_hash,
+        created_at=cp.created_at,
+        dev_key=bool(cp.sealed_json.get("seal", {}).get("dev_key", True)),
+        sealed=cp.sealed_json,
+    )
+
 
 router = APIRouter(tags=["audit"])
 
@@ -33,6 +54,48 @@ def verify(
         valid=r.valid,
         events_checked=r.events_checked,
         first_break_id=r.first_break_id,
+        reason=r.reason,
+    )
+
+
+@router.post(
+    "/engagements/{engagement_id}/checkpoints", response_model=CheckpointRead, status_code=201
+)
+def create_checkpoint(
+    engagement_id: int, user: User = Depends(lead_only), session: Session = Depends(get_session)
+) -> CheckpointRead:
+    """Seal the current audit-chain tip under Jackal's Ed25519 key. Lead-only, append-only.
+
+    This is the anti-rewrite anchor (THREAT_MODEL §4): export the sealed block out of band and a
+    later database rewrite is detectable offline against Jackal's public key, even by a party that
+    never reaches the server. Not an operation against a target, so it does not go through the gate.
+    """
+    service.get_engagement(session, engagement_id)
+    cp = audit.create_checkpoint(session, engagement_id, user.id)
+    return _to_checkpoint_read(cp)
+
+
+@router.get("/engagements/{engagement_id}/checkpoints", response_model=list[CheckpointRead])
+def list_checkpoints(
+    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+) -> list[CheckpointRead]:
+    service.get_engagement(session, engagement_id)
+    return [_to_checkpoint_read(cp) for cp in audit.list_checkpoints(session, engagement_id)]
+
+
+@router.get("/engagements/{engagement_id}/checkpoints/verify", response_model=CheckpointVerifyRead)
+def verify_checkpoints(
+    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+) -> CheckpointVerifyRead:
+    """Verify the chain and every sealed checkpoint against the server's current public key."""
+    service.get_engagement(session, engagement_id)
+    r = audit.verify_checkpoints(session, engagement_id)
+    return CheckpointVerifyRead(
+        engagement_id=r.engagement_id,
+        valid=r.valid,
+        chain_valid=r.chain_valid,
+        checkpoints_checked=r.checkpoints_checked,
+        first_bad_checkpoint_id=r.first_bad_checkpoint_id,
         reason=r.reason,
     )
 

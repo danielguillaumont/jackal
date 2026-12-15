@@ -129,6 +129,26 @@ class ChainReportRead(BaseModel):
     reason: str | None
 
 
+class CheckpointRead(BaseModel):
+    id: int
+    engagement_id: int
+    through_event_id: int | None
+    event_count: int
+    tip_hash: str
+    created_at: UTCDatetime
+    dev_key: bool
+    sealed: dict[str, Any]
+
+
+class CheckpointVerifyRead(BaseModel):
+    engagement_id: int
+    valid: bool
+    chain_valid: bool
+    checkpoints_checked: int
+    first_bad_checkpoint_id: int | None
+    reason: str | None
+
+
 # --- gate probe ------------------------------------------------------------
 
 
