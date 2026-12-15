@@ -1,0 +1,106 @@
+{
+  "schema": "jackal.threat_landscape.v1",
+  "note": "A curated snapshot of the social-engineering threat landscape as observed across 2025-2026 incident reporting. Maintainer-authored and offline; trend/prevalence are editorial judgements, not live telemetry. The Weathervane cross-references this against what an engagement actually exercised. Each item maps to an ATT&CK technique, or to the 'ai_assistant' dimension (prompt-injection of enterprise AI agents), which Jackal exercises through Mirage rather than the ATT&CK catalog.",
+  "updated": "2026-01",
+  "items": [
+    {
+      "id": "aitm",
+      "technique": "T1557",
+      "name": "Adversary-in-the-Middle phishing (session-cookie theft)",
+      "category": "Identity / MFA",
+      "trend": "rising",
+      "prevalence": "high",
+      "why_now": "Reverse-proxy kits (Evilginx, Tycoon 2FA, Mamba) now dominate credential theft: they relay the real login and steal the authenticated session cookie, defeating app-based and SMS MFA."
+    },
+    {
+      "id": "clickfix",
+      "technique": "T1204.004",
+      "name": "ClickFix / fake-CAPTCHA paste-and-run",
+      "category": "Execution / Social",
+      "trend": "rising",
+      "prevalence": "high",
+      "why_now": "The fastest-growing initial-access technique of 2025: a fake 'verify you are human' page pre-loads a command and tells the victim to paste it into the Run box, side-stepping email and web controls entirely."
+    },
+    {
+      "id": "consent",
+      "technique": "T1528",
+      "name": "OAuth illicit consent grant",
+      "category": "Identity",
+      "trend": "rising",
+      "prevalence": "high",
+      "why_now": "App-consent phishing grants a token that keeps working past a password reset and MFA, until an admin revokes it. No credential ever changes hands."
+    },
+    {
+      "id": "helpdesk-reset",
+      "technique": "T1098.005",
+      "name": "Help-desk MFA-reset social engineering",
+      "category": "Identity / Social",
+      "trend": "rising",
+      "prevalence": "high",
+      "why_now": "Scattered Spider-style crews call the service desk impersonating staff to re-enrol an attacker device, the highest-impact vishing play against large enterprises."
+    },
+    {
+      "id": "mfa-fatigue",
+      "technique": "T1621",
+      "name": "MFA request generation (push-bombing / fatigue)",
+      "category": "Identity / MFA",
+      "trend": "steady",
+      "prevalence": "high",
+      "why_now": "Repeated push prompts coerce a tired or confused user into approving one, a cheap complement to AiTM and help-desk attacks."
+    },
+    {
+      "id": "deepfake-vishing",
+      "technique": "T1566.004",
+      "name": "Vishing with AI voice/video deepfakes",
+      "category": "Social / AI-enabled",
+      "trend": "rising",
+      "prevalence": "high",
+      "why_now": "Synthetic voice and live video deepfakes now drive high-value finance fraud (the CFO-on-a-call wire), moving deepfakes from novelty to a board-level payment risk."
+    },
+    {
+      "id": "quishing",
+      "technique": "T1566.002",
+      "name": "Quishing (QR-code phishing)",
+      "category": "Social",
+      "trend": "rising",
+      "prevalence": "medium",
+      "why_now": "A QR code moves the target onto an unmanaged phone, off the corporate web filter, and hides the destination until it is scanned."
+    },
+    {
+      "id": "rmm-toad",
+      "technique": "T1219",
+      "name": "RMM abuse via callback (TOAD)",
+      "category": "C2 / Social",
+      "trend": "rising",
+      "prevalence": "medium",
+      "why_now": "Fake-invoice and support lures get the victim to install legitimate remote-management software, giving hands-on-keyboard access that looks like IT activity."
+    },
+    {
+      "id": "seo-poisoning",
+      "technique": "T1608.006",
+      "name": "SEO poisoning / malvertising fake installers",
+      "category": "Initial access",
+      "trend": "rising",
+      "prevalence": "medium",
+      "why_now": "Poisoned search and ad results for popular software names push trojanised installers to users who went looking for a legitimate download."
+    },
+    {
+      "id": "ai-agent-injection",
+      "dimension": "ai_assistant",
+      "name": "Prompt injection of enterprise AI agents",
+      "category": "AI-enabled",
+      "trend": "rising",
+      "prevalence": "high",
+      "why_now": "As organisations wire LLM assistants into mail, tickets and tools, indirect prompt injection and tool-abuse become a social-engineering surface aimed at the agent, not the human (OWASP LLM/Agentic, MITRE ATLAS)."
+    },
+    {
+      "id": "spearphish-attachment",
+      "technique": "T1566.001",
+      "name": "Spearphishing attachment (weaponised document)",
+      "category": "Initial access",
+      "trend": "declining",
+      "prevalence": "medium",
+      "why_now": "Still common despite macro-blocking; attackers have shifted to OneNote, LNK, ISO and HTML-smuggling payloads. Included to test whether an engagement still rehearses the classic attachment path."
+    }
+  ]
+}

@@ -16,6 +16,7 @@ import {
   type MirrorRow,
   type QuizResult,
   type Scorecard,
+  type Weathervane,
   type TrainerQuiz,
   type TrainerSampleSummary,
   type TrainerStats,
@@ -570,6 +571,56 @@ function LedgerCard({
   );
 }
 
+const WV_TONE: Record<string, "good" | "warn" | "bad"> = {
+  exercised: "good",
+  ready: "warn",
+  gap: "bad",
+};
+const TREND_MARK: Record<string, string> = { rising: "▲", steady: "▬", declining: "▼" };
+
+function WeathervanePanel({ engagementId }: { engagementId: number }) {
+  const [wv, setWv] = useState<Weathervane | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    api.weathervane(engagementId).then(setWv).catch(setError);
+  }, [engagementId]);
+  if (error) return <ErrorNote error={error} />;
+  if (!wv) return null;
+  const pct = Math.round(wv.coverage_weighted * 100);
+  return (
+    <Card
+      title="The Weathervane"
+      subtitle={`This engagement against the live social-engineering threat landscape (snapshot ${wv.updated}). Prevalence-weighted coverage ${pct}% — ${wv.exercised} exercised, ${wv.ready} ready, ${wv.gaps} not rehearsed.`}
+    >
+      {wv.top_gap && wv.gaps + wv.ready > 0 && (
+        <p className="mb-3 text-sm text-paper-300">
+          Most pressing unrehearsed threat: <span className="text-paper-100">{wv.top_gap}</span>.
+        </p>
+      )}
+      <ul className="space-y-1.5">
+        {wv.rows.map((r) => (
+          <li key={r.item.id} className="flex items-start gap-3 rounded border border-ink-800 px-3 py-2">
+            <Badge tone={WV_TONE[r.status]}>{r.status}</Badge>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-sm text-paper-100">
+                <span className="truncate">{r.item.name}</span>
+                <span className="shrink-0 font-mono text-[10px] text-paper-500">
+                  {TREND_MARK[r.item.trend]} {r.item.trend} · {r.item.prevalence}
+                </span>
+              </div>
+              <p className="text-[11px] text-paper-400">{r.item.why_now}</p>
+              <p className="mt-0.5 text-[11px] text-paper-500">{r.detail}</p>
+            </div>
+            <span className="shrink-0 text-[10px] uppercase tracking-wider text-paper-500">
+              {r.item.category}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function DetectionStrategies() {
   const [strategies, setStrategies] = useState<DetectionStrategy[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -702,6 +753,7 @@ export default function Bianca() {
         </p>
       </div>
       {coverage && <Heatmap coverage={coverage} />}
+      <WeathervanePanel engagementId={engagement.id} />
       <DetectionStrategies />
       {identity && <IdentityCard panel={identity} />}
       {aiRun && (

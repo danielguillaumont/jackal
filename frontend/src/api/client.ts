@@ -134,6 +134,33 @@ export interface DetectionStrategy {
   analytics: Analytic[];
 }
 
+/** The Weathervane: engagement coverage vs the curated live threat landscape. */
+export interface LandscapeItem {
+  id: string;
+  name: string;
+  category: string;
+  trend: "rising" | "steady" | "declining";
+  prevalence: "high" | "medium" | "low";
+  why_now: string;
+  technique: string | null;
+  dimension: string | null;
+}
+export interface WeathervaneRow {
+  item: LandscapeItem;
+  status: "exercised" | "ready" | "gap";
+  detail: string;
+}
+export interface Weathervane {
+  engagement_id: number;
+  updated: string;
+  rows: WeathervaneRow[];
+  coverage_weighted: number;
+  exercised: number;
+  ready: number;
+  gaps: number;
+  top_gap: string | null;
+}
+
 export const get = <T>(path: string) => request<T>(path);
 
 /** Fetch an authenticated file and hand it to the browser as a download. */
@@ -1170,6 +1197,7 @@ export const api = {
     ),
   mirror: (cid: number) => get<Mirror>(`/bianca/campaigns/${cid}/mirror`),
   coverage: (eid: number) => get<Coverage>(`/bianca/engagements/${eid}/coverage`),
+  weathervane: (eid: number) => get<Weathervane>(`/bianca/engagements/${eid}/weathervane`),
   detectionStrategies: () => get<DetectionStrategy[]>("/bianca/detection-strategies"),
   trainerSamples: () => get<TrainerSampleSummary[]>("/bianca/trainer/samples"),
   trainerQuiz: (id: string) => get<TrainerQuiz>(`/bianca/trainer/samples/${encodeURIComponent(id)}`),

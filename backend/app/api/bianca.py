@@ -16,7 +16,14 @@ from app.core import access
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.models.user import User
-from app.modules.bianca import callback, detection_strategy, ledger, service, trainer
+from app.modules.bianca import (
+    callback,
+    detection_strategy,
+    ledger,
+    service,
+    trainer,
+    weathervane,
+)
 from app.modules.bianca.schemas import (
     CoverageRead,
     DetectionArtifactRead,
@@ -69,6 +76,15 @@ def engagement_coverage(
     session: Session = Depends(get_session),
 ) -> CoverageRead:
     return service.coverage(session, engagement_id)
+
+
+@router.get("/engagements/{engagement_id}/weathervane", response_model=weathervane.Weathervane)
+def engagement_weathervane(
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> weathervane.Weathervane:
+    """Coverage against the curated live threat landscape: exercised / ready / gap per trend."""
+    return weathervane.build(session, engagement_id)
 
 
 @router.get("/engagements/{engagement_id}/navigator/{kind}.json")
