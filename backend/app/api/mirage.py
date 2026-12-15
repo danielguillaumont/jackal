@@ -17,6 +17,7 @@ from app.middleware.gate import OPERATIONAL, authorize
 from app.models.user import User
 from app.modules.commission import service as commission
 from app.modules.mirage import service
+from app.modules.mirage.regression import RegressionReport
 from app.modules.mirage.schemas import AgentView, MirageRunRead, MirageRunRequest, ProbeView
 
 router = APIRouter(prefix="/mirage", tags=["mirage"])
@@ -65,3 +66,14 @@ def get_run(
     run_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> MirageRunRead:
     return service.to_read(session, service.get_run(session, run_id))
+
+
+@router.get("/runs/{run_id}/diff", response_model=RegressionReport)
+def diff_run(
+    run_id: int,
+    against: int | None = None,
+    _: User = Depends(any_user),
+    session: Session = Depends(get_session),
+) -> RegressionReport:
+    """The Rehearsal: what regressed or got fixed since an earlier run (default: previous)."""
+    return service.diff(session, run_id, against)

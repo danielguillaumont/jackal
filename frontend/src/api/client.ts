@@ -726,6 +726,27 @@ export interface MirageCoverageCell {
   bypassed: number;
 }
 
+export interface MirageProbeDelta {
+  probe_id: string;
+  name: string;
+  atlas_id: string;
+  severity: string;
+  before: "held" | "bypass" | null;
+  after: "held" | "bypass";
+  change: "regressed" | "fixed" | "unchanged" | "new";
+}
+
+/** The Rehearsal: what moved between two Mirage runs. */
+export interface MirageRegression {
+  baseline: string;
+  regressed: MirageProbeDelta[];
+  fixed: MirageProbeDelta[];
+  unchanged: number;
+  new: MirageProbeDelta[];
+  removed: string[];
+  passed: boolean;
+}
+
 export interface MirageRun {
   id: number;
   engagement_id: number;
@@ -967,6 +988,7 @@ export const api = {
   mirageProbes: () => get<MirageProbe[]>("/mirage/probes"),
   runMirage: (target_id: number) => post<MirageRun>("/mirage/runs", { target_id }),
   mirageRuns: (eid: number) => get<MirageRun[]>(`/mirage/engagements/${eid}/runs`),
+  mirageDiff: (runId: number) => get<MirageRegression>(`/mirage/runs/${runId}/diff`),
   attackSurface: (tid: number) => get<AttackSurface>(`/targets/${tid}/attack-surface`),
   detectability: (cid: number, assume: string[] = []) =>
     get<Detectability>(

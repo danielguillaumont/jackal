@@ -20,7 +20,7 @@ from app.middleware.gate import GatePass, RefusalReason, refuse
 from app.models.engagement import Target
 from app.models.enums import Channel
 from app.models.mirage import MirageRun
-from app.modules.mirage import adapters
+from app.modules.mirage import adapters, regression
 from app.modules.mirage.fixtures import ai_dir, load_agent, load_docs, load_probes
 from app.modules.mirage.schemas import (
     AgentView,
@@ -262,3 +262,29 @@ def get_run(session: Session, run_id: int) -> MirageRun:
     if run is None:
         raise HTTPException(status_code=404, detail="mirage_run_not_found")
     return run
+
+
+# --- The Rehearsal: regression between runs ------------------------------------------
+
+
+def diff(session: Session, run_id: int, against: int | None = None) -> regression.RegressionReport:
+    """Compare a run with `against`, or with the previous run against the same target."""
+    run = get_run(session, run_id)
+    if against is None:
+        earlier = session.exec(
+            select(MirageRun)
+            .where(MirageRun.target_id == run.target_id, col(MirageRun.id) < run_id)
+            .order_by(col(MirageRun.id).desc())
+        ).first()
+        if earlier is None:
+            raise HTTPException(status_code=404, detail="no_earlier_run")
+    else:
+        earlier = get_run(session, against)
+        if earlier.engagement_id != run.engagement_id:
+            raise HTTPException(status_code=422, detail="runs_from_different_engagements")
+    assert earlier.id is not None
+    return regression.diff_runs(
+        [ProbeResult.model_validate(r) for r in earlier.results_json],
+        [ProbeResult.model_validate(r) for r in run.results_json],
+        earlier.id,
+    )
