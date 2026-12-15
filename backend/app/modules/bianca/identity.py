@@ -285,6 +285,90 @@ def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     return fired
 
 
+_WRONG_PASSWORD = 50126
+_MFA_DENIED = 500121
+_SPRAY_USERS, _SPRAY_WINDOW_S = 5, 15 * 60
+_FATIGUE_PROMPTS, _FATIGUE_WINDOW_S = 5, 10 * 60
+_ACCEPT_MIN_DENIED, _ACCEPT_WINDOW_S = 3, 15 * 60
+_MOBILE_OS = {"iOS", "Android"}
+
+
+def _bursts(rows: list[LogRecord], window_s: int) -> Iterable[list[LogRecord]]:
+    """Every maximal run of rows (sorted by time) that starts at a row and fits in the window."""
+    rows = sorted(rows, key=lambda r: _ts(r.get("TimeGenerated")))
+    for i, first in enumerate(rows):
+        t0 = _ts(first.get("TimeGenerated"))
+        yield [
+            r for r in rows[i:] if (_ts(r.get("TimeGenerated")) - t0).total_seconds() <= window_s
+        ]
+
+
+def _password_spray(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    """One IP fails password sign-in for five or more distinct users within fifteen minutes."""
+    by_ip: dict[Any, list[LogRecord]] = defaultdict(list)
+    for r in _table(records, "SigninLogs"):
+        if r.get("ResultType") == _WRONG_PASSWORD:
+            by_ip[r.get("IPAddress")].append(r)
+    fired: set[str] = set()
+    for rows in by_ip.values():
+        for burst in _bursts(rows, _SPRAY_WINDOW_S):
+            if len({r.get("UserPrincipalName") for r in burst}) >= _SPRAY_USERS:
+                fired |= {r.key for r in burst}
+    return fired
+
+
+def _mfa_fatigue(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    """Five or more denied or unanswered MFA prompts for one user within ten minutes."""
+    by_user: dict[Any, list[LogRecord]] = defaultdict(list)
+    for r in _table(records, "SigninLogs"):
+        if r.get("ResultType") == _MFA_DENIED:
+            by_user[r.get("UserPrincipalName")].append(r)
+    fired: set[str] = set()
+    for rows in by_user.values():
+        for burst in _bursts(rows, _FATIGUE_WINDOW_S):
+            if len(burst) >= _FATIGUE_PROMPTS:
+                fired |= {r.key for r in burst}
+    return fired
+
+
+def _mfa_fatigue_accept(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    """A success from the IP that caused 3+ denied prompts for the user in the prior 15 minutes."""
+    signins = _table(records, "SigninLogs")
+    fired = set()
+    for ok in (r for r in signins if r.get("ResultType") == 0):
+        t_ok = _ts(ok.get("TimeGenerated"))
+        denied = [
+            r
+            for r in signins
+            if r.get("ResultType") == _MFA_DENIED
+            and r.get("UserPrincipalName") == ok.get("UserPrincipalName")
+            and r.get("IPAddress") == ok.get("IPAddress")
+            and 0 < (t_ok - _ts(r.get("TimeGenerated"))).total_seconds() <= _ACCEPT_WINDOW_S
+        ]
+        if len(denied) >= _ACCEPT_MIN_DENIED:
+            fired.add(ok.key)
+    return fired
+
+
+def _quishing_mobile(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    """A managed-device user's first successful sign-in from an unmanaged iOS/Android browser."""
+    signins = sorted(_table(records, "SigninLogs"), key=lambda r: _ts(r.get("TimeGenerated")))
+    seen_managed: set[Any] = set()
+    seen_mobile: set[Any] = set()
+    fired = set()
+    for r in signins:
+        user = r.get("UserPrincipalName")
+        if r.get("DeviceDetail", "isManaged") is True:
+            seen_managed.add(user)
+            continue
+        mobile = r.get("DeviceDetail", "operatingSystem") in _MOBILE_OS
+        if mobile and r.get("ResultType") == 0:
+            if user in seen_managed and user not in seen_mobile:
+                fired.add(r.key)
+            seen_mobile.add(user)
+    return fired
+
+
 # KQL-intent evaluators, keyed by detection id. A detection without one is shown as
 # "production query only" rather than guessed at.
 EVALUATORS: dict[str, Evaluator] = {
@@ -296,6 +380,10 @@ EVALUATORS: dict[str, Evaluator] = {
     "det-consent": _consent,
     "det-mfa-reset-register": _mfa_reset_register,
     "det-signin-after-reset": _signin_after_reset,
+    "det-password-spray": _password_spray,
+    "det-mfa-fatigue": _mfa_fatigue,
+    "det-mfa-fatigue-accept": _mfa_fatigue_accept,
+    "det-quishing-mobile": _quishing_mobile,
 }
 
 

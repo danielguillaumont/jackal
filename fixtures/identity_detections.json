@@ -181,6 +181,90 @@
       "sigma_rule": null,
       "sigma_note": "Needs the user's IP history and the registration time — a correlation, not a single-event Sigma rule.",
       "response": "Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window."
+    },
+    {
+      "id": "det-password-spray",
+      "name": "Password spray from one source",
+      "summary": "One IP fails password sign-in for five or more different users within fifteen minutes: the spray that usually precedes MFA fatigue.",
+      "data_source": "Microsoft Sentinel — SigninLogs",
+      "entra_id_protection_risk": [
+        "passwordSpray"
+      ],
+      "kql": [
+        "SigninLogs",
+        "| where TimeGenerated > ago(1h)",
+        "| where ResultType == 50126",
+        "| summarize Users = dcount(UserPrincipalName), Attempts = count() by IPAddress, bin(TimeGenerated, 15m)",
+        "| where Users >= 5"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "A distinct-count aggregation over a time window — expressed as KQL rather than a single Sigma selection.",
+      "response": "Block the source IP, check every sprayed account for a later success, and enforce a banned-password list."
+    },
+    {
+      "id": "det-mfa-fatigue",
+      "name": "MFA push bombing",
+      "summary": "Five or more denied or unanswered MFA prompts for one user within ten minutes: an attacker with the password trying to wear the user down.",
+      "data_source": "Microsoft Sentinel — SigninLogs",
+      "entra_id_protection_risk": [
+        "mfaFraud"
+      ],
+      "kql": [
+        "SigninLogs",
+        "| where TimeGenerated > ago(1h)",
+        "| where ResultType == 500121",
+        "| summarize Prompts = count(), IPs = make_set(IPAddress) by UserPrincipalName, bin(TimeGenerated, 10m)",
+        "| where Prompts >= 5"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "A count over a time window — expressed as KQL rather than a single Sigma selection.",
+      "response": "Call the user on a directory number, reset the password, and move them to number matching or phishing-resistant MFA."
+    },
+    {
+      "id": "det-mfa-fatigue-accept",
+      "name": "Sign-in approved after an MFA prompt storm",
+      "summary": "A successful sign-in from the same IP that, minutes earlier, triggered three or more denied MFA prompts for that user: the user gave in.",
+      "data_source": "Microsoft Sentinel — SigninLogs",
+      "entra_id_protection_risk": [
+        "mfaFraud",
+        "unfamiliarFeatures"
+      ],
+      "kql": [
+        "let storm = SigninLogs",
+        "| where TimeGenerated > ago(1h) and ResultType == 500121",
+        "| summarize Denied = count(), Last = max(TimeGenerated) by UserPrincipalName, IPAddress",
+        "| where Denied >= 3;",
+        "SigninLogs",
+        "| where TimeGenerated > ago(1h) and ResultType == 0",
+        "| join kind=inner storm on UserPrincipalName, IPAddress",
+        "| where TimeGenerated between (Last .. Last + 15m)",
+        "| project TimeGenerated, UserPrincipalName, IPAddress, Denied"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Correlation between a failure burst and a later success — expressed as KQL.",
+      "response": "Revoke the session immediately, reset the password, remove any method registered after the approval, and review mailbox rules."
+    },
+    {
+      "id": "det-quishing-mobile",
+      "name": "First sign-in from an unmanaged phone",
+      "summary": "A user who signs in from managed devices suddenly authenticates from an unmanaged iOS or Android browser: the device switch a QR-code lure is built to cause.",
+      "data_source": "Microsoft Sentinel — SigninLogs",
+      "entra_id_protection_risk": [
+        "unfamiliarFeatures"
+      ],
+      "kql": [
+        "let managed = SigninLogs",
+        "| where TimeGenerated > ago(30d) and tobool(DeviceDetail.isManaged)",
+        "| distinct UserPrincipalName;",
+        "SigninLogs",
+        "| where TimeGenerated > ago(1h) and ResultType == 0",
+        "| where tostring(DeviceDetail.operatingSystem) in ('iOS','Android') and not(tobool(DeviceDetail.isManaged))",
+        "| where UserPrincipalName in (managed)",
+        "| project TimeGenerated, UserPrincipalName, IPAddress, DeviceDetail"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Needs the user's device history (a baseline) — expressed as KQL rather than a single Sigma selection.",
+      "response": "Confirm with the user, revoke sessions, and require compliant devices for browser access to mail through Conditional Access."
     }
   ]
 }

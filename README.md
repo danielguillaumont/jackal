@@ -50,6 +50,8 @@ Jackal emulates the attack surface behind the majority of today's cloud intrusio
 - **Device-code phishing** — OAuth device-grant abuse, detected on the `deviceCode` auth protocol.
 - **OAuth consent phishing** — illicit Graph-scope grants, detected in the consent audit trail.
 - **Help-desk MFA reset (The Switchboard)** — the Scattered Spider route: a vishing practice script for service-desk staff, then an emulated password reset, new MFA registration and first sign-in, caught by correlating the reset, the registration and a sign-in from a never-seen IP.
+- **Password spray to MFA fatigue** — the Lapsus$ route: one IP fails passwords across the org, then floods one account with MFA prompts until it is approved. Caught three ways: the spray (distinct users per IP), the prompt storm (denied prompts per user), and the approval from the same IP minutes later.
+- **QR-code phishing (quishing)** — a benign QR lure (the code leads to the static training page) moves the victim from a managed laptop to a personal phone; caught as a managed user's first sign-in from an unmanaged iOS or Android browser.
 
 Every token-theft stage is **emulated only** — no proxy is stood up, no real token is requested or captured, no tenant is touched. Stages emit synthetic Entra/M365 log events, and the detection layer fires on them live.
 

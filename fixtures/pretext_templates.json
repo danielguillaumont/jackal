@@ -67,6 +67,25 @@
       ],
       "awareness_note": "A caller posing as a locked-out employee pushes the service desk to reset a password and enrol a new MFA device. Verify identity out of band: call back on the number in the directory and confirm with the caller's manager before any reset.",
       "builtin": true
+    },
+    {
+      "channel": "email",
+      "title": "Benefits enrolment — scan to confirm",
+      "body_template": "Hello {recipient_name},\n\nOpen enrolment for {org} closes on Friday. To confirm your selections, scan the QR code below with your phone.\n\n[QR code — in this simulation it encodes {training_link}]\n\nThank you,\n{persona_name}\n{persona_role}, {persona_org}",
+      "variables": [
+        "recipient_name",
+        "org",
+        "training_link",
+        "persona_name",
+        "persona_role",
+        "persona_org"
+      ],
+      "mitre_mapping": [
+        "T1566.002",
+        "T1078.004"
+      ],
+      "awareness_note": "A QR code moves you from your work laptop to your phone, where link scanning and device checks do not follow. Open benefits and HR systems from the intranet, never from a code in an email.",
+      "builtin": true
     }
   ],
   "vishing_scripts": {

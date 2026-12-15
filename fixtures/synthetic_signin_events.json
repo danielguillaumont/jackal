@@ -68,7 +68,263 @@
           "deviceId": "",
           "isManaged": false
         }
+      },
+    {
+      "_label": "positive",
+      "_detection_id": "det-password-spray",
+      "TimeGenerated": "2026-12-01T09:00:30Z",
+      "UserPrincipalName": "ava.lindqvist@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-password-spray",
+      "TimeGenerated": "2026-12-01T09:01:30Z",
+      "UserPrincipalName": "ben.okoro@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-password-spray",
+      "TimeGenerated": "2026-12-01T09:02:30Z",
+      "UserPrincipalName": "clara.mendes@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-password-spray",
+      "TimeGenerated": "2026-12-01T09:03:30Z",
+      "UserPrincipalName": "dev.patel@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-password-spray",
+      "TimeGenerated": "2026-12-01T09:04:30Z",
+      "UserPrincipalName": "elif.sahin@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-password-spray",
+      "TimeGenerated": "2026-12-01T09:05:30Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-12-01T08:40:00Z",
+      "UserPrincipalName": "callum.reeve@greyholdings.example",
+      "IPAddress": "203.0.113.55",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-12-01T08:41:00Z",
+      "UserPrincipalName": "callum.reeve@greyholdings.example",
+      "IPAddress": "203.0.113.55",
+      "AuthenticationProtocol": "none",
+      "ResultType": 50126,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue",
+      "TimeGenerated": "2026-12-01T09:20:10Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user declined the authentication"
       }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue",
+      "TimeGenerated": "2026-12-01T09:21:10Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user did not respond to mobile app notification"
+      }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue",
+      "TimeGenerated": "2026-12-01T09:22:10Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user declined the authentication"
+      }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue",
+      "TimeGenerated": "2026-12-01T09:23:10Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user did not respond to mobile app notification"
+      }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue",
+      "TimeGenerated": "2026-12-01T09:24:10Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user declined the authentication"
+      }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue",
+      "TimeGenerated": "2026-12-01T09:25:10Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user did not respond to mobile app notification"
+      }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-mfa-fatigue-accept",
+      "TimeGenerated": "2026-12-01T09:28:40Z",
+      "UserPrincipalName": "nadia.okafor@greyholdings.example",
+      "IPAddress": "198.51.100.140",
+      "AuthenticationProtocol": "none",
+      "ResultType": 0,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "DeviceDetail": {
+        "deviceId": "",
+        "operatingSystem": "Windows",
+        "isManaged": false
+      }
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-12-01T07:55:00Z",
+      "UserPrincipalName": "hugo.delacroix@greyholdings.example",
+      "IPAddress": "203.0.113.80",
+      "AuthenticationProtocol": "none",
+      "ResultType": 500121,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "Status": {
+        "additionalDetails": "MFA denied; user did not respond to mobile app notification"
+      }
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-12-01T07:57:00Z",
+      "UserPrincipalName": "hugo.delacroix@greyholdings.example",
+      "IPAddress": "203.0.113.80",
+      "AuthenticationProtocol": "none",
+      "ResultType": 0,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online"
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-12-01T08:10:00Z",
+      "UserPrincipalName": "lena.virtanen@greyholdings.example",
+      "IPAddress": "203.0.113.55",
+      "AuthenticationProtocol": "none",
+      "ResultType": 0,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "DeviceDetail": {
+        "deviceId": "5b1c-managed-laptop",
+        "operatingSystem": "Windows",
+        "isManaged": true
+      }
+    },
+    {
+      "_label": "positive",
+      "_detection_id": "det-quishing-mobile",
+      "TimeGenerated": "2026-12-01T10:05:00Z",
+      "UserPrincipalName": "lena.virtanen@greyholdings.example",
+      "IPAddress": "198.51.100.77",
+      "AuthenticationProtocol": "none",
+      "ResultType": 0,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "DeviceDetail": {
+        "deviceId": "",
+        "operatingSystem": "iOS",
+        "browser": "Mobile Safari",
+        "isManaged": false
+      }
+    },
+    {
+      "_label": "negative",
+      "TimeGenerated": "2026-12-01T08:20:00Z",
+      "UserPrincipalName": "ines.moreau@greyholdings.example",
+      "IPAddress": "203.0.113.90",
+      "AuthenticationProtocol": "none",
+      "ResultType": 0,
+      "AppDisplayName": "OfficeHome",
+      "ResourceDisplayName": "Office 365 Exchange Online",
+      "DeviceDetail": {
+        "deviceId": "",
+        "operatingSystem": "Android",
+        "isManaged": false
+      }
+    }
   ],
   "AADUserRiskEvents": [
     {

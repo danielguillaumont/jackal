@@ -337,3 +337,15 @@
 - Tests: loopback-only URL rules, a fake Ollama on 127.0.0.1 for the round trip, unreachable port, same markers,
   guardrail before model, a gated and audited run end to end, off-by-default refusal, 502 path. The M9 invariant test
   now asserts "bundled by default, loopback-only when opted in, never a third-party API".
+
+## 2026-12-15 — Tier 3: MFA fatigue and quishing chains
+- `chain-mfa-fatigue` (T1591 → T1110.003 → T1621 → T1078.004) and `chain-quishing` (T1566.002 → T1078.004). Every
+  identity stage is emulated; T1110.003 and T1621 join `MUST_BE_EMULATED`, so no chain can run them live.
+- Four KQL detections with offline evaluators: `det-password-spray` (5+ users failing from one IP in 15 min),
+  `det-mfa-fatigue` (5+ denied prompts for one user in 10 min), `det-mfa-fatigue-accept` (a success from the storm's IP
+  within 15 min) and `det-quishing-mobile` (a managed user's first unmanaged iOS/Android sign-in). Sigma notes explain
+  why each is KQL-only (aggregations and baselines).
+- Synthetic events with positives and near-miss negatives; a "Benefits enrolment — scan to confirm" pretext whose QR
+  placeholder encodes only the static training link.
+- Tests: chain shape, positives fire and negatives do not, window and threshold edges, both chains caught end to end,
+  pretext mapping.

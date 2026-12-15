@@ -41,6 +41,8 @@ def test_chains_load_and_every_token_theft_stage_is_emulated() -> None:
         "chain-devicecode",
         "chain-consent",
         "chain-helpdesk-reset",
+        "chain-mfa-fatigue",
+        "chain-quishing",
     }
     for c in cs.chains:
         for s in c.stages:
