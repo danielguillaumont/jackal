@@ -30,8 +30,10 @@ jobs:
       - name: pip-audit (backend)
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip install -e backend -c backend/constraints.txt
-          pip-audit --skip-editable --strict
+          # Audit the pinned transitive closure directly. Auditing the installed
+          # environment trips over the editable `jackal` dist; the lock file is
+          # the real dependency surface anyway.
+          pip-audit -r backend/constraints.txt --strict
 
       - uses: actions/setup-node@v4
         with:
