@@ -36,6 +36,25 @@
       "mitre_mapping": ["T1566.004", "T1598"],
       "awareness_note": "A caller impersonating a supplier to pressure a payment change. Use call-back verification on a known number.",
       "builtin": true
+    },
+    {
+      "channel": "email",
+      "title": "Shared document — verification required to view",
+      "body_template": "Hi {recipient_name},\n\n{persona_name} shared \"Q4 board pack (draft)\" with you on the {org} document portal. The portal now asks for a quick human verification before opening shared files.\n\n{training_link}\n\nThanks,\n{persona_name}\n{persona_role}, {persona_org}",
+      "variables": [
+        "recipient_name",
+        "org",
+        "training_link",
+        "persona_name",
+        "persona_role",
+        "persona_org"
+      ],
+      "mitre_mapping": [
+        "T1566.002",
+        "T1204.004"
+      ],
+      "awareness_note": "ClickFix: a fake 'verify you are human' page tells you to press Win+R, paste and press Enter. That pastes an attacker's command into your computer. No legitimate page ever asks for this. Close the page and report it.",
+      "builtin": true
     }
   ],
   "vishing_scripts": {

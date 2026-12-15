@@ -293,8 +293,8 @@ def render_pretext(
     for key, val in values.items():
         body = body.replace("{" + key + "}", str(val))
 
-    # Belt and braces: the rendered artifact must not itself be a capture form.
-    training.assert_no_capture(body)
+    # Belt and braces: the rendered artifact must not itself be a capture form or run script.
+    training.assert_inert(body)
     return RenderedPretext(
         subject=pretext.title,
         body=body,
@@ -321,8 +321,13 @@ def landing_page(session: Session, token: str) -> LandingPage:
     )
 
 
+CLICKFIX = "T1204.004"
+
+
 def landing_html(session: Session, token: str) -> str:
     page = landing_page(session, token)
+    if CLICKFIX in page.techniques:
+        return training.render_clickfix_html(page.lesson, page.techniques)
     return training.render_training_html(page.headline, page.lesson, page.techniques)
 
 
