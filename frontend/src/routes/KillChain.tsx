@@ -16,6 +16,7 @@ import {
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime } from "../components/ui";
 import { useSession } from "../session";
+import QueryTabs from "../components/QueryTabs";
 
 function DetectionCard({ d, fired }: { d: IdentityDetection; fired: boolean | null }) {
   if (!d.resolved) {
@@ -49,11 +50,7 @@ function DetectionCard({ d, fired }: { d: IdentityDetection; fired: boolean | nu
         <pre className="mt-1 max-h-48 overflow-auto rounded bg-ink-950 p-2 font-mono text-[10px] leading-relaxed text-sky-200">
           {d.kql}
         </pre>
-        {d.sigma_yaml && (
-          <pre className="mt-1 max-h-48 overflow-auto rounded bg-ink-950 p-2 font-mono text-[10px] leading-relaxed text-emerald-200">
-            {d.sigma_yaml}
-          </pre>
-        )}
+        {d.sigma_yaml && <QueryTabs sigma={d.sigma_yaml} translations={d.translations} size="text-[10px]" />}
       </details>
     </div>
   );

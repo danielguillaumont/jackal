@@ -5,6 +5,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.core.schemas import UTCDatetime
+from app.modules.bianca.translate import Translations
 
 
 class DetectionView(BaseModel):
@@ -19,6 +20,7 @@ class DetectionView(BaseModel):
     sigma_note: str | None = None
     response: str = ""
     local_evaluator: bool = False
+    translations: Translations | None = None  # Sigma as KQL / SPL / Elastic
 
 
 class StageView(BaseModel):

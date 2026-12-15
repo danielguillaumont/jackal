@@ -17,6 +17,7 @@ import {
   type TrainerStats,
 } from "../api/client";
 import AuditLog from "../components/AuditLog";
+import QueryTabs from "../components/QueryTabs";
 import { AiCoverage } from "./Mirage";
 import { Badge, Button, Card, Empty, ErrorNote } from "../components/ui";
 import { useSession } from "../session";
@@ -126,9 +127,7 @@ function MirrorRowView({ row }: { row: MirrorRow }) {
             <div>
               <h4 className="text-xs uppercase tracking-wider text-paper-500">Sigma</h4>
               {b.sigma_rule ? (
-                <pre className="mt-1 max-h-64 overflow-auto rounded bg-ink-950 p-3 font-mono text-[11px] leading-relaxed text-sky-200">
-                  {b.sigma_rule}
-                </pre>
+                <QueryTabs sigma={b.sigma_rule} translations={b.translations} />
               ) : (
                 <p className="mt-1 text-sm italic text-paper-500">No log-based rule for this technique.</p>
               )}

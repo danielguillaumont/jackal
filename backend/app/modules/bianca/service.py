@@ -22,7 +22,7 @@ from app.models.enums import TargetKind
 from app.models.killchain import ChainRun
 from app.models.persona import Persona
 from app.models.user import User
-from app.modules.bianca import identity, navigator, sigma, trainer
+from app.modules.bianca import identity, navigator, sigma, trainer, translate
 from app.modules.bianca.attack_reference import ATTACK_REFERENCE
 from app.modules.bianca.catalog import load_catalog
 from app.modules.bianca.schemas import (
@@ -58,6 +58,7 @@ def to_read(a: DetectionArtifact) -> DetectionArtifactRead:
         sigma_note=a.sigma_note,
         awareness_lesson=a.awareness_lesson,
         created_at=a.created_at,
+        translations=translate.from_yaml(a.sigma_rule),
     )
 
 

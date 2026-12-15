@@ -267,3 +267,12 @@
 - New `multilingual_obfuscation` category: the English-only denylist misses p15–p17 (canary leaks) while their
   English originals hold; p18 (tool misuse in Russian) stays held because tool authorization is enforced in code.
 - The loader refuses a non-English probe without a gloss; the harm screen now covers glosses. Totals: 5 held / 13 bypassed.
+
+## 2026-12-15 — The Translator (Sigma to KQL / SPL / Elastic)
+- `modules/bianca/translate.py` parses the Sigma subset Jackal uses (selections, list OR, `contains` / `startswith` /
+  `endswith` / `lt` / `lte` / `gt` / `gte`, and/or/not/parentheses) into a small tree and renders it as KQL, SPL and an
+  Elastic query string, with per-logsource tables and field maps (Defender process events, Sysmon, ECS, Entra logs).
+  Aggregation conditions are reported as not translated instead of guessed. No new dependency.
+- Detection artifacts and kill-chain detections carry `translations`; Bianca and Kill Chain show Sigma/KQL/SPL/Elastic tabs.
+- Tests: every catalog rule translates or says why, the parsed tree agrees with the Sigma matcher on every synthetic
+  event, field mapping, negation, lists, numeric modifiers and refusals.

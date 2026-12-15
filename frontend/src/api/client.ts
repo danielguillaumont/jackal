@@ -92,6 +92,14 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return data as T;
 }
 
+/** The Translator: a Sigma rule as KQL (Sentinel), SPL (Splunk) and an Elastic query string. */
+export interface Translations {
+  kql: string | null;
+  splunk: string | null;
+  elastic: string | null;
+  note: string | null;
+}
+
 export const get = <T>(path: string) => request<T>(path);
 
 /** Fetch an authenticated file and hand it to the browser as a download. */
@@ -366,6 +374,7 @@ export interface DetectionArtifact {
   detectability: string;
   expected_telemetry: string[];
   sigma_rule: string | null;
+  translations: Translations | null;
   sigma_note: string | null;
   awareness_lesson: string;
   created_at: string;
@@ -586,6 +595,7 @@ export interface IdentityDetection {
   entra_id_protection_risk: string[];
   kql: string;
   sigma_yaml: string | null;
+  translations: Translations | null;
   sigma_note: string | null;
   response: string;
   local_evaluator: boolean;

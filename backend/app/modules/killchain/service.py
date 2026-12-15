@@ -21,7 +21,7 @@ from app.middleware.gate import GatePass
 from app.models.engagement import Target
 from app.models.enums import Channel
 from app.models.killchain import ChainRun, SyntheticLogEvent
-from app.modules.bianca import identity
+from app.modules.bianca import identity, translate
 from app.modules.killchain import logstore
 from app.modules.killchain.chains import AttackChain, load_chains
 from app.modules.killchain.schemas import (
@@ -60,6 +60,7 @@ def detection_view(detection_id: str) -> DetectionView:
         sigma_note=d.sigma_note,
         response=d.response,
         local_evaluator=d.id in identity.EVALUATORS,
+        translations=translate.from_yaml(identity.sigma_yaml(d)),
     )
 
 

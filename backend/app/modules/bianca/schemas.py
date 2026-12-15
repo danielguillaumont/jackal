@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.core.schemas import UTCDatetime
 from app.modules.bianca.trainer import QuizOption, TranscriptLine
+from app.modules.bianca.translate import Translations
 
 
 class DetectionArtifactRead(BaseModel):
@@ -18,6 +19,8 @@ class DetectionArtifactRead(BaseModel):
     sigma_note: str | None
     awareness_lesson: str
     created_at: UTCDatetime
+    # The Translator: the Sigma rule as KQL, SPL and an Elastic query string.
+    translations: Translations | None = None
 
 
 class GenerationResult(BaseModel):
