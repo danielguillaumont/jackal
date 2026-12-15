@@ -802,6 +802,29 @@ export interface TabletopSession {
   max_score: number;
 }
 
+// --- The Callback Drill ------------------------------------------------------------------
+
+export interface CallbackScenario {
+  id: string;
+  title: string;
+  channel: string;
+  attack_id: string;
+  claimed: string;
+  message: string;
+  actions: { id: string; text: string }[];
+  numbers: string[];
+  directory: { name: string; role: string; phone: string }[];
+}
+
+export interface CallbackResult {
+  scenario_id: string;
+  action_ok: boolean;
+  number_ok: boolean;
+  passed: boolean;
+  directory_number: string;
+  explanation: string;
+}
+
 export type Audience = "technical" | "executive" | "legal";
 
 // --- M9: Mirage (AI-agent red team), Sniper, attack surface, detectability, assist ----------
@@ -1119,6 +1142,13 @@ export const api = {
       `/bianca/engagements/${eid}/navigator/${kind}.json`,
       `jackal-engagement-${eid}-${kind}-layer.json`,
     ),
+  callbackScenarios: () => get<CallbackScenario[]>("/bianca/callback/scenarios"),
+  answerCallback: (id: string, action: string, number: string | null, engagement_id: number | null) =>
+    post<CallbackResult>(`/bianca/callback/scenarios/${encodeURIComponent(id)}/answer`, {
+      action,
+      number,
+      engagement_id,
+    }),
   trainerStats: (eid: number) => get<TrainerStats>(`/bianca/engagements/${eid}/trainer/stats`),
 
   debriefs: (eid: number) => get<DebriefSummary[]>(`/engagements/${eid}/debriefs`),

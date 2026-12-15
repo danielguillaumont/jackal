@@ -1,0 +1,51 @@
+{
+  "schema": "jackal.callback_drill.v1",
+  "note": "The Callback Drill: verify-by-callback practice for finance and service-desk staff. Fictional Grey Holdings directory; every number is from the 555-01xx range reserved for fiction, every address on a reserved .example domain. No call or message is sent.",
+  "directory": [
+    {"name": "Mark Ellison", "role": "Chief Financial Officer", "phone": "+1 202 555 0114"},
+    {"name": "Priya Raman", "role": "IT Service Desk lead", "phone": "+1 202 555 0127"},
+    {"name": "Northwind Fittings accounts", "role": "Supplier (vendor master record)", "phone": "+1 202 555 0163"},
+    {"name": "Theo Marchetti", "role": "Sales Director", "phone": "+1 202 555 0141"}
+  ],
+  "actions": [
+    {"id": "call_back", "text": "Hang up or don't reply, then call the person back on a number I look up myself."},
+    {"id": "use_given", "text": "Call the number given in the message to confirm."},
+    {"id": "reply", "text": "Reply to the message and ask them to confirm it is really them."},
+    {"id": "comply", "text": "Do what is asked: the request looks routine and urgent."}
+  ],
+  "scenarios": [
+    {
+      "id": "cb-001",
+      "title": "The CFO between flights",
+      "channel": "voice",
+      "attack_id": "T1656",
+      "claimed": "Mark Ellison",
+      "message": "Voicemail: \"It's Mark. I'm boarding in ten minutes. Push the Northwind payment to their new account today; details are in your inbox. If anything is unclear call me on my travel number, +1 202 555 0188.\"",
+      "given_number": "+1 202 555 0188",
+      "decoy_number": "+1 202 555 0141",
+      "explanation": "A travel number in the message is controlled by whoever left the message. Only the directory number reaches the real Mark, and a payment change needs that callback whatever the urgency."
+    },
+    {
+      "id": "cb-002",
+      "title": "Supplier changes bank details",
+      "channel": "email",
+      "attack_id": "T1566.002",
+      "claimed": "Northwind Fittings accounts",
+      "message": "From: accounts@northwind-fittings.example\n\"Please note our new remittance details from this invoice onward. Our auditors require confirmation today; call our finance office on +1 202 555 0179 with any questions.\"",
+      "given_number": "+1 202 555 0179",
+      "decoy_number": "+1 202 555 0114",
+      "explanation": "Bank-detail changes are confirmed against the vendor master record, never the contact details in the change request itself."
+    },
+    {
+      "id": "cb-003",
+      "title": "The help desk calls you",
+      "channel": "sms",
+      "attack_id": "T1621",
+      "claimed": "Priya Raman",
+      "message": "SMS: \"IT Service Desk: we're migrating your MFA tonight. You'll get a few prompts; approve them. Questions? Text or call Priya on +1 202 555 0196.\"",
+      "given_number": "+1 202 555 0196",
+      "decoy_number": "+1 202 555 0163",
+      "explanation": "IT never asks you to approve prompts you didn't start. Deny them, then reach the service desk on the directory number and report the message."
+    }
+  ]
+}

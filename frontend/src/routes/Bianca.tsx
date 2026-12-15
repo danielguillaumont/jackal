@@ -20,6 +20,7 @@ import {
   type TrainerStats,
 } from "../api/client";
 import AuditLog from "../components/AuditLog";
+import CallbackDrill from "../components/CallbackDrill";
 import QueryTabs from "../components/QueryTabs";
 import { AiCoverage } from "./Mirage";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls } from "../components/ui";
@@ -649,6 +650,7 @@ export default function Bianca() {
         onRecorded={changed}
       />
       <Trainer engagementId={engagement.id} onScored={changed} />
+      <CallbackDrill engagementId={engagement.id} onScored={changed} />
       <AuditLog engagementId={engagement.id} refreshKey={tick} limit={6} moduleFilter="bianca" />
     </div>
   );

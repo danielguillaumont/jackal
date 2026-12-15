@@ -22,7 +22,7 @@ from app.models.enums import TargetKind
 from app.models.killchain import ChainRun
 from app.models.persona import Persona
 from app.models.user import User
-from app.modules.bianca import identity, navigator, sigma, trainer, translate
+from app.modules.bianca import callback, identity, navigator, sigma, trainer, translate
 from app.modules.bianca.attack_reference import ATTACK_REFERENCE
 from app.modules.bianca.catalog import load_catalog
 from app.modules.bianca.schemas import (
@@ -307,6 +307,49 @@ def score_attempt(
             module=MODULE,
             action="trainer.scored",
             payload={"sample_id": sample_id, "score": result.score, "passed": result.passed},
+        )
+    session.commit()
+    return result
+
+
+def score_callback(
+    session: Session,
+    actor: User,
+    scenario_id: str,
+    action: str,
+    number: str | None,
+    engagement_id: int | None,
+) -> callback.CallbackResult:
+    """Score a Callback Drill answer. It counts as a trainer attempt for the engagement."""
+    drill_file = callback.load()
+    scenario = drill_file.by_id().get(scenario_id)
+    if scenario is None:
+        raise HTTPException(status_code=404, detail="callback_scenario_not_found")
+    if action not in {a.id for a in drill_file.actions}:
+        raise HTTPException(status_code=422, detail="unknown_action")
+    if engagement_id is not None:
+        commission.get_engagement(session, engagement_id)
+    result = callback.score(drill_file, scenario, action, number)
+    hits = int(result.action_ok) + int(result.number_ok)
+    session.add(
+        TrainerAttempt(
+            engagement_id=engagement_id,
+            user_id=actor.id,
+            sample_id=scenario_id,
+            hits=hits,
+            false_alarms=2 - hits,
+            score=hits,
+            passed=result.passed,
+        )
+    )
+    if engagement_id is not None:
+        audit.record(
+            session,
+            engagement_id=engagement_id,
+            actor_id=actor.id,
+            module=MODULE,
+            action="callback.scored",
+            payload={"scenario_id": scenario_id, "passed": result.passed},
         )
     session.commit()
     return result

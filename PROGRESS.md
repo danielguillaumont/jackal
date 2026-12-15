@@ -379,3 +379,14 @@
   Answers must follow the script; scores stay hidden until answered. Start and finish are audited.
 - `TabletopSession` table (migration 0011), routes under `/tabletop`, and a Winthrop Room card on the Debrief page.
 - Tests: scenario rules, injects quote the engagement, full session score and audit, order and option checks, 404/401.
+
+## 2026-12-15 — Tier 3: the Callback Drill
+- `fixtures/callback_drill.json`: a fictional staff directory (555-01xx numbers) and three requests (CFO voicemail,
+  supplier bank change, "help desk" MFA SMS), each offering its own number. The loader refuses a scenario whose
+  claimed sender is not in the directory, whose offered number is a directory number, or whose message does not
+  show the number it offers.
+- `modules/bianca/callback.py` + `GET /bianca/callback/scenarios`, `POST /bianca/callback/scenarios/{id}/answer`.
+  Passing needs both the callback action and the directory number. Answers are stored as trainer attempts, so they
+  count in the trainer pass rate and the resilience score, and are audited as `callback.scored`.
+- UI: a Callback Drill card in Bianca with the request, the four actions, the three numbers and a directory to open.
+- Tests: fixture rules, view hides the answer, only callback-on-directory passes, stats and audit, 404/422/401.

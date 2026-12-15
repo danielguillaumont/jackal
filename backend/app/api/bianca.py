@@ -9,12 +9,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
 
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.models.user import User
-from app.modules.bianca import ledger, service, trainer
+from app.modules.bianca import callback, ledger, service, trainer
 from app.modules.bianca.schemas import (
     CoverageRead,
     DetectionArtifactRead,
@@ -155,6 +156,36 @@ def trainer_answer(
 ) -> trainer.QuizResult:
     """Score the user's flagged cues. Any role may train, including client observers."""
     return service.score_attempt(session, user, sample_id, body.selected, body.engagement_id)
+
+
+# --- the Callback Drill -----------------------------------------------------
+
+
+class CallbackAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: str
+    number: str | None = None
+    engagement_id: int | None = None
+
+
+@router.get("/callback/scenarios", response_model=list[callback.ScenarioView])
+def callback_scenarios(_: User = Depends(any_user)) -> list[callback.ScenarioView]:
+    d = callback.load()
+    return [callback.view(d, s) for s in d.scenarios]
+
+
+@router.post("/callback/scenarios/{scenario_id}/answer", response_model=callback.CallbackResult)
+def callback_answer(
+    scenario_id: str,
+    body: CallbackAnswer,
+    user: User = Depends(any_user),
+    session: Session = Depends(get_session),
+) -> callback.CallbackResult:
+    """Any role may practise. Counts toward the engagement's trainer pass rate."""
+    return service.score_callback(
+        session, user, scenario_id, body.action, body.number, body.engagement_id
+    )
 
 
 @router.get("/engagements/{engagement_id}/trainer/stats", response_model=TrainerStats)
