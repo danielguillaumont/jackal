@@ -931,6 +931,11 @@ export const api = {
       selected,
       engagement_id,
     }),
+  downloadNavigatorLayer: (eid: number, kind: "attack" | "atlas") =>
+    download(
+      `/bianca/engagements/${eid}/navigator/${kind}.json`,
+      `jackal-engagement-${eid}-${kind}-layer.json`,
+    ),
   trainerStats: (eid: number) => get<TrainerStats>(`/bianca/engagements/${eid}/trainer/stats`),
 
   debriefs: (eid: number) => get<DebriefSummary[]>(`/engagements/${eid}/debriefs`),

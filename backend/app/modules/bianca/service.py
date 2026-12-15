@@ -22,7 +22,7 @@ from app.models.enums import TargetKind
 from app.models.killchain import ChainRun
 from app.models.persona import Persona
 from app.models.user import User
-from app.modules.bianca import identity, sigma, trainer
+from app.modules.bianca import identity, navigator, sigma, trainer
 from app.modules.bianca.attack_reference import ATTACK_REFERENCE
 from app.modules.bianca.catalog import load_catalog
 from app.modules.bianca.schemas import (
@@ -37,6 +37,7 @@ from app.modules.bianca.schemas import (
 )
 from app.modules.commission import service as commission
 from app.modules.killchain.chains import ChainStage, load_chains
+from app.modules.mirage import service as mirage
 from app.modules.norman import service as norman
 
 MODULE = "bianca"
@@ -330,3 +331,23 @@ def target_names(session: Session, engagement_id: int) -> dict[int, str]:
         for t in session.exec(select(Target).where(Target.engagement_id == engagement_id)).all()
         if t.id is not None
     }
+
+
+# --- The Map: Navigator layer export ----------------------------------------
+
+
+def navigator_layer(session: Session, engagement_id: int, kind: str) -> dict[str, Any]:
+    """An ATT&CK (`kind="attack"`) or ATLAS (`kind="atlas"`) Navigator layer for the engagement."""
+    eng = commission.get_engagement(session, engagement_id)
+    if kind == "attack":
+        return navigator.attack_layer(coverage(session, engagement_id), eng.name)
+    if kind == "atlas":
+        runs = mirage.list_runs(session, engagement_id)
+        latest = runs[0] if runs else None
+        return navigator.atlas_layer(
+            engagement_id,
+            eng.name,
+            list(latest.results_json) if latest else [],
+            latest.id if latest else None,
+        )
+    raise HTTPException(status_code=404, detail="unknown_layer")
