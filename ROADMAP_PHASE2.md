@@ -103,7 +103,7 @@ in [`THREAT_MODEL.md`](THREAT_MODEL.md); fix map in [`SECURITY_REVIEW.md`](SECUR
 | CI supply-chain: `pip-audit`, `npm audit`, CodeQL, gitleaks, Dependabot, backend constraints | **built** |
 | Four-eyes commission signing (`drafted_by`, signer≠drafter), self-sign attempt audited | **built** |
 | Audit `POST /armourer/review` (verdict only); CORS prod guard; seed refuses prod & dev-only creds echo | **built** |
-| Field-level dossier encryption at rest | queued |
+| Field-level dossier encryption at rest (AES-256-GCM, transparent column type) | **built** |
 | Seal key in KMS/HSM + external witness for checkpoints; step-up auth for destructive actions | queued |
 
 ### Tier 1 — Capability depth vs. the landscape

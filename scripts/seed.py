@@ -300,7 +300,10 @@ def main() -> None:
         seed_all(session, fixture)
     # Only echo the demo password outside production, so it never lands in a prod log stream.
     if settings.is_production():
-        print("seed: done. Demo accounts created; credentials are in fixtures/.env.example.")
+        print(
+            "seed: done. Demo accounts created; their credentials are defined in "
+            "fixtures/seed_engagement.json (not printed in production)."
+        )
     else:
         print("seed: done. Demo logins (password 'jackal-demo'):")
         for u in fixture["users"]:
