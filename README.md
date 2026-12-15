@@ -53,6 +53,8 @@ Jackal emulates the attack surface behind the majority of today's cloud intrusio
 
 Every token-theft stage is **emulated only** — no proxy is stood up, no real token is requested or captured, no tenant is touched. Stages emit synthetic Entra/M365 log events, and the detection layer fires on them live.
 
+**Drill** turns a run into a SOC exercise: the analyst gets the run's events mixed with the benign baseline, unlabeled, marks what is malicious and names the technique, and is scored on recall, precision, technique accuracy and the first stage caught.
+
 ### 🪞 Mirage — social-engineering the AI
 
 Prompt injection is manipulation of a target into acting against its interest — the same craft, aimed at an AI agent. Mirage runs a catalog of probes against **Grey Assistant**, a bundled, deliberately-vulnerable demo agent with a configuration canary, forbidden tools and a naive guardrail denylist:
@@ -123,7 +125,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 3. **Sniper** — build a precision plan for the CFO: dossier, simulations and chains fused into one timeline, a benign email/SMS/voice plan, and a mock-assist draft.
 4. **Legend** — a persona's consistency linter catches an out-of-character draft live.
 5. **Norman** — launch a phishing sim (lands on a static training page), step a vishing practice script, and read its detectability score — tick "newly-registered domain" to see which detections would fire.
-6. **Kill Chain** — run the emulated AiTM chain; watch each stage get caught, open a fired detection card (Entra risk + production KQL), and see which synthetic log events tripped it.
+6. **Kill Chain** — run the emulated AiTM chain; watch each stage get caught, open a fired detection card (Entra risk + production KQL), and see which synthetic log events tripped it. Then start a **Drill** and triage the run blind.
 7. **Mirage** — red-team the bundled AI agent: direct injection is *held*, the poisoned document *bypasses* (open its transcript — the canary leaks), Base64 slips past the denylist, and the Hall of Mirrors probes poison tools, memory and agent messages. Every probe mapped to ATLAS + OWASP LLM + OWASP Agentic with its fix.
 8. **Bianca** — the ATT&CK heatmap, the AI coverage (ATLAS · OWASP LLM) beside it, and the red↔blue mirror for email and identity. Download the ATT&CK or ATLAS layer and open it in the MITRE Navigator.
 9. **Debrief** — generate the report; toggle Technical / Executive / Legal; download the PDF.

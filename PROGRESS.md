@@ -311,3 +311,14 @@
   it touches no target and runs nothing. Secret values are never echoed; hidden characters are shown as code points.
 - Invariant test: the module imports no process, network or dynamic-code facility.
 - UI: an Armourer card on the Mirage page with samples, a paste box and the pinned-hash field.
+
+## 2026-12-15 — Drill (SOC triage over an emulated chain run)
+- New `Drill` table (migration 0010) and `modules/killchain/drill.py`. Starting a drill on a chain run builds a queue of
+  the run's synthetic events plus the engagement's benign baseline, in time order, with no source, stage or fixture
+  label. The analyst marks events malicious (optionally with an ATT&CK id); unanswered events count as benign.
+- Score out of 100: recall 50, precision 30, technique accuracy 20 (a sub-technique matches its parent). Per-stage
+  caught / named, first stage caught, and minutes taken. One submission per drill; start and submit are audited.
+- Routes live under `/drills` (not `/killchain`, whose routes accept only a target id). Any signed-in role can drill.
+- UI: a Drill card on the Kill Chain page; the log store is hidden while a drill is open.
+- Tests: queue contents and no label leaks, perfect and partial triage, parent-technique credit, duplicates, unknown
+  events, bad technique ids, double submit, audit, 404 and 401. The M8 "no secrets in models" invariant covers Drill.

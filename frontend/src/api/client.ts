@@ -725,6 +725,46 @@ export interface ArmourerReview {
   findings: ArmourerFinding[];
 }
 
+// --- Drill: SOC triage over an emulated chain run ------------------------------------------
+
+export interface DrillQueueEvent {
+  id: number;
+  log_table: string;
+  time_generated: string;
+  event: Record<string, unknown>;
+}
+
+export interface DrillAnswer {
+  event_id: number;
+  verdict: "malicious" | "benign";
+  technique?: string | null;
+}
+
+export interface DrillResult {
+  true_positives: number;
+  false_positives: number;
+  missed: number;
+  true_negatives: number;
+  precision: number;
+  recall: number;
+  technique_accuracy: number;
+  score: number;
+  first_caught_stage: number | null;
+  stages: { order: number; name: string; attack_id: string; events: number; caught: boolean; technique_named: boolean }[];
+  minutes_taken: number;
+}
+
+export interface Drill {
+  id: number;
+  engagement_id: number;
+  chain_run_id: number;
+  chain_id: string;
+  created_at: string;
+  submitted_at: string | null;
+  queue: DrillQueueEvent[];
+  result: DrillResult | null;
+}
+
 export type Audience = "technical" | "executive" | "legal";
 
 // --- M9: Mirage (AI-agent red team), Sniper, attack surface, detectability, assist ----------
@@ -1059,6 +1099,10 @@ export const api = {
   runChain: (chainId: string, target_id: number) =>
     post<ChainRun>(`/killchain/chains/${encodeURIComponent(chainId)}/run`, { target_id }),
   chainRuns: (eid: number) => get<ChainRun[]>(`/killchain/engagements/${eid}/runs`),
+  drills: (eid: number) => get<Drill[]>(`/drills/engagements/${eid}`),
+  startDrill: (runId: number) => post<Drill>(`/drills/runs/${runId}`),
+  submitDrill: (drillId: number, answers: DrillAnswer[]) =>
+    post<Drill>(`/drills/${drillId}/submit`, { answers }),
   logStore: (eid: number) => get<SyntheticLogEvent[]>(`/killchain/engagements/${eid}/logs`),
   identityPanel: (eid: number) => get<IdentityPanel>(`/bianca/engagements/${eid}/identity`),
   ledger: (eid: number) => get<LedgerEntry[]>(`/bianca/engagements/${eid}/ledger`),

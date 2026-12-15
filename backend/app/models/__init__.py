@@ -6,7 +6,7 @@ from app.models.debrief import DebriefReport
 from app.models.detection import DetectionArtifact, TrainerAttempt
 from app.models.dossier import DossierItem
 from app.models.engagement import Commission, Engagement, Target
-from app.models.killchain import ChainRun, SyntheticLogEvent
+from app.models.killchain import ChainRun, Drill, SyntheticLogEvent
 from app.models.ledger import LedgerEntry
 from app.models.mirage import MirageRun
 from app.models.persona import Persona
@@ -16,6 +16,7 @@ __all__ = [
     "AuditEvent",
     "Campaign",
     "ChainRun",
+    "Drill",
     "DossierItem",
     "LedgerEntry",
     "MirageRun",

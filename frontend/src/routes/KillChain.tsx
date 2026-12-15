@@ -14,6 +14,7 @@ import {
   type Target,
 } from "../api/client";
 import AuditLog from "../components/AuditLog";
+import DrillCard from "../components/DrillCard";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime } from "../components/ui";
 import { useSession } from "../session";
 import QueryTabs from "../components/QueryTabs";
@@ -167,6 +168,7 @@ export default function KillChain() {
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
+  const [drilling, setDrilling] = useState(false);
 
   useEffect(() => {
     api.chains().then(setChains).catch(setError);
@@ -278,7 +280,14 @@ export default function KillChain() {
         </Card>
       )}
 
-      <LogStore events={logs} />
+      <DrillCard run={latest} onChange={() => setTick((t) => t + 1)} onActive={setDrilling} />
+      {drilling ? (
+        <Card title="Synthetic log store">
+          <p className="text-sm text-paper-500">Hidden while a drill is open, so the answers stay hidden too.</p>
+        </Card>
+      ) : (
+        <LogStore events={logs} />
+      )}
       <AuditLog engagementId={engagement.id} refreshKey={tick} limit={6} moduleFilter="killchain" />
     </div>
   );

@@ -28,7 +28,7 @@ from sqlmodel import Session, SQLModel, select
 
 from app.core.clock import utcnow
 from app.middleware.gate import authorize
-from app.models.killchain import ChainRun, SyntheticLogEvent
+from app.models.killchain import ChainRun, Drill, SyntheticLogEvent
 from app.models.user import User
 from app.modules.killchain import service
 from app.modules.killchain.chains import load_chains
@@ -175,7 +175,7 @@ def test_emulated_runs_make_no_outbound_calls_and_no_real_side_effects(
 
 def test_m8_models_cannot_hold_secrets() -> None:
     secretish = re.compile(r"token|cookie|secret|password|credential|code|refresh|bearer", re.I)
-    for model in (ChainRun, SyntheticLogEvent):
+    for model in (ChainRun, SyntheticLogEvent, Drill):
         for column in model.__table__.columns:  # type: ignore[attr-defined]
             assert not secretish.search(column.name), f"{model.__name__}.{column.name}"
 

@@ -43,3 +43,22 @@ class SyntheticLogEvent(SQLModel, table=True):
     fixture_detection_id: str | None = None
     event_json: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class Drill(SQLModel, table=True):
+    """Drill: a SOC triage exercise over one emulated chain run.
+
+    The analyst gets the run's synthetic events mixed with the benign baseline, without labels,
+    and marks each malicious or benign. The answer key is the run itself, so it never needs to
+    be stored or shown before submission.
+    """
+
+    id: int | None = Field(default=None, primary_key=True)
+    engagement_id: int = Field(foreign_key="engagement.id", index=True)
+    chain_run_id: int = Field(foreign_key="chainrun.id", index=True)
+    event_ids_json: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    started_by: int | None = Field(default=None, foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+    submitted_at: datetime | None = None
+    answers_json: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    score_json: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
