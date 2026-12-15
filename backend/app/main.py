@@ -68,6 +68,9 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    from app.core.ratelimit import LoginThrottle
+
+    app.state.login_throttle = LoginThrottle(settings)
     install_gate_handler(app)
     for module in ROUTERS:
         app.include_router(module.router)

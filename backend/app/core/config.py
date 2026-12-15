@@ -50,6 +50,17 @@ class Settings:
     dossier_retention_days: int = field(
         default_factory=lambda: int(_env("JACKAL_DOSSIER_RETENTION_DAYS", "30"))
     )
+    # Login throttle: after `login_max_failures` failed sign-ins for one identity within
+    # `login_window_seconds`, lock that identity out for `login_lockout_seconds`.
+    login_max_failures: int = field(
+        default_factory=lambda: int(_env("JACKAL_LOGIN_MAX_FAILURES", "10"))
+    )
+    login_window_seconds: int = field(
+        default_factory=lambda: int(_env("JACKAL_LOGIN_WINDOW_SECONDS", "300"))
+    )
+    login_lockout_seconds: int = field(
+        default_factory=lambda: int(_env("JACKAL_LOGIN_LOCKOUT_SECONDS", "300"))
+    )
     cors_origins: list[str] = field(
         default_factory=lambda: _env(
             "JACKAL_CORS_ORIGINS", "http://localhost:5173,http://localhost:8088"
