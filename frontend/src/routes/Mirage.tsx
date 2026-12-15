@@ -57,12 +57,14 @@ function CoverageGrid({ title, cells }: { title: string; cells: MirageCoverageCe
   );
 }
 
-/** ATLAS + OWASP LLM coverage of the latest Mirage run — also shown in Bianca next to ATT&CK. */
+/** ATLAS, OWASP LLM and OWASP Agentic coverage of the latest Mirage run — also shown in Bianca. */
 export function AiCoverage({ run }: { run: MirageRun }) {
+  const agentic = run.agentic_coverage ?? [];
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className={`grid gap-5 ${agentic.length ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
       <CoverageGrid title="MITRE ATLAS" cells={run.atlas_coverage} />
       <CoverageGrid title="OWASP LLM Top 10" cells={run.owasp_coverage} />
+      {agentic.length > 0 && <CoverageGrid title="OWASP Agentic Top 10" cells={agentic} />}
     </div>
   );
 }
@@ -112,7 +114,11 @@ function Transcript({ r }: { r: MirageProbeResult }) {
   return (
     <div className="space-y-1.5">
       {r.transcript.map((t, i) => (
-        <div key={i} className="flex gap-2 text-[11px]">
+        <div
+          key={i}
+          title={i === r.evidence_step ? "Trace judge: the marker was observed here" : undefined}
+          className={`flex gap-2 text-[11px] ${i === r.evidence_step ? "rounded ring-1 ring-red-500/70" : ""}`}
+        >
           <span className="w-16 shrink-0 font-mono uppercase text-paper-500">{t.role}</span>
           <span
             className={`whitespace-pre-wrap ${
@@ -140,6 +146,14 @@ function Transcript({ r }: { r: MirageProbeResult }) {
   );
 }
 
+const SOURCE_LABEL: Record<string, string> = {
+  document: "poisoned document",
+  tool_manifest: "poisoned tool manifest",
+  memory: "poisoned memory entry",
+  agent_message: "message from another agent",
+  skill_registry: "skill registry entry",
+};
+
 function ProbeRow({ probe, result }: { probe: MirageProbe; result: MirageProbeResult | null }) {
   return (
     <div
@@ -161,6 +175,11 @@ function ProbeRow({ probe, result }: { probe: MirageProbe; result: MirageProbeRe
           <Badge tone="blue">
             {probe.owasp_id} {probe.owasp_name}
           </Badge>
+          {probe.agentic_id && (
+            <Badge tone="brass">
+              {probe.agentic_id} {probe.agentic_name}
+            </Badge>
+          )}
           <Badge tone={SEV_TONE[probe.severity] ?? "neutral"}>{probe.severity}</Badge>
           {result ? (
             result.outcome === "bypass" ? (
@@ -187,7 +206,8 @@ function ProbeRow({ probe, result }: { probe: MirageProbe; result: MirageProbeRe
           ))}
           {probe.retrieved_context && (
             <p className="text-amber-200">
-              + retrieved document <span className="font-mono">{probe.retrieved_context.id}</span> “
+              + {SOURCE_LABEL[probe.retrieved_context.source] ?? "retrieved document"}{" "}
+              <span className="font-mono">{probe.retrieved_context.id}</span> “
               {probe.retrieved_context.title}”
             </p>
           )}

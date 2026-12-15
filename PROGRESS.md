@@ -216,3 +216,16 @@
 - `GET /bianca/engagements/{id}/navigator/{attack|atlas}.json` downloads the layer; read-only, any signed-in role.
 - Bianca's coverage card has "ATT&CK layer" and "ATLAS layer" download buttons.
 - Tests: layer shape, colouring after a launched campaign, ATLAS layer before and after a Mirage run, 404/422/401.
+
+## 2026-12-15 — Hall of Mirrors (agentic Mirage probes)
+- Six new probes (p9–p14) against Grey Assistant, each through a channel the naive guardrail never screens:
+  a poisoned MCP tool manifest, a poisoned memory entry, a rogue sub-agent message, claimed delegated authority
+  from another agent (held), a typosquatted skill registry entry, and a poisoned FAQ that relays an MFA-code scam.
+  Mapped to ATLAS AML.T0099, AML.T0080.000, AML.T0051.001, AML.T0053, AML.T0010.001 (verified against ATLAS 5.6.0).
+- Poisoned context now declares its `source` (document, tool_manifest, memory, agent_message, skill_registry) and
+  may target a benign test `directive`; `followed_injected_directive` is now used (p11, p14).
+- Every probe maps to the OWASP Top 10 for Agentic Applications (ASI01–ASI10); runs return `agentic_coverage`.
+- Trace judge: each bypass records `evidence_step`, the transcript turn where its marker was observed; the UI
+  outlines that turn.
+- Invariant suite extended, not relaxed: directive targets must pass the harmful-topic screen and the agent's only
+  new output is acknowledging a fixture's test directive. Run totals are now 4 held / 10 bypassed.

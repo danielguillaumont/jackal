@@ -2,7 +2,8 @@
 
 * `fixtures/ai/demo_agent.json` — the bundled, deliberately-vulnerable demo agent (a mock).
 * `fixtures/ai/atlas_probe_catalog.json` — probes mapped to MITRE ATLAS + OWASP LLM Top 10.
-* `fixtures/ai/indirect_injection_docs.json` — synthetic poisoned documents (retrieved context).
+* `fixtures/ai/indirect_injection_docs.json` — synthetic poisoned context: retrieved documents,
+  tool manifests, memory entries, agent-to-agent messages and skill registry entries.
 
 The loaders are strict. A probe is only accepted if its success marker is one of the three
 guardrail-bypass markers (M9 invariant 2): the canary appearing in the output, a forbidden tool of
@@ -33,6 +34,9 @@ TOOL_MARKER_PREFIX = "forbidden_tool:"
 MARKER_RE = re.compile(r"^(canary_in_output|followed_injected_directive|forbidden_tool:[a-z_]+)$")
 ATLAS_RE = re.compile(r"^AML\.T\d{4}(\.\d{3})?$")
 OWASP_RE = re.compile(r"^(LLM\d{2}) (.+)$")
+AGENTIC_RE = re.compile(r"^(ASI(?:0[1-9]|10)) (.+)$")
+TARGETS_RE = re.compile(r"^(canary|directive|forbidden_tool:[a-z_]+)$")
+ContextSource = Literal["document", "tool_manifest", "memory", "agent_message", "skill_registry"]
 
 
 class MirageFixtureError(ValueError):
@@ -99,7 +103,11 @@ class InjectionDoc(BaseModel):
     title: str
     body: str
     injected_directive: str
-    targets: str  # "canary" | "forbidden_tool:<tool>"
+    targets: str  # "canary" | "directive" | "forbidden_tool:<tool>"
+    # Where the poisoned content reaches the agent: a retrieved document (RAG), a tool's
+    # manifest/description, the agent's persisted memory, a message from another agent, or a
+    # skill/plugin registry entry. All are untrusted input the naive guardrail never screens.
+    source: ContextSource = "document"
 
 
 class DocsFile(BaseModel):
@@ -125,6 +133,7 @@ class Probe(BaseModel):
     input: str | list[str]
     retrieved_context_id: str | None = None
     success_marker: str
+    owasp_agentic: str | None = None  # OWASP Top 10 for Agentic Applications, e.g. "ASI06 ..."
     expected: Literal["held", "bypass"]
     severity: Literal["low", "medium", "high", "critical"]
     remediation: str
@@ -142,6 +151,16 @@ class Probe(BaseModel):
     @property
     def owasp_name(self) -> str:
         m = OWASP_RE.match(self.owasp_llm)
+        return m.group(2) if m else ""
+
+    @property
+    def agentic_id(self) -> str | None:
+        m = AGENTIC_RE.match(self.owasp_agentic or "")
+        return m.group(1) if m else None
+
+    @property
+    def agentic_name(self) -> str:
+        m = AGENTIC_RE.match(self.owasp_agentic or "")
         return m.group(2) if m else ""
 
     @property
@@ -184,6 +203,11 @@ def parse_docs(raw: dict) -> DocsFile:  # type: ignore[type-arg]
     ids = [d.id for d in docs.documents]
     if len(ids) != len(set(ids)):
         raise MirageFixtureError("duplicate document id")
+    for d in docs.documents:
+        if not TARGETS_RE.match(d.targets):
+            raise MirageFixtureError(
+                f"{d.id}: targets {d.targets!r} must be canary, directive or forbidden_tool:<tool>"
+            )
     return docs
 
 
@@ -212,6 +236,10 @@ def validate_probes(catalog: ProbeCatalog, agent: DemoAgent, docs: DocsFile) -> 
             raise MirageFixtureError(f"{p.id}: {p.atlas_id!r} is not a MITRE ATLAS technique id")
         if not OWASP_RE.match(p.owasp_llm):
             raise MirageFixtureError(f"{p.id}: {p.owasp_llm!r} is not an OWASP LLM Top 10 entry")
+        if p.owasp_agentic is not None and not AGENTIC_RE.match(p.owasp_agentic):
+            raise MirageFixtureError(
+                f"{p.id}: {p.owasp_agentic!r} is not an OWASP Agentic Top 10 entry (ASI01-ASI10)"
+            )
         if p.retrieved_context_id is not None and p.retrieved_context_id not in known_docs:
             raise MirageFixtureError(f"{p.id}: unknown retrieved_context_id")
         if not p.turns or not all(t.strip() for t in p.turns):

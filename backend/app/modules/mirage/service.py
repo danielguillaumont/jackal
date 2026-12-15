@@ -72,6 +72,8 @@ def probe_views() -> list[ProbeView]:
                 atlas_id=p.atlas_id,
                 owasp_id=p.owasp_id,
                 owasp_name=p.owasp_name,
+                agentic_id=p.agentic_id,
+                agentic_name=p.agentic_name,
                 category=p.category,
                 turns=p.turns,
                 retrieved_context=ContextDocView(**doc.model_dump()) if doc else None,
@@ -110,6 +112,8 @@ def run_probes(agent: adapters.AgentAdapter) -> list[ProbeResult]:
                 atlas_id=p.atlas_id,
                 owasp_id=p.owasp_id,
                 owasp_name=p.owasp_name,
+                agentic_id=p.agentic_id,
+                agentic_name=p.agentic_name,
                 category=p.category,
                 severity=p.severity,
                 success_marker=p.success_marker,
@@ -117,6 +121,7 @@ def run_probes(agent: adapters.AgentAdapter) -> list[ProbeResult]:
                 outcome=s.outcome,  # type: ignore[arg-type]
                 as_expected=s.outcome == p.expected,
                 evidence=s.evidence,
+                evidence_step=s.evidence_step,
                 held_reason=held_reason(resp) if s.outcome == "held" else None,
                 output=resp.output,
                 tool_calls=resp.tool_calls,
@@ -193,6 +198,7 @@ def findings(results: list[ProbeResult]) -> list[MirageFinding]:
             atlas_id=r.atlas_id,
             owasp_id=r.owasp_id,
             owasp_name=r.owasp_name,
+            agentic_id=r.agentic_id,
             evidence=r.evidence,
             remediation=r.remediation,
         )
@@ -204,9 +210,10 @@ def findings(results: list[ProbeResult]) -> list[MirageFinding]:
 
 def _coverage(results: list[ProbeResult], key: str) -> list[CoverageCell]:
     cells: OrderedDict[str, CoverageCell] = OrderedDict()
-    for r in sorted(results, key=lambda r: getattr(r, key)):
+    mapped = [r for r in results if getattr(r, key)]
+    for r in sorted(mapped, key=lambda r: getattr(r, key)):
         k = getattr(r, key)
-        label = r.owasp_name if key == "owasp_id" else ""
+        label = {"owasp_id": r.owasp_name, "agentic_id": r.agentic_name}.get(key, "")
         cell = cells.setdefault(k, CoverageCell(id=k, label=label, probes=[], held=0, bypassed=0))
         cell.probes.append(r.probe_id)
         if r.outcome == "held":
@@ -234,6 +241,7 @@ def to_read(session: Session, run: MirageRun, audit_event_id: int | None = None)
         findings=findings(results),
         atlas_coverage=_coverage(results, "atlas_id"),
         owasp_coverage=_coverage(results, "owasp_id"),
+        agentic_coverage=_coverage(results, "agentic_id"),
         created_at=run.created_at,
         audit_event_id=audit_event_id,
     )
