@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.core.schemas import UTCDatetime
+from app.modules.bianca.ledger import Scorecard
 from app.modules.bianca.schemas import CoverageRead
 
 Severity = Literal["high", "medium", "low", "positive"]
@@ -187,6 +188,8 @@ class DebriefContent(BaseModel):
     chains: list[ChainRunSummary] = []
     identity_detections: list[IdentityDetectionSummary] = []
     ai_harness: AiHarnessSummary | None = None
+    # Bianca's Ledger — absent from snapshots generated before the ledger existed.
+    purple_scorecard: Scorecard | None = None
 
 
 class DebriefSummary(BaseModel):

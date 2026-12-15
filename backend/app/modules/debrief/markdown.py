@@ -183,7 +183,8 @@ def _technical(r: DebriefContent) -> str:
 
     L += _chains_section(r, 7)
     L += _ai_section(r, 8)
-    L += ["## 9. Open-source exposure", ""]
+    L += _purple_section(r, 9)
+    L += ["## 10. Open-source exposure", ""]
     if r.exposure:
         L += table(
             ["Target", "Dossier items", "Exposure score"],
@@ -202,9 +203,9 @@ def _technical(r: DebriefContent) -> str:
         ["Gate refusals", i.gate_refusals],
     ]
     integrity_rows += [[f"Refused: {k}", v] for k, v in i.refusals_by_reason.items()]
-    L += ["## 10. Audit integrity", ""]
+    L += ["## 11. Audit integrity", ""]
     L += table(["Check", "Result"], integrity_rows)
-    L += ["", "## 11. Safety statement", ""]
+    L += ["", "## 12. Safety statement", ""]
     L += [f"- {s}" for s in r.safety_statement]
     L.append("")
     return "\n".join(L)
@@ -288,6 +289,29 @@ def _ai_section(r: DebriefContent, n: int) -> list[str]:
     L += ["", "### Remediation per bypassed probe", ""]
     L += [f"- **{p.probe_id}** — {p.remediation}" for p in ai.probes if p.outcome == "bypass"]
     L.append("")
+    return L
+
+
+def _purple_section(r: DebriefContent, n: int) -> list[str]:
+    L = [f"## {n}. Purple-team scorecard (Bianca's Ledger)", ""]
+    sc = r.purple_scorecard
+    if sc is None:
+        return L + ["No defensive outcomes were recorded in Bianca's Ledger.", ""]
+    ttd = f"{sc.mean_minutes_to_detect} min" if sc.mean_minutes_to_detect is not None else "—"
+    L += [
+        f"The blue team recorded **{sc.entries}** outcome(s) across "
+        f"**{len(sc.techniques)}** technique(s). Detection rate (blocked or alerted) "
+        f"**{pct(sc.detection_rate)}**, visibility rate (any telemetry) "
+        f"**{pct(sc.visibility_rate)}**, mean time to detect **{ttd}**.",
+        "",
+    ]
+    L += table(
+        ["Technique", "Latest outcome", "Entries"],
+        [[t.technique, t.latest.value, t.entries] for t in sc.techniques],
+    )
+    L.append("")
+    if sc.gaps:
+        L += ["**Detection gaps** (latest outcome logged or missed): " + ", ".join(sc.gaps), ""]
     return L
 
 

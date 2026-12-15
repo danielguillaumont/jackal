@@ -29,9 +29,10 @@ REQUIRED_SECTIONS = [
     "## 6. ATT&CK coverage",
     "## 7. Identity attack chains (emulated)",
     "## 8. AI agent red team (Mirage)",
-    "## 9. Open-source exposure",
-    "## 10. Audit integrity",
-    "## 11. Safety statement",
+    "## 9. Purple-team scorecard (Bianca's Ledger)",
+    "## 10. Open-source exposure",
+    "## 11. Audit integrity",
+    "## 12. Safety statement",
 ]
 
 

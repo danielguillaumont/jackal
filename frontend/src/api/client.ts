@@ -660,6 +660,41 @@ export interface IdentityPanel {
   detections: { detection: IdentityDetection; fired_event_ids: number[]; evaluated: boolean }[];
 }
 
+// --- Bianca's Ledger: purple-team scorecard ------------------------------------------------
+
+export type LedgerOutcome = "blocked" | "alerted" | "logged" | "missed";
+
+export interface LedgerEntry {
+  id: number;
+  engagement_id: number;
+  technique: string;
+  source: string;
+  outcome: LedgerOutcome;
+  minutes_to_detect: number | null;
+  notes: string;
+  recorded_by: number | null;
+  created_at: string;
+}
+
+export interface LedgerCreate {
+  technique: string;
+  source?: string;
+  outcome: LedgerOutcome;
+  minutes_to_detect?: number | null;
+  notes?: string;
+}
+
+export interface Scorecard {
+  engagement_id: number;
+  entries: number;
+  by_outcome: Record<LedgerOutcome, number>;
+  detection_rate: number;
+  visibility_rate: number;
+  mean_minutes_to_detect: number | null;
+  techniques: { technique: string; latest: LedgerOutcome; entries: number }[];
+  gaps: string[];
+}
+
 export type Audience = "technical" | "executive" | "legal";
 
 // --- M9: Mirage (AI-agent red team), Sniper, attack surface, detectability, assist ----------
@@ -996,6 +1031,10 @@ export const api = {
   chainRuns: (eid: number) => get<ChainRun[]>(`/killchain/engagements/${eid}/runs`),
   logStore: (eid: number) => get<SyntheticLogEvent[]>(`/killchain/engagements/${eid}/logs`),
   identityPanel: (eid: number) => get<IdentityPanel>(`/bianca/engagements/${eid}/identity`),
+  ledger: (eid: number) => get<LedgerEntry[]>(`/bianca/engagements/${eid}/ledger`),
+  recordLedger: (eid: number, body: LedgerCreate) =>
+    post<LedgerEntry>(`/bianca/engagements/${eid}/ledger`, body),
+  scorecard: (eid: number) => get<Scorecard>(`/bianca/engagements/${eid}/scorecard`),
 
   mirageAgent: () => get<MirageAgent>("/mirage/agent"),
   mirageProbes: () => get<MirageProbe[]>("/mirage/probes"),

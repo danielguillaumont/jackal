@@ -276,3 +276,13 @@
 - Detection artifacts and kill-chain detections carry `translations`; Bianca and Kill Chain show Sigma/KQL/SPL/Elastic tabs.
 - Tests: every catalog rule translates or says why, the parsed tree agrees with the Sigma matcher on every synthetic
   event, field mapping, negation, lists, numeric modifiers and refusals.
+
+## 2026-12-15 — Bianca's Ledger (purple-team scorecard)
+- New `LedgerEntry` table (migration 0009) and `modules/bianca/ledger.py`. Operators and leads record, per ATT&CK or
+  ATLAS technique, whether the defenders' tooling blocked, alerted, logged or missed it, and the minutes to detect.
+  Each entry is audited (`ledger.recorded`); observers can read. A "missed" entry cannot carry a detection time.
+- `GET /bianca/engagements/{id}/scorecard`: detection rate (blocked + alerted), visibility rate (anything but missed),
+  mean time to detect, latest outcome per technique, and gaps (latest outcome logged or missed).
+- The Debrief gains section 9, the purple-team scorecard; later sections move down by one.
+- Bianca shows the scorecard, a recording form and the latest entries.
+- Tests: rates, gaps, latest-outcome rule, audit chain, validation, roles, 404, and the Debrief section.

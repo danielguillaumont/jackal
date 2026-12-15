@@ -14,7 +14,7 @@ from sqlmodel import Session
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
 from app.models.user import User
-from app.modules.bianca import service, trainer
+from app.modules.bianca import ledger, service, trainer
 from app.modules.bianca.schemas import (
     CoverageRead,
     DetectionArtifactRead,
@@ -77,6 +77,36 @@ def navigator_layer(
             )
         },
     )
+
+
+# --- Bianca's Ledger: the purple scorecard ----------------------------------------
+
+
+@router.post(
+    "/engagements/{engagement_id}/ledger", response_model=ledger.LedgerRead, status_code=201
+)
+def record_outcome(
+    engagement_id: int,
+    body: ledger.LedgerCreate,
+    user: User = Depends(writer),
+    session: Session = Depends(get_session),
+) -> ledger.LedgerRead:
+    """Record what the blue team's tooling did for one exercised technique (audited)."""
+    return ledger.to_read(ledger.record(session, user, engagement_id, body))
+
+
+@router.get("/engagements/{engagement_id}/ledger", response_model=list[ledger.LedgerRead])
+def list_outcomes(
+    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+) -> list[ledger.LedgerRead]:
+    return [ledger.to_read(e) for e in ledger.entries(session, engagement_id)]
+
+
+@router.get("/engagements/{engagement_id}/scorecard", response_model=ledger.Scorecard)
+def scorecard(
+    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+) -> ledger.Scorecard:
+    return ledger.scorecard(session, engagement_id)
 
 
 # --- trainer (transcripts only) --------------------------------------------

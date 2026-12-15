@@ -8,10 +8,13 @@ import {
   type Campaign,
   type Coverage,
   type IdentityPanel,
+  type LedgerEntry,
+  type LedgerOutcome,
   type MirageRun,
   type Mirror,
   type MirrorRow,
   type QuizResult,
+  type Scorecard,
   type TrainerQuiz,
   type TrainerSampleSummary,
   type TrainerStats,
@@ -19,7 +22,7 @@ import {
 import AuditLog from "../components/AuditLog";
 import QueryTabs from "../components/QueryTabs";
 import { AiCoverage } from "./Mirage";
-import { Badge, Button, Card, Empty, ErrorNote } from "../components/ui";
+import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls } from "../components/ui";
 import { useSession } from "../session";
 
 const DETECTABILITY_TONE: Record<string, "good" | "warn" | "neutral"> = {
@@ -389,6 +392,182 @@ function IdentityCard({ panel }: { panel: IdentityPanel }) {
   );
 }
 
+const OUTCOMES: LedgerOutcome[] = ["blocked", "alerted", "logged", "missed"];
+const OUTCOME_TONE: Record<LedgerOutcome, "good" | "blue" | "warn" | "bad"> = {
+  blocked: "good",
+  alerted: "blue",
+  logged: "warn",
+  missed: "bad",
+};
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Bianca's Ledger: what the blue team's tooling actually did, scored. */
+function LedgerCard({
+  engagementId,
+  techniques,
+  refreshKey,
+  onRecorded,
+}: {
+  engagementId: number;
+  techniques: string[];
+  refreshKey: number;
+  onRecorded: () => void;
+}) {
+  const { canWrite } = useSession();
+  const [score, setScore] = useState<Scorecard | null>(null);
+  const [rows, setRows] = useState<LedgerEntry[]>([]);
+  const [technique, setTechnique] = useState("");
+  const [source, setSource] = useState("");
+  const [outcome, setOutcome] = useState<LedgerOutcome>("alerted");
+  const [minutes, setMinutes] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    Promise.all([api.scorecard(engagementId), api.ledger(engagementId)])
+      .then(([s, r]) => {
+        setScore(s);
+        setRows(r);
+      })
+      .catch(setError);
+  }, [engagementId, refreshKey]);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.recordLedger(engagementId, {
+        technique: technique.trim(),
+        source: source.trim(),
+        outcome,
+        minutes_to_detect: outcome === "missed" || minutes === "" ? null : Number(minutes),
+      });
+      setTechnique("");
+      setMinutes("");
+      onRecorded();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card
+      title="Bianca's Ledger"
+      subtitle="What the defenders' tooling actually did for each technique: blocked, alerted, logged or missed. The scorecard is what the client tracks between engagements."
+    >
+      {score && (
+        <div className="grid gap-3 sm:grid-cols-4">
+          {[
+            ["Detection rate", score.entries ? pct(score.detection_rate) : "—", "blocked + alerted"],
+            ["Visibility rate", score.entries ? pct(score.visibility_rate) : "—", "anything but missed"],
+            [
+              "Mean time to detect",
+              score.mean_minutes_to_detect === null ? "—" : `${score.mean_minutes_to_detect} min`,
+              "alerted / blocked",
+            ],
+            ["Outcomes recorded", String(score.entries), `${score.techniques.length} technique(s)`],
+          ].map(([label, value, hint]) => (
+            <div key={label} className="rounded border border-ink-700 p-3">
+              <div className="text-xs uppercase tracking-wider text-paper-500">{label}</div>
+              <div className="mt-1 font-display text-2xl text-paper-100">{value}</div>
+              <div className="text-[11px] text-paper-500">{hint}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {score && score.gaps.length > 0 && (
+        <div className="mt-3 text-xs text-paper-300">
+          <span className="mr-2 uppercase tracking-wider text-amber-300">Gaps</span>
+          {score.gaps.map((g) => (
+            <span key={g} className="mr-1 rounded bg-ink-800 px-1.5 py-0.5 font-mono text-[11px] text-amber-200">
+              {g}
+            </span>
+          ))}
+        </div>
+      )}
+      {canWrite && (
+        <div className="mt-4 grid items-end gap-3 md:grid-cols-[1fr_1fr_9rem_7rem_auto]">
+          <Field label="Technique">
+            <input
+              className={inputCls}
+              list="ledger-techniques"
+              placeholder="T1566.002"
+              value={technique}
+              onChange={(e) => setTechnique(e.target.value)}
+            />
+            <datalist id="ledger-techniques">
+              {techniques.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Control / source">
+            <input
+              className={inputCls}
+              placeholder="Defender for Office 365"
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            />
+          </Field>
+          <Field label="Outcome">
+            <select
+              className={inputCls}
+              value={outcome}
+              onChange={(e) => setOutcome(e.target.value as LedgerOutcome)}
+            >
+              {OUTCOMES.map((o) => (
+                <option key={o}>{o}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Minutes">
+            <input
+              className={inputCls}
+              type="number"
+              min={0}
+              disabled={outcome === "missed"}
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+            />
+          </Field>
+          <Button onClick={submit} disabled={busy || !technique.trim()}>
+            Record
+          </Button>
+        </div>
+      )}
+      <ErrorNote error={error} />
+      {rows.length > 0 && (
+        <table className="mt-4 w-full text-left text-xs">
+          <thead className="text-paper-500">
+            <tr>
+              <th className="py-1">When</th>
+              <th>Technique</th>
+              <th>Control</th>
+              <th>Outcome</th>
+              <th>TTD</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(-8).reverse().map((r) => (
+              <tr key={r.id} className="border-t border-ink-800">
+                <td className="py-1 text-paper-500">{fmtTime(r.created_at)}</td>
+                <td className="font-mono">{r.technique}</td>
+                <td>{r.source || "—"}</td>
+                <td>
+                  <Badge tone={OUTCOME_TONE[r.outcome]}>{r.outcome}</Badge>
+                </td>
+                <td>{r.minutes_to_detect === null ? "—" : `${r.minutes_to_detect} min`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
+
 export default function Bianca() {
   const { engagement } = useSession();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -463,6 +642,12 @@ export default function Bianca() {
         </Card>
         {current ? <MirrorPanel key={current.id} campaign={current} onChange={changed} /> : <Empty>Select a campaign.</Empty>}
       </div>
+      <LedgerCard
+        engagementId={engagement.id}
+        techniques={coverage?.cells.filter((c) => c.exercised > 0).map((c) => c.technique) ?? []}
+        refreshKey={tick}
+        onRecorded={changed}
+      />
       <Trainer engagementId={engagement.id} onScored={changed} />
       <AuditLog engagementId={engagement.id} refreshKey={tick} limit={6} moduleFilter="bianca" />
     </div>

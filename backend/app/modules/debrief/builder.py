@@ -23,7 +23,7 @@ from app.models.engagement import Commission
 from app.models.enums import CommissionStatus
 from app.models.user import User
 from app.modules.approach import service as approach
-from app.modules.bianca import identity
+from app.modules.bianca import identity, ledger
 from app.modules.bianca import service as bianca
 from app.modules.bianca.catalog import load_catalog
 from app.modules.commission import service as commission
@@ -257,6 +257,11 @@ def _identity_detections(session: Session, engagement_id: int) -> list[IdentityD
         )
         for d in panel.detections
     ]
+
+
+def _purple_scorecard(session: Session, engagement_id: int) -> ledger.Scorecard | None:
+    card = ledger.scorecard(session, engagement_id)
+    return card if card.entries else None
 
 
 def _ai_harness(session: Session, engagement_id: int) -> AiHarnessSummary | None:
@@ -730,4 +735,5 @@ def build(
         chains=chains,
         identity_detections=_identity_detections(session, engagement_id) if chains else [],
         ai_harness=ai,
+        purple_scorecard=_purple_scorecard(session, engagement_id),
     )

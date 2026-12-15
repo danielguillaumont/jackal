@@ -7,6 +7,7 @@ from app.models.detection import DetectionArtifact, TrainerAttempt
 from app.models.dossier import DossierItem
 from app.models.engagement import Commission, Engagement, Target
 from app.models.killchain import ChainRun, SyntheticLogEvent
+from app.models.ledger import LedgerEntry
 from app.models.mirage import MirageRun
 from app.models.persona import Persona
 from app.models.user import User
@@ -16,6 +17,7 @@ __all__ = [
     "Campaign",
     "ChainRun",
     "DossierItem",
+    "LedgerEntry",
     "MirageRun",
     "Persona",
     "PretextTemplate",
