@@ -54,6 +54,29 @@ def authenticate(session: Session, email: str, password: str) -> User | None:
     return user
 
 
+def bump_token_version(session: Session, user: User) -> User:
+    """Invalidate every outstanding token for the user (logout-everywhere)."""
+    user.token_version += 1
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
+def set_user_active(session: Session, user_id: int, active: bool) -> User:
+    """Enable/disable an account. Disabling also revokes live tokens via a token_version bump."""
+    user = session.get(User, user_id)
+    if user is None:
+        raise _not_found("user")
+    user.is_active = active
+    if not active:
+        user.token_version += 1
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
+
+
 # --- engagements -----------------------------------------------------------
 
 

@@ -1,14 +1,28 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.core.db import get_session
-from app.core.rbac import get_current_user
+from app.core.rbac import get_current_user, lead_only
 from app.core.security import create_access_token
 from app.models.user import User
 from app.modules.commission import service
 from app.modules.commission.schemas import LoginRequest, TokenResponse, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+class LogoutResponse(BaseModel):
+    revoked: bool
+
+
+class AccountStateRequest(BaseModel):
+    active: bool
+
+
+class AccountStateResponse(BaseModel):
+    user_id: int
+    is_active: bool
 
 
 def to_user_read(u: User) -> UserRead:
@@ -30,11 +44,43 @@ def login(body: LoginRequest, session: Session = Depends(get_session)) -> TokenR
     user = service.authenticate(session, body.email, body.password)
     if user is None or user.id is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid_credentials")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="account_disabled")
     return TokenResponse(
-        access_token=create_access_token(user.id, user.role.value), user=to_user_read(user)
+        access_token=create_access_token(user.id, user.role.value, user.token_version),
+        user=to_user_read(user),
     )
 
 
 @router.get("/me", response_model=UserRead)
 def me(user: User = Depends(get_current_user)) -> UserRead:
     return to_user_read(user)
+
+
+@router.post("/logout", response_model=LogoutResponse)
+def logout(
+    user: User = Depends(get_current_user), session: Session = Depends(get_session)
+) -> LogoutResponse:
+    """Revoke every outstanding token for the caller by bumping their token_version.
+
+    Stateless JWTs can't be individually invalidated, so logout-everywhere is the honest primitive:
+    one monotonic counter per user, checked on every request.
+    """
+    service.bump_token_version(session, user)
+    return LogoutResponse(revoked=True)
+
+
+@router.post("/users/{user_id}/account-state", response_model=AccountStateResponse)
+def set_account_state(
+    user_id: int,
+    body: AccountStateRequest,
+    _: User = Depends(lead_only),
+    session: Session = Depends(get_session),
+) -> AccountStateResponse:
+    """Lead-only: disable or re-enable an operator account. Disabling also revokes live tokens.
+
+    This is the compromise-response control: a lead can cut off a suspect operator immediately,
+    without rotating the shared JWT secret (which would log everyone out)."""
+    target = service.set_user_active(session, user_id, body.active)
+    assert target.id is not None
+    return AccountStateResponse(user_id=target.id, is_active=target.is_active)

@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -63,12 +64,14 @@ def needs_rehash(hashed: str) -> bool:
     return _hasher.check_needs_rehash(hashed)
 
 
-def create_access_token(user_id: int, role: str) -> str:
+def create_access_token(user_id: int, role: str, token_version: int = 0) -> str:
     settings = get_settings()
     now = datetime.now(UTC)
     claims: dict[str, Any] = {
         "sub": str(user_id),
         "role": role,
+        "ver": token_version,  # must match the user's current token_version (revocation)
+        "jti": uuid.uuid4().hex,  # unique token id, for future denylisting / correlation
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_ttl_minutes),
     }

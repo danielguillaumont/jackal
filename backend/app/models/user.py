@@ -9,3 +9,8 @@ class User(SQLModel, table=True):
     display_name: str = ""
     hashed_password: str
     role: Role = Field(default=Role.operator)
+    # Account disable and token revocation (SECURITY_REVIEW §1.4). A token carries the
+    # token_version it was minted with; bumping this column invalidates every token for the user
+    # (logout-everywhere / compromise response). is_active=False blocks the account immediately.
+    is_active: bool = True
+    token_version: int = 0

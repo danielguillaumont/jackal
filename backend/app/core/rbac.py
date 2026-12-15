@@ -31,11 +31,19 @@ def get_current_user(
     try:
         claims = decode_access_token(creds.credentials)
         user_id = int(claims["sub"])
+        token_version = int(claims.get("ver", 0))
     except (jwt.PyJWTError, KeyError, ValueError):
         raise unauthorized from None
     user = session.get(User, user_id)
-    if user is None:
+    if user is None or token_version != user.token_version:
+        # Unknown user, or a token minted before the user's token_version was bumped (revoked).
         raise unauthorized
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="account_disabled",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return user
 
 
