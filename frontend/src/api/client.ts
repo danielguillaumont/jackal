@@ -103,10 +103,14 @@ export interface Translations {
 export const get = <T>(path: string) => request<T>(path);
 
 /** Fetch an authenticated file and hand it to the browser as a download. */
-export async function download(path: string, fallbackName: string): Promise<void> {
+export async function download(
+  path: string,
+  fallbackName: string,
+  method: "GET" | "POST" = "GET",
+): Promise<void> {
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${API_BASE}${path}`, { headers });
+  const res = await fetch(`${API_BASE}${path}`, { method, headers });
   if (!res.ok) throw new ApiError(res.status, await res.text());
   const disposition = res.headers.get("Content-Disposition") ?? "";
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
@@ -1215,4 +1219,6 @@ export const api = {
     download(`/engagements/${eid}/audit/receipt`, `jackal-engagement-${eid}-audit-receipt.json`),
   downloadCommissionSeal: (cid: number) =>
     download(`/commissions/${cid}/seal`, `jackal-commission-${cid}-seal.json`),
+  exportEvidenceBundle: (eid: number) =>
+    download(`/engagements/${eid}/evidence-bundle`, `jackal-evidence-eng${eid}.zip`, "POST"),
 };

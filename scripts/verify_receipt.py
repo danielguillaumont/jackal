@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import sys
+import zipfile
 from typing import Any
 
 from cryptography.exceptions import InvalidSignature
@@ -75,15 +76,50 @@ def verify(doc: dict[str, Any], trusted_key: str | None = None) -> list[tuple[bo
     return results
 
 
+def verify_bundle(path: str, trusted_key: str | None) -> list[tuple[bool, str]]:
+    """Verify a Jackal evidence bundle (.zip): the manifest seal, every file's SHA-256, the audit
+    chain, and each commission seal — all offline, against the pinned key."""
+    results: list[tuple[bool, str]] = []
+    with zipfile.ZipFile(path) as zf:
+        names = set(zf.namelist())
+        if "manifest.json" not in names:
+            return [(False, "not a Jackal evidence bundle: manifest.json missing")]
+        manifest = json.loads(zf.read("manifest.json"))
+        ok, msg = check_seal(manifest, trusted_key)
+        results.append((ok, f"manifest {msg}"))
+        key = manifest.get("seal", {}).get("public_key")
+        for entry in manifest.get("files", []):
+            name = entry["name"]
+            if name not in names:
+                results.append((False, f"{name}: listed in manifest but missing from the zip"))
+                continue
+            actual = hashlib.sha256(zf.read(name)).hexdigest()
+            results.append(
+                (actual == entry["sha256"], f"{name}: SHA-256 {'matches' if actual == entry['sha256'] else 'DOES NOT MATCH'}")
+            )
+        if "audit_receipt.json" in names:
+            receipt = json.loads(zf.read("audit_receipt.json"))
+            results.append(check_seal(receipt, trusted_key or key))
+            results.append(check_chain(receipt))
+        for sealed in json.loads(zf.read("commission_seals.json")) if "commission_seals.json" in names else []:
+            ok, msg = check_seal(sealed, trusted_key or key)
+            results.append((ok, f"commission seal: {msg}"))
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     ap.add_argument("file")
     ap.add_argument("--public-key", help="base64 Ed25519 public key you trust")
     args = ap.parse_args(argv)
-    with open(args.file, encoding="utf-8") as fh:
-        doc = json.load(fh)
-    results = verify(doc, args.public_key)
-    print(f"{doc.get('kind', 'unknown document')}")
+    if args.file.endswith(".zip") or zipfile.is_zipfile(args.file):
+        results = verify_bundle(args.file, args.public_key)
+        print("jackal.evidence-bundle/v1")
+    else:
+        with open(args.file, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        results = verify(doc, args.public_key)
+        print(f"{doc.get('kind', 'unknown document')}")
     for ok, msg in results:
         print(f"  {'PASS' if ok else 'FAIL'}  {msg}")
     return 0 if all(ok for ok, _ in results) else 1

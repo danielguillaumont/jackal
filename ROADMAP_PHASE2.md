@@ -147,10 +147,12 @@ called out as **partial** or **missing** and are the Phase-2.1 build targets.
 12. **System-prompt-leakage & unsafe-output-handling probes** — OWASP LLM07/LLM05. **partial**:
     LLM07 system-prompt-leakage probes are built; **LLM05 insecure-output-handling probes are
     missing** — a Phase-2.1 target.
-13. **Signed engagement evidence bundle** — *the audit-native differentiator.* **partial**: every
-    component ships (commission seal, audit receipt with full hash-chain, Ed25519 checkpoints,
-    offline `verify_receipt.py`), but there is **no single one-click export** that assembles them
-    into one sealed, regulator-ready bundle — the **flagship Phase-2.1 target**.
+13. **Signed engagement evidence bundle** — *the audit-native differentiator.* **built**:
+    `POST /engagements/{id}/evidence-bundle` assembles every signed commission seal, the full
+    hash-chained audit receipt, the Ed25519 checkpoints and a verify report into one ZIP whose
+    `manifest.json` seals the SHA-256 of every file. `scripts/verify_receipt.py bundle.zip`
+    verifies the whole thing offline against a pinned key; the export records one audit event, so
+    the receipt inside names its own export.
 14. **SEO-poisoning / malvertising fake-installer lure + detection** — T1608.006 / T1583.008.
     **missing** — a Phase-2.1 target.
 15. **Self-defense in CI** — OWASP LLM06/LLM01; ATLAS. **built**: `mirage_regress.py --strict` fails
@@ -165,7 +167,7 @@ per-engagement entitlement, sniper fiction-gate, body-size limits + supply-chain
 commissions, dossier encryption at rest, and step-up auth for destructive actions.
 
 The Tier-1 capability program was largely already built in earlier phases (items 3, 4, 6, 8, 9,
-10, 15). **Phase 2.1** closes the audited gaps, led by the **signed evidence bundle (item 13, the
-audit-native differentiator)**, then the missing detection/probe content: RMM-install/TOAD (11),
-LLM05 insecure-output-handling probes (12), the SEO-poisoning fake-installer lure (14), and the
-SIM-swap branch (6).
+10, 15). **Phase 2.1** closes the audited gaps. The **signed evidence bundle (item 13, the audit-native
+differentiator)** is built; remaining are the missing detection/probe content: RMM-install/TOAD
+(11), LLM05 insecure-output-handling probes (12), the SEO-poisoning fake-installer lure (14), and
+the SIM-swap branch (6).

@@ -15,7 +15,7 @@ from app.core.clock import get_now
 from app.core.db import get_session
 from app.core.rbac import get_current_user, writer
 from app.models.user import User
-from app.modules.debrief import service
+from app.modules.debrief import evidence, service
 from app.modules.debrief.schemas import Audience, DebriefRead, DebriefSummary
 
 router = APIRouter(tags=["debrief"])
@@ -90,5 +90,28 @@ def download_pdf(
                 f'attachment; filename="{service.filename(r, "pdf", audience)}"'
             ),
             "X-Report-Audience": audience,
+        },
+    )
+
+
+@router.post("/engagements/{engagement_id}/evidence-bundle")
+def export_evidence_bundle(
+    user: User = Depends(get_current_user),
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> Response:
+    """Assemble the engagement's full chain of custody into one sealed, offline-verifiable ZIP.
+
+    Any member (client observers included — this is the regulator-facing artifact) may export it.
+    The export is recorded as a single audit event, and its SHA-256 is returned in a header so a
+    delivered copy can be tied back to the chain.
+    """
+    data, summary = evidence.build_bundle(session, user, engagement_id)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{evidence.filename(engagement_id)}"',
+            "X-Bundle-SHA256": summary["sha256"],
         },
     )

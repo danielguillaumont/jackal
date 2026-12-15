@@ -42,7 +42,13 @@ def _event_row(ev: AuditEvent) -> dict[str, Any]:
     }
 
 
-def audit_receipt(session: Session, actor: User, engagement_id: int) -> dict[str, Any]:
+def build_receipt_document(
+    session: Session, engagement_id: int, issued_by: int | None
+) -> dict[str, Any]:
+    """Build and seal an audit receipt WITHOUT writing an audit event (pure snapshot).
+
+    Used both by `audit_receipt` (which then records issuance) and by the evidence bundle (which
+    records its own single export event)."""
     eng = service.get_engagement(session, engagement_id)
     events = session.exec(
         select(AuditEvent)
@@ -51,11 +57,11 @@ def audit_receipt(session: Session, actor: User, engagement_id: int) -> dict[str
         .execution_options(populate_existing=True)
     ).all()
     report = audit.verify_chain(session, engagement_id)
-    receipt = seal.seal(
+    return seal.seal(
         {
             "kind": RECEIPT_KIND,
             "issued_at": utcnow().isoformat(),
-            "issued_by": actor.id,
+            "issued_by": issued_by,
             "engagement": {"id": eng.id, "name": eng.name, "client_name": eng.client_name},
             "chain": {
                 "genesis": GENESIS_HASH,
@@ -67,6 +73,10 @@ def audit_receipt(session: Session, actor: User, engagement_id: int) -> dict[str
             "events": [_event_row(ev) for ev in events],
         }
     )
+
+
+def audit_receipt(session: Session, actor: User, engagement_id: int) -> dict[str, Any]:
+    receipt = build_receipt_document(session, engagement_id, actor.id)
     audit.record(
         session,
         engagement_id=engagement_id,
@@ -74,7 +84,7 @@ def audit_receipt(session: Session, actor: User, engagement_id: int) -> dict[str
         module="commission",
         action="audit.receipt_issued",
         payload={
-            "events": len(events),
+            "events": receipt["chain"]["events"],
             "head_hash": receipt["chain"]["head_hash"],
             "key_id": receipt["seal"]["key_id"],
         },
@@ -83,11 +93,9 @@ def audit_receipt(session: Session, actor: User, engagement_id: int) -> dict[str
     return receipt
 
 
-def commission_seal(session: Session, actor: User, commission_id: int) -> dict[str, Any]:
-    c = service.get_commission(session, commission_id)
-    if c.status == CommissionStatus.draft or c.signature_hash is None:
-        raise HTTPException(status_code=409, detail="commission_not_signed")
-    sealed = seal.seal(
+def build_commission_seal_document(c: Any) -> dict[str, Any]:
+    """Seal a signed commission's authorizing content WITHOUT writing an audit event."""
+    return seal.seal(
         {
             "kind": COMMISSION_KIND,
             "issued_at": utcnow().isoformat(),
@@ -97,6 +105,13 @@ def commission_seal(session: Session, actor: User, commission_id: int) -> dict[s
             "hmac_signature": c.signature_hash,
         }
     )
+
+
+def commission_seal(session: Session, actor: User, commission_id: int) -> dict[str, Any]:
+    c = service.get_commission(session, commission_id)
+    if c.status == CommissionStatus.draft or c.signature_hash is None:
+        raise HTTPException(status_code=409, detail="commission_not_signed")
+    sealed = build_commission_seal_document(c)
     audit.record(
         session,
         engagement_id=c.engagement_id,

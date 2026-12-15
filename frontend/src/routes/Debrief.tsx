@@ -361,25 +361,34 @@ export default function Debrief() {
             written to the audit chain.
           </p>
         </div>
-        {canWrite && (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              onClick={() =>
-                api
-                  .assistReportSummary(engagement.id)
-                  .then(setAssistDraft)
-                  .catch(setError)
-                  .finally(() => setTick((t) => t + 1))
-              }
-            >
-              Summarize (mock assist)
-            </Button>
-            <Button onClick={generate} disabled={busy} className="px-5 py-2 text-base">
-              {busy ? "Compiling…" : "Generate debrief"}
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ghost"
+            onClick={() => api.exportEvidenceBundle(engagement.id).catch(setError)}
+            title="Download a sealed, offline-verifiable ZIP: every signed commission, the full hash-chained audit log, the Ed25519 checkpoints and a verify report — the regulator-ready chain of custody."
+          >
+            Export evidence bundle
+          </Button>
+          {canWrite && (
+            <>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  api
+                    .assistReportSummary(engagement.id)
+                    .then(setAssistDraft)
+                    .catch(setError)
+                    .finally(() => setTick((t) => t + 1))
+                }
+              >
+                Summarize (mock assist)
+              </Button>
+              <Button onClick={generate} disabled={busy} className="px-5 py-2 text-base">
+                {busy ? "Compiling…" : "Generate debrief"}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       <ErrorNote error={error} />
       {assistDraft && (
