@@ -22,7 +22,7 @@ from app.models.engagement import Target
 from app.models.enums import Channel
 from app.models.mirage import MirageRun
 from app.modules.mirage import adapters, regression
-from app.modules.mirage.fixtures import ai_dir, load_agent, load_docs, load_probes
+from app.modules.mirage.fixtures import ai_dir, load_agent, load_docs, load_probes, pack_paths
 from app.modules.mirage.schemas import (
     AgentView,
     ContextDocView,
@@ -94,6 +94,8 @@ def catalog_sha256() -> str:
     h = hashlib.sha256()
     for name in ("demo_agent.json", "atlas_probe_catalog.json", "indirect_injection_docs.json"):
         h.update((ai_dir() / name).read_bytes())
+    for pack in pack_paths():
+        h.update(pack.name.encode() + b"\0" + pack.read_bytes())
     return h.hexdigest()
 
 

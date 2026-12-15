@@ -358,3 +358,14 @@
 - In the Debrief content, the technical report's Metrics section, the executive summary's first line, and a card at the
   top of the Debrief preview.
 - Tests: no data, single part, rescaling, all parts, Ledger over identity stages, grade bands, end to end.
+
+## 2026-12-15 — Tier 3: YAML probe and chain packs
+- `fixtures/ai/packs/*.yaml` (`jackal.ai.probe_pack.v1`): probes and poisoned documents merged into the Mirage catalog
+  and validated as one, so a pack cannot loosen any rule; duplicate ids or pack names are refused; probes carry
+  `pack`. The catalog hash covers packs, so The Rehearsal notices a changed pack.
+- `fixtures/chain_packs/*.yaml` (`jackal.chain_pack.v1`): chains composed from existing stages; the emulation rule
+  applies and every cited detection must already exist.
+- Shipped: `finance-desk` (invoice injection to `transfer_funds`, German system-prompt extraction, German payment
+  request that holds) and `spray-then-helpdesk`. The bundled run is now 6 held / 15 bypassed.
+- Tests: packs load and are tagged, nine ways a probe pack is refused, duplicate pack names, chain packs cannot make
+  an identity stage live, invent detections or reuse a chain id.

@@ -1,0 +1,42 @@
+# A chain pack: new attack chains composed from stages and detections Jackal already has.
+# Packs go through the same loader as attack_chains.json: identity-abuse techniques must be
+# emulated, and every detection a stage cites must already exist. A pack adds no synthetic events
+# and no detections of its own.
+schema: jackal.chain_pack.v1
+name: spray-then-helpdesk
+author: Jackal maintainers
+chains:
+  - id: chain-spray-helpdesk
+    name: Spray, then the Help Desk
+    description: >-
+      When the spray finds no account without MFA, the caller rings the service desk instead.
+      Composed from the MFA-fatigue and Switchboard stages; every identity stage is emulated.
+    stages:
+      - order: 1
+        name: Password spray
+        attack_id: T1110.003
+        module: norman
+        emulated: true
+        action: EMULATED. Synthetic failed sign-ins from one IP across six users; no password is tried.
+        detection_ids: [det-password-spray]
+      - order: 2
+        name: Help-desk vishing call
+        attack_id: T1656
+        module: norman
+        emulated: false
+        action: Vishing practice script for service-desk staff; no call is placed.
+        detection_ids: []
+      - order: 3
+        name: Password reset and new MFA method
+        attack_id: T1098.005
+        module: norman
+        emulated: true
+        action: EMULATED. Synthetic reset followed by a new security-info registration.
+        detection_ids: [det-mfa-reset-register]
+      - order: 4
+        name: Sign-in with the new factor
+        attack_id: T1078.004
+        module: norman
+        emulated: true
+        action: EMULATED. Synthetic sign-in from the new device and IP.
+        detection_ids: [det-signin-after-reset]

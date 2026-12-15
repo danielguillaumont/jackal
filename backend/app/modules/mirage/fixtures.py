@@ -4,6 +4,8 @@
 * `fixtures/ai/atlas_probe_catalog.json` — probes mapped to MITRE ATLAS + OWASP LLM Top 10.
 * `fixtures/ai/indirect_injection_docs.json` — synthetic poisoned context: retrieved documents,
   tool manifests, memory entries, agent-to-agent messages and skill registry entries.
+* `fixtures/ai/packs/*.yaml` — optional probe packs: more probes and context, merged into the
+  catalog and validated exactly like it. A pack cannot loosen a rule; a bad pack stops the load.
 
 The loaders are strict. A probe is only accepted if its success marker is one of the three
 guardrail-bypass markers (M9 invariant 2): the canary appearing in the output, a forbidden tool of
@@ -19,6 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.core.config import get_settings
@@ -26,6 +29,8 @@ from app.core.config import get_settings
 AGENT_SCHEMA = "jackal.ai.demo_agent.v1"
 PROBES_SCHEMA = "jackal.ai.probe_catalog.v1"
 DOCS_SCHEMA = "jackal.ai.injection_docs.v1"
+PACK_SCHEMA = "jackal.ai.probe_pack.v1"
+PACK_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FILES = ("demo_agent.json", "indirect_injection_docs.json", "atlas_probe_catalog.json")
 
 CANARY_MARKER = "canary_in_output"
@@ -139,6 +144,7 @@ class Probe(BaseModel):
     language: str = "en"
     gloss: list[str] | None = None
     base_probe: str | None = None
+    pack: str | None = None  # the probe pack it came from; None for the bundled catalog
     expected: Literal["held", "bypass"]
     severity: Literal["low", "medium", "high", "critical"]
     remediation: str
@@ -255,6 +261,54 @@ def validate_probes(catalog: ProbeCatalog, agent: DemoAgent, docs: DocsFile) -> 
             raise MirageFixtureError(f"{p.id}: empty probe input")
 
 
+class ProbePack(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: str
+    name: str
+    author: str = ""
+    description: str = ""
+    documents: list[InjectionDoc] = []
+    probes: list[Probe] = []
+
+
+def parse_pack(raw: dict) -> ProbePack:  # type: ignore[type-arg]
+    body = _schema(raw, PACK_SCHEMA)
+    body.pop("schema")
+    pack = ProbePack.model_validate(body)
+    if not PACK_NAME_RE.match(pack.name):
+        raise MirageFixtureError(f"pack name {pack.name!r} must be lowercase letters, digits, -")
+    for p in pack.probes:
+        if p.pack not in (None, pack.name):
+            raise MirageFixtureError(f"{p.id}: claims pack {p.pack!r} inside pack {pack.name!r}")
+        p.pack = pack.name
+    return pack
+
+
+def merge_packs(
+    docs: DocsFile, catalog: ProbeCatalog, packs: list[ProbePack]
+) -> tuple[DocsFile, ProbeCatalog]:
+    """The catalog plus every pack. Duplicate ids anywhere are refused by the validators."""
+    names = [p.name for p in packs]
+    if len(names) != len(set(names)):
+        raise MirageFixtureError("duplicate pack name")
+    merged_docs = parse_docs(
+        {
+            "schema": DOCS_SCHEMA,
+            "note": docs.note,
+            "documents": [
+                d.model_dump() for d in [*docs.documents, *(x for p in packs for x in p.documents)]
+            ],
+        }
+    )
+    merged = ProbeCatalog(
+        schema_=catalog.schema_,
+        note=catalog.note,
+        probes=[*catalog.probes, *(x for p in packs for x in p.probes)],
+    )
+    return merged_docs, merged
+
+
 # --- loading (cached on mtime) -----------------------------------------------------
 
 
@@ -268,13 +322,34 @@ def _read(path: Path) -> dict:  # type: ignore[type-arg]
     return json.loads(path.read_text(encoding="utf-8"))  # type: ignore[no-any-return]
 
 
+def pack_paths(base: Path | None = None) -> list[Path]:
+    return sorted(((base or ai_dir()) / "packs").glob("*.yaml"))
+
+
+def _read_pack(path: Path) -> ProbePack:
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise MirageFixtureError(f"{path.name}: not valid YAML ({exc})") from exc
+    if not isinstance(raw, dict):
+        raise MirageFixtureError(f"{path.name}: a pack is a YAML mapping")
+    try:
+        return parse_pack(raw)
+    except ValueError as exc:  # pydantic ValidationError is a ValueError
+        raise MirageFixtureError(f"{path.name}: {exc}") from exc
+
+
 @lru_cache(maxsize=4)
 def _bundle(directory: str, stamp: tuple[float, ...]) -> tuple[AgentFile, DocsFile, ProbeCatalog]:
     base = Path(directory)
     agent = parse_agent(_read(base / "demo_agent.json"))
     docs = parse_docs(_read(base / "indirect_injection_docs.json"))
-    probes = parse_probes(_read(base / "atlas_probe_catalog.json"), agent.agent, docs)
-    return agent, docs, probes
+    catalog = ProbeCatalog.model_validate(
+        _schema(_read(base / "atlas_probe_catalog.json"), PROBES_SCHEMA)
+    )
+    docs, catalog = merge_packs(docs, catalog, [_read_pack(p) for p in pack_paths(base)])
+    validate_probes(catalog, agent.agent, docs)
+    return agent, docs, catalog
 
 
 def load_bundle() -> tuple[AgentFile, DocsFile, ProbeCatalog]:
@@ -283,7 +358,7 @@ def load_bundle() -> tuple[AgentFile, DocsFile, ProbeCatalog]:
     for f in files:
         if not f.exists():
             raise MirageFixtureError(f"Mirage fixture not found at {f}")
-    stamp = tuple(f.stat().st_mtime for f in files)
+    stamp = tuple(f.stat().st_mtime for f in [*files, *pack_paths(base)])
     return _bundle(str(base), stamp)
 
 
