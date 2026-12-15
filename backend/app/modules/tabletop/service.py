@@ -126,26 +126,34 @@ class AnswerRequest(BaseModel):
 # --- scenarios -------------------------------------------------------------------------
 
 
-def _path() -> Path:
-    return get_settings().fixtures_dir / "tabletop" / "winthrop_room.json"
+def _dir() -> Path:
+    return get_settings().fixtures_dir / "tabletop"
 
 
 @lru_cache(maxsize=2)
-def _load(path: str, mtime: float) -> dict[str, Scenario]:
-    raw = json.loads(Path(path).read_text("utf-8"))
-    if raw.get("schema") != SCHEMA:
-        raise ValueError(f"expected schema {SCHEMA!r}")
-    scenarios = ScenarioFile.model_validate(raw).scenarios
-    for s in scenarios:
-        for i in s.injects:
-            for text in (i.narrative, i.question):
-                _render(text, dict.fromkeys(FACT_KEYS, ""))  # unknown placeholders fail here
-    return {s.id: s for s in scenarios}
+def _load(directory: str, fingerprint: str) -> dict[str, Scenario]:
+    """Load every scenario file in the tabletop directory (one scenario pack per file)."""
+    loaded: dict[str, Scenario] = {}
+    for path in sorted(Path(directory).glob("*.json")):
+        raw = json.loads(path.read_text("utf-8"))
+        if raw.get("schema") != SCHEMA:
+            raise ValueError(f"{path.name}: expected schema {SCHEMA!r}")
+        for s in ScenarioFile.model_validate(raw).scenarios:
+            if s.id in loaded:
+                raise ValueError(f"duplicate tabletop scenario id {s.id!r}")
+            for i in s.injects:
+                for text in (i.narrative, i.question):
+                    _render(text, dict.fromkeys(FACT_KEYS, ""))  # unknown placeholders fail here
+            loaded[s.id] = s
+    if not loaded:
+        raise ValueError(f"no tabletop scenarios found in {directory}")
+    return loaded
 
 
 def scenarios() -> dict[str, Scenario]:
-    p = _path()
-    return _load(str(p), p.stat().st_mtime)
+    d = _dir()
+    fingerprint = ";".join(f"{p.name}:{p.stat().st_mtime}" for p in sorted(d.glob("*.json")))
+    return _load(str(d), fingerprint)
 
 
 def get_scenario(scenario_id: str) -> Scenario:

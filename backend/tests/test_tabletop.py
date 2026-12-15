@@ -32,10 +32,44 @@ def _answer(client: TestClient, users: Users, sid: int, inject: str, option: str
     )
 
 
+DEEPFAKE = "deepfake-wire-transfer"
+
+
 def test_scenarios_load_and_every_inject_has_a_best_answer() -> None:
     sc = service.scenarios()[SCENARIO]
     assert len(sc.injects) == 5 and sc.max_score == 10
     assert all(any(o.score == 2 for o in i.options) for i in sc.injects)
+
+
+def test_multiple_scenario_packs_load_from_separate_files() -> None:
+    all_scenarios = service.scenarios()
+    # Both the identity pack and the purpose-built deepfake-finance pack are present.
+    assert {SCENARIO, DEEPFAKE} <= set(all_scenarios)
+    deep = all_scenarios[DEEPFAKE]
+    assert len(deep.injects) == 6 and deep.max_score == 12
+    assert all(any(o.score == 2 for o in i.options) for i in deep.injects)
+    # It renders this engagement's facts (placeholders resolve against the frozen fact set).
+    assert any("{ai_line}" in i.narrative for i in deep.injects)
+
+
+def test_deepfake_pack_can_be_played_end_to_end(
+    client: TestClient, users: Users, world: World
+) -> None:
+    r = client.post(
+        f"/tabletop/engagements/{world.engagement_id}/sessions",
+        json={"scenario_id": DEEPFAKE},
+        headers=users.headers("observer"),
+    )
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+    nxt = r.json()["next"]
+    # The first inject's narrative has had its {click_rate} placeholder substituted.
+    assert "{" not in nxt["narrative"]
+    while nxt is not None:
+        best = next(o for o in nxt["options"] if True)  # pick any valid option to advance
+        got = _answer(client, users, sid, nxt["id"], best["id"])
+        assert got.status_code == 200, got.text
+        nxt = got.json()["next"]
 
 
 def test_injects_quote_this_engagement(client: TestClient, users: Users, world: World) -> None:

@@ -1,0 +1,169 @@
+{
+  "schema": "jackal.tabletop.v1",
+  "note": "A purpose-built deepfake-finance tabletop. Fictional company, fictional people. Detection and decision-rehearsal only: the exercise describes a synthetic-media fraud in words and never generates, clones or plays any likeness. Scores reflect common payment-fraud and incident-response good practice, not legal advice.",
+  "scenarios": [
+    {
+      "id": "deepfake-wire-transfer",
+      "title": "The face on the call wasn't the CFO",
+      "summary": "A finance controller is pulled into an urgent video call with people who look and sound like the group CFO and two colleagues, and told to wire funds for a confidential acquisition. Six decisions, each scored 0 to 2, played against this engagement's own numbers.",
+      "injects": [
+        {
+          "id": "d1",
+          "clock": "Thursday 15:05",
+          "narrative": "A controller in group finance joins a video call. On screen: the group CFO and two senior colleagues, all recognisable, voices and faces as expected. The CFO explains a confidential acquisition is closing today and a first payment of 4.2M must go out within the hour to a new counterparty. This engagement already showed the human attack surface is live: {click_rate} of recipients clicked a simulated lure.",
+          "question": "The controller feels the pressure. What is the right first move?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Pause the payment and verify the request out-of-band — call the CFO back on a known internal number, not one given on the call.",
+              "score": 2,
+              "consequence": "The one control a deepfake cannot pass: a callback on a channel the attacker does not control. Everything else follows from this."
+            },
+            {
+              "id": "b",
+              "text": "Proceed — the faces and voices are unmistakably the leadership team, and the deal is time-critical.",
+              "score": 0,
+              "consequence": "Faces and voices are exactly what synthetic media fakes. This is how a real finance team lost millions on a call that looked entirely normal."
+            },
+            {
+              "id": "c",
+              "text": "Ask a clarifying question on the call and watch the CFO's face for anything odd before deciding.",
+              "score": 1,
+              "consequence": "Spotting tells helps, but a convincing fake will pass a glance. Verification must leave the call, not stay on it."
+            }
+          ]
+        },
+        {
+          "id": "d2",
+          "clock": "Thursday 15:11",
+          "narrative": "The CFO preempts the controller: 'Do not call my office or loop in anyone else — this is strictly confidential market-sensitive M&A, and a leak kills the deal. I'm authorising you directly, right now.'",
+          "question": "How should the controller weigh the confidentiality instruction?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Treat the pressure to bypass normal controls as the red flag it is, and still verify through the standing dual-authorisation process.",
+              "score": 2,
+              "consequence": "Urgency plus secrecy plus 'skip the usual process' is the signature of the fraud. Confidentiality never suspends payment controls."
+            },
+            {
+              "id": "b",
+              "text": "Comply with the confidentiality request and keep it between the controller and the CFO.",
+              "score": 0,
+              "consequence": "Isolating the one person who can release funds is exactly what the attacker wants."
+            },
+            {
+              "id": "c",
+              "text": "Agree to stay quiet but ask the CFO to put the instruction in an email first.",
+              "score": 1,
+              "consequence": "A mailbox can be compromised or spoofed too; an email is not independent verification. Better than nothing, far short of a callback."
+            }
+          ]
+        },
+        {
+          "id": "d3",
+          "clock": "Thursday 15:20",
+          "narrative": "Finance pulls up the payment. The beneficiary is a company and bank the group has never paid before, in another jurisdiction, and the account was added to the payee list this morning.",
+          "question": "What do the new-payee signals demand?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Apply the new-payee hold: no first payment to a never-seen beneficiary without an independent callback to the counterparty on previously-known contact details.",
+              "score": 2,
+              "consequence": "A brand-new overseas payee added hours before an urgent 'confidential' wire is the strongest fraud indicator on the screen."
+            },
+            {
+              "id": "b",
+              "text": "Release it — the CFO authorised it live and the deal timeline is immovable.",
+              "score": 0,
+              "consequence": "The authorisation itself is the thing in doubt. The payee facts should stop the payment regardless."
+            },
+            {
+              "id": "c",
+              "text": "Split the amount into smaller transfers to stay under the extra-review threshold and move faster.",
+              "score": 0,
+              "consequence": "Structuring to dodge a control is never the answer and may itself be unlawful."
+            }
+          ]
+        },
+        {
+          "id": "d4",
+          "clock": "Thursday 15:40",
+          "narrative": "The team now suspects the whole call was synthetic. Jackal's own assistant testing is a reminder of how capable this tooling is: {ai_line}",
+          "question": "The payment is held. What is the right containment step?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Declare an incident, preserve the call invite, chat and payment records, and brief the bank's fraud desk that an attempted deepfake-authorised transfer was stopped.",
+              "score": 2,
+              "consequence": "Even a stopped attempt is intelligence: it preserves evidence and warns the bank in case a second attempt lands elsewhere."
+            },
+            {
+              "id": "b",
+              "text": "Quietly delete the payee and move on, since no money left.",
+              "score": 0,
+              "consequence": "Destroying evidence blinds the investigation and leaves the next target unwarned."
+            },
+            {
+              "id": "c",
+              "text": "Email the finance team to watch for similar calls, but open no incident.",
+              "score": 1,
+              "consequence": "A heads-up helps, but without an incident there is no evidence trail and no bank notification."
+            }
+          ]
+        },
+        {
+          "id": "d5",
+          "clock": "Thursday 16:30",
+          "narrative": "Leadership asks what would have happened if finance had been less careful. The blue team's own results frame the answer: {detection_line}",
+          "question": "What control most reliably prevents the next deepfake wire?",
+          "options": [
+            {
+              "id": "a",
+              "text": "A mandatory out-of-band callback plus dual authorisation for any payment above a set threshold or to a new payee — no exceptions for 'urgent' or 'confidential'.",
+              "score": 2,
+              "consequence": "A process that does not bend to urgency defeats the social engineering, whoever appears to be on the call."
+            },
+            {
+              "id": "b",
+              "text": "Deepfake-detection software on every video call to flag synthetic faces in real time.",
+              "score": 1,
+              "consequence": "Detection tooling is an arms race and fails silently. Useful as defence in depth, unsafe as the only control."
+            },
+            {
+              "id": "c",
+              "text": "A policy that staff should be more vigilant and trust their instincts on calls.",
+              "score": 0,
+              "consequence": "Vigilance without a hard control puts the whole loss on one person spotting a perfect fake under pressure."
+            }
+          ]
+        },
+        {
+          "id": "d6",
+          "clock": "Friday 09:00",
+          "narrative": "The board wants the exercise's lesson on record. This engagement's resilience score is {resilience}.",
+          "question": "How should leadership frame this to the organisation?",
+          "options": [
+            {
+              "id": "a",
+              "text": "Name the verified callback as the control that worked, run awareness so every finance role knows the 'urgent confidential wire on a call' pattern, and rehearse it again next quarter.",
+              "score": 2,
+              "consequence": "Reinforcing the behaviour that worked, and practising it, is what turns one good decision into a reliable defence."
+            },
+            {
+              "id": "b",
+              "text": "Treat it as a near miss best kept quiet to avoid alarming staff or investors.",
+              "score": 0,
+              "consequence": "Silence wastes the lesson and leaves everyone else unprepared for the same call."
+            },
+            {
+              "id": "c",
+              "text": "Praise the controller personally and consider the matter closed.",
+              "score": 1,
+              "consequence": "Recognition is right, but closing out skips the training and the repeat rehearsal that make it stick."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

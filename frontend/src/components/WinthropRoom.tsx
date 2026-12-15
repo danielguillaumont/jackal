@@ -1,4 +1,4 @@
-// The Winthrop Room: the board rehearses an incident against this engagement's own numbers.
+// Boardroom tabletop: the board rehearses an incident against this engagement's own numbers.
 
 import { useEffect, useState } from "react";
 import { api, type TabletopScenario, type TabletopSession } from "../api/client";
@@ -8,11 +8,18 @@ const SCORE_TONE = ["bad", "warn", "good"] as const;
 
 export default function WinthropRoom({ engagementId, onChange }: { engagementId: number; onChange: () => void }) {
   const [scenarios, setScenarios] = useState<TabletopScenario[]>([]);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [s, setS] = useState<TabletopSession | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    api.tabletopScenarios().then(setScenarios).catch(setError);
+    api
+      .tabletopScenarios()
+      .then((list) => {
+        setScenarios(list);
+        setChosen((c) => c ?? list[0]?.id ?? null);
+      })
+      .catch(setError);
   }, []);
 
   const run = async (fn: () => Promise<TabletopSession>) => {
@@ -25,10 +32,10 @@ export default function WinthropRoom({ engagementId, onChange }: { engagementId:
     }
   };
 
-  const scenario = scenarios[0];
+  const scenario = scenarios.find((x) => x.id === chosen) ?? scenarios[0];
   return (
     <Card
-      title="The Winthrop Room"
+      title="Boardroom tabletop"
       subtitle="A board tabletop played against this engagement's own results. Each decision is scored 0–2 and shows what follows from it."
       actions={
         scenario && (
@@ -39,6 +46,23 @@ export default function WinthropRoom({ engagementId, onChange }: { engagementId:
       }
     >
       <ErrorNote error={error} />
+      {!s && scenarios.length > 1 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {scenarios.map((x) => (
+            <button
+              key={x.id}
+              onClick={() => setChosen(x.id)}
+              className={`rounded border px-2.5 py-1 text-xs ${
+                x.id === scenario?.id
+                  ? "border-brass-400 text-paper-100"
+                  : "border-ink-600 text-paper-400 hover:border-brass-400/60"
+              }`}
+            >
+              {x.title}
+            </button>
+          ))}
+        </div>
+      )}
       {!s && scenario && <p className="text-sm text-paper-300">{scenario.summary}</p>}
       {s && (
         <div className="space-y-4">
