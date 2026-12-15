@@ -36,7 +36,7 @@ The design choice that defines it: Jackal orchestrates, simulates, and **detects
 | **The Approach** | OSINT / recon orchestration into a sourced, confidence-scored dossier with a retention clock and a human-attack-surface score, plus an Nmap connector (synthetic scan) that maps the org's exposed services. Offline by default. |
 | **The Sniper** | Single-target precision mode: one fictional, commissioned subject's dossier, simulations, emulated chains and refusals fused into a timeline, then a benign multi-channel plan. It plans; it never sends. |
 | **The Legend** | Fictional-persona lifecycle — invented identities only, a writing-style consistency linter, good-cop/bad-cop pairing, and clean retirement. |
-| **Norman** | Campaign builder + **benign** phishing/vishing simulation. Clicks land on a static training page with no inputs. Vishing is practice-only. A detectability / OPSEC score shows which detections a campaign would trip — no evasion is built. |
+| **Norman** | Campaign builder + **benign** phishing/vishing simulation. Clicks land on a static training page with no inputs. **The Fix** simulates a ClickFix fake-CAPTCHA lure as an inert picture that copies nothing. Vishing is practice-only. A detectability / OPSEC score shows which detections a campaign would trip — no evasion is built. |
 | **Mirage** | AI-agent red teaming: MITRE ATLAS / OWASP LLM Top 10 / OWASP Agentic Top 10 probes against a bundled, deliberately-vulnerable demo agent (a deterministic mock), scored on guardrail bypass — held vs bypassed, mapped, with remediation. |
 | **Bianca** | The purple mirror — for every red action, the telemetry a SOC should see, a Sigma rule, and the awareness lesson, mapped to MITRE ATT&CK. Includes a transcript-based deepfake/vishing detection trainer. **The Map** exports coverage as ATT&CK and ATLAS Navigator layers. |
 | **The Debrief** | One-click client report in three audiences — technical, executive, and legal (the legal view cites the commission signature and audit-chain hash). |
@@ -145,6 +145,7 @@ Connectors for OSINT (SpiderFoot, BBOT, theHarvester), Nmap and Burp Suite sit b
 Jackal is built so it's **client-grade for regulated environments** — the guardrails are architectural, enforced by tests:
 
 - **No credential capture.** The simulation engine has no credential field and no capture endpoint, by design.
+- **No live lures.** Training pages carry no script and never touch the clipboard; the ClickFix simulation shows the lure's steps struck through and contains no command (a test enforces it).
 - **No real-person cloning.** The deepfake/vishing trainer is detection + training only, on fictional annotated transcripts. No voice, face or likeness is generated and there are no media routes; any audio sample added later must ship with recorded provenance (a test enforces it).
 - **Fictional personas only.** No real-identity import path exists.
 - **No live token theft.** Identity kill-chain stages are emulated; no proxy, no real device code or consent, no tenant interaction — only synthetic log events.

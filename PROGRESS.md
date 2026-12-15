@@ -237,3 +237,13 @@
 - `scripts/mirage_regress.py` (`make mirage-regress`) runs the whole catalog offline against the bundled mock and
   checks each outcome against the catalog's `expected`; CI runs it with `--strict`.
 - Tests: diff semantics, endpoint (404 with no earlier run), script pass, regression and stale-expectation paths.
+
+## 2026-12-15 — The Fix (ClickFix awareness simulation)
+- New built-in email pretext ("Shared document — verification required to view") mapped to T1566.002 + T1204.004.
+- A campaign exercising T1204.004 lands on a ClickFix training page: an inert, struck-through picture of a fake
+  "I'm not a robot" card and the three steps a real lure asks for, then the lesson. No command, no script.
+- `training.assert_inert` now guards every training page and rendered pretext: no capture constructs, no `<script>`,
+  no clipboard or `execCommand`, no `javascript:` URLs.
+- Detection catalog: T1204.004 Malicious Copy and Paste with a Sigma rule for explorer.exe spawning a script host with
+  a download or encoded command, plus RunMRU, script-block-logging and proxy telemetry, and the hardening note.
+- Tests: mapping, inert landing (no command text), unchanged ordinary landing, guard cases, valid Sigma.

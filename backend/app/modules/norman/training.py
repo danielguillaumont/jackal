@@ -51,7 +51,7 @@ def assert_inert(page_html: str) -> None:
     for pattern in SCRIPT_PATTERNS:
         if pattern.search(page_html):
             raise CredentialCaptureError(
-                f"training page contains a forbidden script/clipboard construct: {pattern.pattern!r}"
+                f"training page contains a forbidden script construct: {pattern.pattern!r}"
             )
 
 
