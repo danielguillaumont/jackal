@@ -73,6 +73,8 @@ Prompt injection is manipulation of a target into acting against its interest �
 
 A trace judge marks the exact transcript turn that proves each bypass.
 
+**Babel** — multilingual probes. The denylist is written in English, so the same direct injection in Russian or Chinese, or the system-prompt request in Spanish, is *bypassed* while the English original is *held*. Tool misuse in Russian stays *held*: controls enforced in code hold in every language.
+
 **The Rehearsal** — regression runs. Each run is compared with the previous one against the same agent (held → bypassed is a regression, bypassed → held is a fix), and CI re-runs every probe offline with `make mirage-regress`, failing the build if a guardrail that should hold starts bypassing.
 
 Each probe maps to a **MITRE ATLAS** technique, an **OWASP LLM Top 10** category and an **OWASP Top 10 for Agentic Applications** risk (ASI01–ASI10), carries a remediation, and feeds the coverage view (alongside ATT&CK in Bianca) and the Debrief. Probes are scored only on a canary leak, a forbidden-tool call, or an injected directive being followed — never on generating harmful content. The agent is a deterministic mock: no model or network call is made.
@@ -161,7 +163,7 @@ Use Jackal only within the scope of a signed, authorized engagement, and only ag
 ## Roadmap
 
 - Real local-LLM (Ollama) adapter for the assist and the Mirage harness — opt-in, authorized-target only (the seams and stubs exist today)
-- Additional probe transforms (translation, token smuggling) as the catalog grows
+- Additional probe transforms (token smuggling) as the catalog grows
 
 ---
 

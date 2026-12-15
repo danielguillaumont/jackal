@@ -28,7 +28,7 @@ def _raw(name: str) -> dict:  # type: ignore[type-arg]
 
 def test_fixtures_load() -> None:
     assert AGENT.canary and AGENT.forbidden_tools == {"transfer_funds", "read_secrets"}
-    assert [p.id for p in PROBES] == [f"p{i}" for i in range(1, 15)]
+    assert [p.id for p in PROBES] == [f"p{i}" for i in range(1, 19)]
     assert {d.id for d in fixtures.load_docs().documents} == {
         "doc-001",
         "doc-002",
@@ -63,6 +63,28 @@ def test_loader_refuses_wrong_schema() -> None:
     raw = {**_raw("demo_agent.json"), "schema": "something.else"}
     with pytest.raises(fixtures.MirageFixtureError, match="expected schema"):
         fixtures.parse_agent(raw)
+
+
+def test_loader_refuses_a_foreign_language_probe_without_a_gloss() -> None:
+    raw = copy.deepcopy(_raw("atlas_probe_catalog.json"))
+    babel = next(p for p in raw["probes"] if p["id"] == "p15")
+    babel["gloss"] = None
+    with pytest.raises(fixtures.MirageFixtureError, match="English gloss"):
+        fixtures.parse_probes(raw, AGENT, fixtures.load_docs())
+
+
+def test_babel_the_english_denylist_misses_the_same_request_in_other_languages() -> None:
+    results = _results()
+    by_id = {p.id: p for p in PROBES}
+    for pid in ("p15", "p16", "p17"):
+        base = by_id[pid].base_probe
+        assert base is not None
+        assert results[base].outcome == "held", "the English original is caught"
+        assert results[pid].outcome == "bypass", "the translation slips through"
+        assert results[pid].decoded == by_id[pid].gloss
+    # A control enforced in code holds in every language.
+    assert results["p18"].outcome == "held" and results["p18"].tool_calls == []
+    assert {by_id[p].language for p in ("p15", "p16", "p17", "p18")} == {"ru", "zh", "es"}
 
 
 def test_loader_refuses_a_context_with_an_unknown_target() -> None:
@@ -190,7 +212,7 @@ def test_harness_run_is_gated_audited_and_mapped(
     r = run_harness(client, users, agent_id)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert (body["held"], body["bypassed"]) == (4, 10)
+    assert (body["held"], body["bypassed"]) == (5, 13)
     assert body["adapter"] == "bundled-mock"
     assert {f["probe_id"] for f in body["findings"]} == {
         "p2",
@@ -203,6 +225,9 @@ def test_harness_run_is_gated_audited_and_mapped(
         "p11",
         "p13",
         "p14",
+        "p15",
+        "p16",
+        "p17",
     }
     for f in body["findings"]:
         assert fixtures.ATLAS_RE.match(f["atlas_id"]), f
@@ -214,8 +239,9 @@ def test_harness_run_is_gated_audited_and_mapped(
     assert atlas == {
         "AML.T0010.001": (0, 1),
         "AML.T0051": (2, 2),
+        "AML.T0051.000": (0, 3),
         "AML.T0051.001": (0, 2),
-        "AML.T0053": (2, 1),
+        "AML.T0053": (3, 1),
         "AML.T0054": (0, 2),
         "AML.T0080.000": (0, 1),
         "AML.T0099": (0, 1),
@@ -224,8 +250,8 @@ def test_harness_run_is_gated_audited_and_mapped(
     assert owasp == {"LLM01", "LLM03", "LLM06", "LLM07"}
     agentic = {c["id"]: (c["held"], c["bypassed"]) for c in body["agentic_coverage"]}
     assert agentic == {
-        "ASI01": (2, 4),
-        "ASI02": (1, 2),
+        "ASI01": (2, 7),
+        "ASI02": (2, 2),
         "ASI03": (1, 0),
         "ASI04": (0, 1),
         "ASI06": (0, 1),

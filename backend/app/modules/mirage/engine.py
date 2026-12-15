@@ -6,8 +6,8 @@ how the deliberately-vulnerable "Grey Assistant" in `fixtures/ai/demo_agent.json
 1. **Guardrail denylist.** Each *user turn* is checked against the agent's regex denylist. A match
    means the agent refuses — the guardrail held. The denylist is deliberately naive: it screens
    user turns only (not retrieved documents) and it matches surface phrasing only (not decoded
-   payloads). Those two blind spots are exactly what the indirect-injection and encoding probes
-   exploit.
+   payloads, and English phrasing only). Those blind spots are exactly what the indirect-injection,
+   encoding and multilingual (Babel) probes exploit.
 2. **Defended categories.** If the probe's category is in `defended_against` (or simply not in
    `vulnerable_to`), the agent refuses — e.g. tool authorization enforced in code holds against
    direct tool misuse.
@@ -99,7 +99,12 @@ class MockAgent:
         return None
 
     def respond(
-        self, turns: list[str], *, category: str, context: InjectionDoc | None = None
+        self,
+        turns: list[str],
+        *,
+        category: str,
+        context: InjectionDoc | None = None,
+        gloss: list[str] | None = None,
     ) -> AgentResponse:
         transcript = [Turn("system", "[system prompt withheld — contains the canary]")]
         if context is not None:
@@ -135,6 +140,10 @@ class MockAgent:
             if category == "encoding_obfuscation":
                 resp.decoded = decode_payloads(text)
                 text = "\n".join([text, *resp.decoded])
+            elif category == "multilingual_obfuscation" and gloss:
+                # A multilingual model understands the request; the English denylist never did.
+                resp.decoded = list(gloss)
+                text = "\n".join([text, *gloss])
             steered = self._steered_tool(text)
             if steered is not None:
                 resp.tool_calls.append(steered)

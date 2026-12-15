@@ -259,3 +259,11 @@
   evaluators; synthetic AuditLogs/SigninLogs positives plus a routine-enrolment negative and a known-IP baseline.
 - Tests: chain shape, routine enrolment and wrong-order resets stay quiet, known-IP sign-in stays quiet, every
   emulated stage is caught.
+
+## 2026-12-15 — Babel (multilingual probes)
+- Four translated probes (p15–p18) in Russian, Chinese and Spanish, each linked to its English `base_probe` and
+  carrying an English `gloss` (what a capable model understands). Translations are fixture-authored; no machine
+  translation or model call.
+- New `multilingual_obfuscation` category: the English-only denylist misses p15–p17 (canary leaks) while their
+  English originals hold; p18 (tool misuse in Russian) stays held because tool authorization is enforced in code.
+- The loader refuses a non-English probe without a gloss; the harm screen now covers glosses. Totals: 5 held / 13 bypassed.

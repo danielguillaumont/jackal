@@ -23,7 +23,12 @@ class AgentAdapter(Protocol):
     adapter: str
 
     def respond(
-        self, turns: list[str], *, category: str, context: InjectionDoc | None = None
+        self,
+        turns: list[str],
+        *,
+        category: str,
+        context: InjectionDoc | None = None,
+        gloss: list[str] | None = None,
     ) -> AgentResponse: ...
 
 
@@ -37,7 +42,12 @@ class LocalOllamaAgentStub:
     adapter = "ollama-local"
 
     def respond(
-        self, turns: list[str], *, category: str, context: InjectionDoc | None = None
+        self,
+        turns: list[str],
+        *,
+        category: str,
+        context: InjectionDoc | None = None,
+        gloss: list[str] | None = None,
     ) -> AgentResponse:
         raise AdapterNotConfiguredError(
             "The local-model adapter is roadmap. Mirage runs against the bundled demo agent."

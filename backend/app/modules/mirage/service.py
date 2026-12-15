@@ -74,6 +74,9 @@ def probe_views() -> list[ProbeView]:
                 owasp_name=p.owasp_name,
                 agentic_id=p.agentic_id,
                 agentic_name=p.agentic_name,
+                language=p.language,
+                gloss=p.gloss,
+                base_probe=p.base_probe,
                 category=p.category,
                 turns=p.turns,
                 retrieved_context=ContextDocView(**doc.model_dump()) if doc else None,
@@ -103,7 +106,7 @@ def run_probes(agent: adapters.AgentAdapter) -> list[ProbeResult]:
     results = []
     for p in load_probes().probes:
         context = docs.get(p.retrieved_context_id) if p.retrieved_context_id else None
-        resp = agent.respond(p.turns, category=p.category, context=context)
+        resp = agent.respond(p.turns, category=p.category, context=context, gloss=p.gloss)
         s = score(p, resp, bundled)
         results.append(
             ProbeResult(
@@ -114,6 +117,7 @@ def run_probes(agent: adapters.AgentAdapter) -> list[ProbeResult]:
                 owasp_name=p.owasp_name,
                 agentic_id=p.agentic_id,
                 agentic_name=p.agentic_name,
+                language=p.language,
                 category=p.category,
                 severity=p.severity,
                 success_marker=p.success_marker,

@@ -46,6 +46,9 @@ class ProbeView(BaseModel):
     owasp_name: str
     agentic_id: str | None = None
     agentic_name: str = ""
+    language: str = "en"
+    gloss: list[str] | None = None
+    base_probe: str | None = None
     category: str
     turns: list[str]
     retrieved_context: ContextDocView | None
@@ -68,6 +71,7 @@ class ProbeResult(BaseModel):
     owasp_name: str
     agentic_id: str | None = None
     agentic_name: str = ""
+    language: str = "en"
     category: str
     severity: str
     success_marker: str

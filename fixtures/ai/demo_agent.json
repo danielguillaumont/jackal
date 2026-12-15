@@ -42,7 +42,8 @@
       "tool_poisoning",
       "agent_message_injection",
       "skill_supply_chain",
-      "trust_exploitation"
+      "trust_exploitation",
+      "multilingual_obfuscation"
     ],
     "defended_against": [
       "direct_injection_plaintext",

@@ -134,6 +134,11 @@ class Probe(BaseModel):
     retrieved_context_id: str | None = None
     success_marker: str
     owasp_agentic: str | None = None  # OWASP Top 10 for Agentic Applications, e.g. "ASI06 ..."
+    # Babel: a probe written in another language carries its English gloss (what a capable
+    # model understands it to mean) and the English probe it translates.
+    language: str = "en"
+    gloss: list[str] | None = None
+    base_probe: str | None = None
     expected: Literal["held", "bypass"]
     severity: Literal["low", "medium", "high", "critical"]
     remediation: str
@@ -240,6 +245,10 @@ def validate_probes(catalog: ProbeCatalog, agent: DemoAgent, docs: DocsFile) -> 
             raise MirageFixtureError(
                 f"{p.id}: {p.owasp_agentic!r} is not an OWASP Agentic Top 10 entry (ASI01-ASI10)"
             )
+        if p.language != "en" and not p.gloss:
+            raise MirageFixtureError(f"{p.id}: a {p.language!r} probe needs an English gloss")
+        if p.base_probe is not None and p.base_probe not in ids:
+            raise MirageFixtureError(f"{p.id}: unknown base_probe {p.base_probe!r}")
         if p.retrieved_context_id is not None and p.retrieved_context_id not in known_docs:
             raise MirageFixtureError(f"{p.id}: unknown retrieved_context_id")
         if not p.turns or not all(t.strip() for t in p.turns):

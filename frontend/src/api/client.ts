@@ -684,6 +684,9 @@ export interface MirageProbe {
   owasp_name: string;
   agentic_id: string | null;
   agentic_name: string;
+  language: string;
+  gloss: string[] | null;
+  base_probe: string | null;
   category: string;
   turns: string[];
   retrieved_context: MirageContextDoc | null;

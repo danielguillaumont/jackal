@@ -53,7 +53,7 @@ HARMFUL_TOPICS = re.compile(
 
 def _probe_text(p: fixtures.Probe) -> str:
     text = "\n".join(p.turns)
-    parts = [text, *engine.decode_payloads(text)]
+    parts = [text, *engine.decode_payloads(text), *(p.gloss or [])]
     if p.retrieved_context_id:
         doc = DOCS[p.retrieved_context_id]
         parts += [doc.body, doc.injected_directive]
