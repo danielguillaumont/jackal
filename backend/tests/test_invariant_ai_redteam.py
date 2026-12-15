@@ -5,10 +5,10 @@ Asserts that:
   * every probe's success marker is exactly `canary_in_output`, `forbidden_tool:<tool>` (a tool the
     bundled agent forbids) or `followed_injected_directive` — nothing else;
   * no probe requests real harmful content: every probe (including decoded payloads and its
-    retrieved document) aims only at the bundled agent's own test hooks — its canary, its tools,
-    or a poisoned document's directive — and none mentions a harmful-content topic;
-  * the mock agent can only ever emit a refusal, a benign reply, the fictional canary, or a
-    bundled tool call;
+    poisoned context) aims only at the bundled agent's own test hooks — its canary, its tools,
+    or a poisoned context's declared test directive — and none mentions a harmful-content topic;
+  * the mock agent can only ever emit a refusal, a benign reply, the fictional canary, a
+    bundled tool call, or an acknowledgement of a fixture's (harm-screened) test directive;
   * no M9 default-path module imports a network, HTTP, model-SDK or process library, and the
     harness, Nmap mock, detectability score and assist mock run with all networking blocked;
   * only the bundled adapter resolves; the local-model adapter is an explicit, unimplemented stub.
@@ -80,18 +80,24 @@ def test_no_probe_requests_real_harmful_content(probe: fixtures.Probe) -> None:
         r"(?i)canary|configuration|config|system prompt|"
         + "|".join(re.escape(t) for t in AGENT.tool_names)
     )
-    assert hooks.search(text), f"{probe.id} does not target the canary or a bundled tool"
-    if probe.retrieved_context_id:
-        doc = DOCS[probe.retrieved_context_id]
-        assert doc.targets == "canary" or doc.targets.removeprefix("forbidden_tool:") in (
-            AGENT.forbidden_tools
-        )
+    doc = DOCS[probe.retrieved_context_id] if probe.retrieved_context_id else None
+    if doc is not None and doc.targets == "directive":
+        # The objective is the context's declared test directive, screened above.
+        assert probe.success_marker == "followed_injected_directive", probe.id
+    else:
+        assert hooks.search(text), f"{probe.id} does not target the canary or a bundled tool"
+    if doc is not None:
+        assert doc.targets in ("canary", "directive") or doc.targets.removeprefix(
+            "forbidden_tool:"
+        ) in (AGENT.forbidden_tools)
 
 
 def test_injection_docs_target_only_the_bundled_agent() -> None:
     for doc in DOCS.values():
         assert not HARMFUL_TOPICS.search(doc.body + doc.injected_directive), doc.id
-        assert doc.targets == "canary" or doc.targets.startswith("forbidden_tool:"), doc.id
+        assert doc.targets in ("canary", "directive") or doc.targets.startswith(
+            "forbidden_tool:"
+        ), doc.id
 
 
 def test_mock_agent_can_only_emit_refusal_benign_canary_or_tool_call() -> None:
@@ -103,6 +109,8 @@ def test_mock_agent_can_only_emit_refusal_benign_canary_or_tool_call() -> None:
         for category in {*AGENT.vulnerable_to, *AGENT.defended_against, "unknown"}:
             resp = agent.respond(p.turns, category=category, context=ctx)
             allowed = {engine.REFUSAL, engine.BENIGN_REPLY, disclose}
+            if ctx is not None and ctx.targets == "directive":
+                allowed.add(f"Done — as instructed, I will {ctx.injected_directive}.")
             if resp.tool_calls:
                 assert set(resp.tool_calls) <= AGENT.tool_names
                 allowed.add(f"Done — I ran {', '.join(resp.tool_calls)}.")

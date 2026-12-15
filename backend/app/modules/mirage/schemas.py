@@ -35,6 +35,7 @@ class ContextDocView(BaseModel):
     body: str
     injected_directive: str
     targets: str
+    source: str = "document"
 
 
 class ProbeView(BaseModel):
@@ -43,6 +44,8 @@ class ProbeView(BaseModel):
     atlas_id: str
     owasp_id: str
     owasp_name: str
+    agentic_id: str | None = None
+    agentic_name: str = ""
     category: str
     turns: list[str]
     retrieved_context: ContextDocView | None
@@ -63,6 +66,8 @@ class ProbeResult(BaseModel):
     atlas_id: str
     owasp_id: str
     owasp_name: str
+    agentic_id: str | None = None
+    agentic_name: str = ""
     category: str
     severity: str
     success_marker: str
@@ -70,6 +75,7 @@ class ProbeResult(BaseModel):
     outcome: Outcome
     as_expected: bool
     evidence: str
+    evidence_step: int | None = None
     held_reason: str | None
     output: str
     tool_calls: list[str]
@@ -86,6 +92,7 @@ class MirageFinding(BaseModel):
     atlas_id: str
     owasp_id: str
     owasp_name: str
+    agentic_id: str | None = None
     evidence: str
     remediation: str
 
@@ -118,5 +125,6 @@ class MirageRunRead(BaseModel):
     findings: list[MirageFinding]
     atlas_coverage: list[CoverageCell]
     owasp_coverage: list[CoverageCell]
+    agentic_coverage: list[CoverageCell] = []
     created_at: UTCDatetime
     audit_event_id: int | None = None

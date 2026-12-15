@@ -73,7 +73,7 @@ def test_seeded_engagement_supports_the_m9_beats(session: Session) -> None:
         now=utcnow(),
     )
     run = mirage.run_harness(session, gate)
-    assert (run.held, run.bypassed) == (3, 5)
+    assert (run.held, run.bypassed) == (4, 10)
     points, problem = sniper.fictional_check(session, targets["Marguerite Vasseur"])
     assert problem is None and points == ["m.vasseur@greyholdings.example"]
     assert verify_chain(session, eid).valid

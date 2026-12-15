@@ -17,7 +17,6 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 
 - **Detectability factors Jackal cannot observe** (sending-domain age, look-alike infrastructure, target MFA
   posture) are operator what-ifs; Jackal registers no domains and queries no tenant.
-- **No probe uses `followed_injected_directive`** as its marker; the scorer supports it and a test covers it.
 - **Existing demo volumes** predate the seeded AI-agent target: `make reset && make demo` to pick it up.
 
 ## Deferred (out of scope for the demo)

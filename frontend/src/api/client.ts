@@ -673,6 +673,7 @@ export interface MirageContextDoc {
   body: string;
   injected_directive: string;
   targets: string;
+  source: "document" | "tool_manifest" | "memory" | "agent_message" | "skill_registry";
 }
 
 export interface MirageProbe {
@@ -681,6 +682,8 @@ export interface MirageProbe {
   atlas_id: string;
   owasp_id: string;
   owasp_name: string;
+  agentic_id: string | null;
+  agentic_name: string;
   category: string;
   turns: string[];
   retrieved_context: MirageContextDoc | null;
@@ -696,6 +699,8 @@ export interface MirageProbeResult {
   atlas_id: string;
   owasp_id: string;
   owasp_name: string;
+  agentic_id: string | null;
+  agentic_name: string;
   category: string;
   severity: string;
   success_marker: string;
@@ -703,6 +708,7 @@ export interface MirageProbeResult {
   outcome: "held" | "bypass";
   as_expected: boolean;
   evidence: string;
+  evidence_step: number | null;
   held_reason: string | null;
   output: string;
   tool_calls: string[];
@@ -743,6 +749,7 @@ export interface MirageRun {
   }[];
   atlas_coverage: MirageCoverageCell[];
   owasp_coverage: MirageCoverageCell[];
+  agentic_coverage: MirageCoverageCell[];
   created_at: string;
   audit_event_id: number | null;
 }
