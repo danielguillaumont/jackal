@@ -28,5 +28,4 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
   and an asymmetric signature so the client can verify without the server secret.
 - **Real message delivery.** Norman records simulation stages; it does not send email/SMS or place calls.
 - **Roadmap:** a real local-LLM (Ollama) adapter for the assist and the
-  Mirage harness (opt-in, authorized-target only — stubs exist); more probe transforms (translation, token
-  smuggling); a real Nmap adapter (stub exists, env-gated, never a broader network-pentest capability).
+  Mirage harness (opt-in, authorized-target only — stubs exist); more probe transforms (token smuggling); a real Nmap adapter (stub exists, env-gated, never a broader network-pentest capability).

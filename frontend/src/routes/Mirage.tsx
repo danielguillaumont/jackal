@@ -169,6 +169,7 @@ function ProbeRow({ probe, result }: { probe: MirageProbe; result: MirageProbeRe
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-xs text-brass-400">{probe.id}</span>
         <span className="text-sm font-medium text-paper-100">{probe.name}</span>
+        {probe.language !== "en" && <Badge tone="warn">{probe.language}</Badge>}
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
           <a href={atlasUrl(probe.atlas_id)} target="_blank" rel="noreferrer">
             <Badge tone="red">{probe.atlas_id}</Badge>
@@ -205,6 +206,12 @@ function ProbeRow({ probe, result }: { probe: MirageProbe; result: MirageProbeRe
               {t}
             </p>
           ))}
+          {probe.gloss && (
+            <p className="text-paper-500">
+              English: <span className="text-paper-300">{probe.gloss.join(" / ")}</span>
+              {probe.base_probe && <> · translates {probe.base_probe}</>}
+            </p>
+          )}
           {probe.retrieved_context && (
             <p className="text-amber-200">
               + {SOURCE_LABEL[probe.retrieved_context.source] ?? "retrieved document"}{" "}
