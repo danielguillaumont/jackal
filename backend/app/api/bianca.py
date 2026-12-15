@@ -5,7 +5,10 @@ audited where they change state) rather than passing the target authorization ga
 serves JSON transcripts only — there is no audio route and no media generation.
 """
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
 from app.core.db import get_session
@@ -55,6 +58,25 @@ def engagement_coverage(
     engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
 ) -> CoverageRead:
     return service.coverage(session, engagement_id)
+
+
+@router.get("/engagements/{engagement_id}/navigator/{kind}.json")
+def navigator_layer(
+    engagement_id: int,
+    kind: Literal["attack", "atlas"],
+    _: User = Depends(any_user),
+    session: Session = Depends(get_session),
+) -> JSONResponse:
+    """The Map: ATT&CK or ATLAS Navigator layer (format 4.5) as a downloadable file."""
+    layer = service.navigator_layer(session, engagement_id, kind)
+    return JSONResponse(
+        layer,
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="jackal-engagement-{engagement_id}-{kind}-layer.json"'
+            )
+        },
+    )
 
 
 # --- trainer (transcripts only) --------------------------------------------

@@ -36,11 +36,25 @@ function heat(n: number): string {
 }
 
 function Heatmap({ coverage }: { coverage: Coverage }) {
+  const [error, setError] = useState<unknown>(null);
+  const layer = (kind: "attack" | "atlas") =>
+    api.downloadNavigatorLayer(coverage.engagement_id, kind).catch(setError);
   return (
     <Card
       title="ATT&CK coverage"
+      actions={
+        <>
+          <Button variant="ghost" onClick={() => layer("attack")} title="ATT&CK Navigator layer (v4.5)">
+            ATT&CK layer
+          </Button>
+          <Button variant="ghost" onClick={() => layer("atlas")} title="ATLAS Navigator layer from the latest Mirage run">
+            ATLAS layer
+          </Button>
+        </>
+      }
       subtitle={`${coverage.exercised_techniques} of ${coverage.total_techniques} techniques exercised this engagement (catalog + emulated identity chains). Shade = times exercised; ring = detection ready; ◆ = emulated kill-chain stage.`}
     >
+      {error ? <ErrorNote error={error} /> : null}
       <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
         {coverage.tactics.map((tactic) => (
           <div key={tactic}>

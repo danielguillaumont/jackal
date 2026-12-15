@@ -208,3 +208,11 @@
   closing CTA stay dark in both themes. Text contrast checked against WCAG AA in both themes (lowest 4.6:1).
 - Checked in headless Chrome at 1440, 820 and 390 px wide in both themes: no horizontal overflow, no console
   errors; reveal, lightbox keyboard flow, theme toggle label and reduced-motion verified.
+
+## 2026-12-15 — The Map (Navigator layer export)
+- `modules/bianca/navigator.py` builds Navigator layer 4.5 JSON: an `enterprise-attack` layer from Bianca's
+  coverage (green exercised + detection ready, amber exercised without detection, blue detection ready only,
+  grey untouched) and an `atlas-atlas` layer from the latest Mirage run (red bypassed, green held).
+- `GET /bianca/engagements/{id}/navigator/{attack|atlas}.json` downloads the layer; read-only, any signed-in role.
+- Bianca's coverage card has "ATT&CK layer" and "ATLAS layer" download buttons.
+- Tests: layer shape, colouring after a launched campaign, ATLAS layer before and after a Mirage run, 404/422/401.

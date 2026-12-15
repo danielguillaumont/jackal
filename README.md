@@ -22,7 +22,7 @@ Jackal runs a human-focused offensive engagement end to end — **recon → lege
 
 ## Why it's different
 
-Most tools in this space are either *delivery* (GoPhish, SET) or *host-level TTP execution* (CALDERA, Atomic Red Team). Jackal owns a different lane: **human, identity and AI-agent attack emulation, governed by authorization and mirrored by detection** — fully offline and auditable. It is built to *interoperate* with that ecosystem rather than compete with it — ATT&CK Navigator layer export is next on the [roadmap](#roadmap).
+Most tools in this space are either *delivery* (GoPhish, SET) or *host-level TTP execution* (CALDERA, Atomic Red Team). Jackal owns a different lane: **human, identity and AI-agent attack emulation, governed by authorization and mirrored by detection** — fully offline and auditable. It is built to *interoperate* with that ecosystem rather than compete with it: every engagement exports as ATT&CK and ATLAS Navigator layers.
 
 The design choice that defines it: Jackal orchestrates, simulates, and **detects** — it never ships a live credential or token harvester. For identity attacks the detection is the hard, senior part, and that's where Jackal goes deep.
 
@@ -38,7 +38,7 @@ The design choice that defines it: Jackal orchestrates, simulates, and **detects
 | **The Legend** | Fictional-persona lifecycle — invented identities only, a writing-style consistency linter, good-cop/bad-cop pairing, and clean retirement. |
 | **Norman** | Campaign builder + **benign** phishing/vishing simulation. Clicks land on a static training page with no inputs. Vishing is practice-only. A detectability / OPSEC score shows which detections a campaign would trip — no evasion is built. |
 | **Mirage** | AI-agent red teaming: MITRE ATLAS / OWASP LLM Top 10 probes against a bundled, deliberately-vulnerable demo agent (a deterministic mock), scored on guardrail bypass — held vs bypassed, mapped, with remediation. |
-| **Bianca** | The purple mirror — for every red action, the telemetry a SOC should see, a Sigma rule, and the awareness lesson, mapped to MITRE ATT&CK. Includes a transcript-based deepfake/vishing detection trainer. |
+| **Bianca** | The purple mirror — for every red action, the telemetry a SOC should see, a Sigma rule, and the awareness lesson, mapped to MITRE ATT&CK. Includes a transcript-based deepfake/vishing detection trainer. **The Map** exports coverage as ATT&CK and ATLAS Navigator layers. |
 | **The Debrief** | One-click client report in three audiences — technical, executive, and legal (the legal view cites the commission signature and audit-chain hash). |
 | **Assist** | An optional local-LLM seam for pretext drafting, OSINT summaries and report synthesis — a deterministic mock by default; no model is needed or called. |
 
@@ -106,7 +106,7 @@ settings; the built-in JWT and commission-signing secrets are dev-only placehold
 5. **Norman** — launch a phishing sim (lands on a static training page), step a vishing practice script, and read its detectability score — tick "newly-registered domain" to see which detections would fire.
 6. **Kill Chain** — run the emulated AiTM chain; watch each stage get caught, open a fired detection card (Entra risk + production KQL), and see which synthetic log events tripped it.
 7. **Mirage** — red-team the bundled AI agent: direct injection is *held*, the poisoned document *bypasses* (open its transcript — the canary leaks), Base64 slips past the denylist. Every probe mapped to ATLAS + OWASP LLM with its fix.
-8. **Bianca** — the ATT&CK heatmap, the AI coverage (ATLAS · OWASP LLM) beside it, and the red↔blue mirror for email and identity.
+8. **Bianca** — the ATT&CK heatmap, the AI coverage (ATLAS · OWASP LLM) beside it, and the red↔blue mirror for email and identity. Download the ATT&CK or ATLAS layer and open it in the MITRE Navigator.
 9. **Debrief** — generate the report; toggle Technical / Executive / Legal; download the PDF.
 10. **The close** — probe the gate with an out-of-scope target → refused and audited. *That's the whole point.*
 
@@ -118,7 +118,7 @@ settings; the built-in JWT and commission-signing secrets are dev-only placehold
 - **Frontend:** React · Vite · TypeScript · Tailwind
 - **Delivery:** Docker + docker-compose
 - **Auth:** JWT with RBAC (`operator` / `lead` / `client_observer`); operator passwords hashed with Argon2id
-- **Standards:** MITRE ATT&CK throughout; MITRE ATLAS + OWASP LLM Top 10 for AI agents; Sigma + KQL/Sentinel detections (Navigator export on the roadmap)
+- **Standards:** MITRE ATT&CK throughout; MITRE ATLAS + OWASP LLM Top 10 for AI agents; Sigma + KQL/Sentinel detections; ATT&CK + ATLAS Navigator layer export
 
 Connectors for OSINT (SpiderFoot, BBOT, theHarvester), Nmap and Burp Suite sit behind interfaces, as do the AI-agent adapter and the operator-assist backend — each with a mock implementation, so the whole platform builds and demos with no external calls and no model.
 
@@ -144,7 +144,6 @@ Use Jackal only within the scope of a signed, authorized engagement, and only ag
 
 ## Roadmap
 
-- ATT&CK Navigator + ATLAS layer export of exercised techniques
 - Real local-LLM (Ollama) adapter for the assist and the Mirage harness — opt-in, authorized-target only (the seams and stubs exist today)
 - Additional probe transforms (translation, token smuggling) as the catalog grows
 
