@@ -124,6 +124,15 @@ def build_world(
         json={"name": "Op Grey", "client_name": "Grey Holdings"},
         headers=lead,
     ).json()
+    # The lead creator is auto-enrolled; add the other roles so the shared fixture exercises the
+    # normal multi-member path (per-engagement entitlement, SECURITY_REVIEW §2).
+    for who in ("operator", "observer"):
+        assert getattr(users, who).id is not None
+        client.post(
+            f"/engagements/{e['id']}/members",
+            json={"user_id": getattr(users, who).id},
+            headers=lead,
+        )
     t_in = client.post(
         f"/engagements/{e['id']}/targets",
         json={

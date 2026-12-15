@@ -10,11 +10,11 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Response
 from sqlmodel import Session
 
+from app.core import access
 from app.core.clock import get_now
 from app.core.db import get_session
-from app.core.rbac import any_user, writer
+from app.core.rbac import get_current_user, writer
 from app.models.user import User
-from app.modules.commission import service as commission
 from app.modules.debrief import service
 from app.modules.debrief.schemas import Audience, DebriefRead, DebriefSummary
 
@@ -23,8 +23,8 @@ router = APIRouter(tags=["debrief"])
 
 @router.post("/engagements/{engagement_id}/debriefs", response_model=DebriefRead, status_code=201)
 def generate_debrief(
-    engagement_id: int,
     user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
     session: Session = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> DebriefRead:
@@ -33,27 +33,32 @@ def generate_debrief(
 
 @router.get("/engagements/{engagement_id}/debriefs", response_model=list[DebriefSummary])
 def list_debriefs(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[DebriefSummary]:
-    commission.get_engagement(session, engagement_id)
     return [service.to_summary(r) for r in service.list_for(session, engagement_id)]
 
 
 @router.get("/debriefs/{debrief_id}", response_model=DebriefRead)
 def get_debrief(
-    debrief_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    debrief_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> DebriefRead:
-    return service.to_read(service.get(session, debrief_id))
+    r = service.get(session, debrief_id)
+    access.assert_member(session, user, r.engagement_id)
+    return service.to_read(r)
 
 
 @router.get("/debriefs/{debrief_id}/report.md")
 def download_markdown(
     debrief_id: int,
     audience: Audience = "technical",
-    _: User = Depends(any_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Response:
     r = service.get(session, debrief_id)
+    access.assert_member(session, user, r.engagement_id)
     text = service.variant_markdown(r, audience)
     return Response(
         content=text,
@@ -72,10 +77,11 @@ def download_markdown(
 def download_pdf(
     debrief_id: int,
     audience: Audience = "technical",
-    _: User = Depends(any_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> Response:
     r = service.get(session, debrief_id)
+    access.assert_member(session, user, r.engagement_id)
     return Response(
         content=service.export_pdf(r, audience),
         media_type="application/pdf",

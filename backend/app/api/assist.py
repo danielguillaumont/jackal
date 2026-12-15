@@ -10,6 +10,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
+from app.core import access
 from app.core.clock import get_now
 from app.core.db import get_session
 from app.core.rbac import any_user, writer
@@ -63,8 +64,8 @@ def draft(
 
 @router.post("/engagements/{engagement_id}/report-summary", response_model=AssistDraft)
 def report_summary(
-    engagement_id: int,
     user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
     session: Session = Depends(get_session),
     backend: AssistBackend = Depends(get_assist_backend),
 ) -> AssistDraft:

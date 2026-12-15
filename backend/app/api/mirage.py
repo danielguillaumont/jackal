@@ -10,12 +10,12 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlmodel import Session
 
+from app.core import access
 from app.core.clock import get_now
 from app.core.db import get_session
-from app.core.rbac import any_user, writer
+from app.core.rbac import any_user, get_current_user, writer
 from app.middleware.gate import OPERATIONAL, authorize
 from app.models.user import User
-from app.modules.commission import service as commission
 from app.modules.mirage import service
 from app.modules.mirage.regression import RegressionReport
 from app.modules.mirage.schemas import AgentView, MirageRunRead, MirageRunRequest, ProbeView
@@ -55,25 +55,30 @@ def run_harness(
 
 @router.get("/engagements/{engagement_id}/runs", response_model=list[MirageRunRead])
 def list_runs(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[MirageRunRead]:
-    commission.get_engagement(session, engagement_id)
     return [service.to_read(session, r) for r in service.list_runs(session, engagement_id)]
 
 
 @router.get("/runs/{run_id}", response_model=MirageRunRead)
 def get_run(
-    run_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    run_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> MirageRunRead:
-    return service.to_read(session, service.get_run(session, run_id))
+    run = service.get_run(session, run_id)
+    access.assert_member(session, user, run.engagement_id)
+    return service.to_read(session, run)
 
 
 @router.get("/runs/{run_id}/diff", response_model=RegressionReport)
 def diff_run(
     run_id: int,
     against: int | None = None,
-    _: User = Depends(any_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> RegressionReport:
     """The Rehearsal: what regressed or got fixed since an earlier run (default: previous)."""
+    access.assert_member(session, user, service.get_run(session, run_id).engagement_id)
     return service.diff(session, run_id, against)

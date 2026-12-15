@@ -77,6 +77,11 @@ def seed_engagement(session: Session, fixture: dict[str, Any], users: dict[str, 
     lead, operator = users["lead"], users["operator"]
     e = commission.create_engagement(session, lead, EngagementCreate(**spec))
     assert e.id is not None
+    # Enrol every seeded user as a member so the offline demo engagement is accessible to all
+    # three demo roles (the lead creator is auto-enrolled; add the rest).
+    for member in users.values():
+        if member.id is not None and member.id != lead.id:
+            commission.add_member(session, lead, e.id, member.id)
 
     allowlist: list[int] = []
     for t in fixture["targets"]:

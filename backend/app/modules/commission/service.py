@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.core.security import hash_password, needs_rehash, verify_password
 from app.models.engagement import Commission, Engagement, Target
 from app.models.enums import CommissionStatus, EngagementStatus
+from app.models.membership import EngagementMembership
 from app.models.user import User
 from app.modules.commission import signing
 from app.modules.commission.schemas import (
@@ -108,6 +109,9 @@ def create_engagement(session: Session, actor: User, data: EngagementCreate) -> 
     session.add(e)
     session.flush()
     assert e.id is not None
+    # The creator becomes the first member, so a new engagement is never world-readable.
+    if actor.id is not None:
+        session.add(EngagementMembership(engagement_id=e.id, user_id=actor.id))
     audit.record(
         session,
         engagement_id=e.id,
@@ -119,6 +123,64 @@ def create_engagement(session: Session, actor: User, data: EngagementCreate) -> 
     session.commit()
     session.refresh(e)
     return e
+
+
+# --- membership (per-engagement entitlement) -------------------------------
+
+
+def list_members(session: Session, engagement_id: int) -> list[User]:
+    get_engagement(session, engagement_id)
+    rows = session.exec(
+        select(EngagementMembership).where(EngagementMembership.engagement_id == engagement_id)
+    ).all()
+    users = [session.get(User, m.user_id) for m in rows]
+    return [u for u in users if u is not None]
+
+
+def add_member(session: Session, actor: User, engagement_id: int, user_id: int) -> User:
+    get_engagement(session, engagement_id)
+    target = session.get(User, user_id)
+    if target is None:
+        raise _not_found("user")
+    existing = session.exec(
+        select(EngagementMembership).where(
+            EngagementMembership.engagement_id == engagement_id,
+            EngagementMembership.user_id == user_id,
+        )
+    ).first()
+    if existing is None:
+        session.add(EngagementMembership(engagement_id=engagement_id, user_id=user_id))
+        audit.record(
+            session,
+            engagement_id=engagement_id,
+            actor_id=actor.id,
+            module=MODULE,
+            action="member.added",
+            payload={"user_id": user_id},
+        )
+        session.commit()
+    return target
+
+
+def remove_member(session: Session, actor: User, engagement_id: int, user_id: int) -> None:
+    get_engagement(session, engagement_id)
+    row = session.exec(
+        select(EngagementMembership).where(
+            EngagementMembership.engagement_id == engagement_id,
+            EngagementMembership.user_id == user_id,
+        )
+    ).first()
+    if row is not None:
+        session.delete(row)
+        audit.record(
+            session,
+            engagement_id=engagement_id,
+            actor_id=actor.id,
+            module=MODULE,
+            action="member.removed",
+            payload={"user_id": user_id},
+        )
+        session.commit()
 
 
 def close_engagement(session: Session, actor: User, engagement_id: int) -> Engagement:

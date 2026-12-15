@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlmodel import Session
 
+from app.core import access
 from app.core.db import get_session
-from app.core.rbac import any_user
+from app.core.rbac import any_user, get_current_user
 from app.models.user import User
 from app.modules.tabletop import service
 
@@ -35,9 +36,9 @@ def list_scenarios(_: User = Depends(any_user)) -> list[ScenarioSummary]:
     "/engagements/{engagement_id}/sessions", response_model=service.SessionRead, status_code=201
 )
 def start_session(
-    engagement_id: int,
     body: StartRequest,
-    user: User = Depends(any_user),
+    user: User = Depends(get_current_user),
+    engagement_id: int = Depends(access.require_engagement_access),
     session: Session = Depends(get_session),
 ) -> service.SessionRead:
     return service.to_read(service.start(session, user, engagement_id, body.scenario_id))
@@ -45,23 +46,29 @@ def start_session(
 
 @router.get("/engagements/{engagement_id}/sessions", response_model=list[service.SessionRead])
 def list_sessions(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[service.SessionRead]:
     return [service.to_read(t) for t in service.list_for_engagement(session, engagement_id)]
 
 
 @router.get("/sessions/{session_id}", response_model=service.SessionRead)
 def get_session_read(
-    session_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    session_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> service.SessionRead:
-    return service.to_read(service.get(session, session_id))
+    t = service.get(session, session_id)
+    access.assert_member(session, user, t.engagement_id)
+    return service.to_read(t)
 
 
 @router.post("/sessions/{session_id}/answer", response_model=service.SessionRead)
 def answer(
     session_id: int,
     body: service.AnswerRequest,
-    user: User = Depends(any_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> service.SessionRead:
+    access.assert_member(session, user, service.get(session, session_id).engagement_id)
     return service.to_read(service.answer(session, user, session_id, body))

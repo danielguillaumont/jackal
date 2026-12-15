@@ -8,6 +8,7 @@ from app.models.dossier import DossierItem
 from app.models.engagement import Commission, Engagement, Target
 from app.models.killchain import ChainRun, Drill, SyntheticLogEvent
 from app.models.ledger import LedgerEntry
+from app.models.membership import EngagementMembership
 from app.models.mirage import MirageRun
 from app.models.persona import Persona
 from app.models.tabletop import TabletopSession
@@ -20,6 +21,7 @@ __all__ = [
     "ChainRun",
     "Drill",
     "DossierItem",
+    "EngagementMembership",
     "LedgerEntry",
     "MirageRun",
     "Persona",

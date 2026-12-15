@@ -178,6 +178,12 @@ def authorize(
     if target is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="target_not_found")
 
+    # Per-engagement entitlement (SECURITY_REVIEW §2): an operator may only act on targets of an
+    # engagement they belong to, independent of commission coverage.
+    from app.core import access
+
+    access.assert_member(session, actor, target.engagement_id)
+
     decision = evaluate(session, target, channel, now)
     if decision.allowed and decision.commission is not None:
         return GatePass(decision.commission, target, channel, actor, now)

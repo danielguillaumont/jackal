@@ -11,9 +11,10 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
 
+from app.core import access
 from app.core.clock import get_now
 from app.core.db import get_session
-from app.core.rbac import any_user, writer
+from app.core.rbac import any_user, get_current_user, writer
 from app.middleware.gate import OPERATIONAL, authorize
 from app.models.enums import TargetKind
 from app.models.killchain import ChainRun
@@ -62,26 +63,29 @@ def run_chain(
 
 @router.get("/engagements/{engagement_id}/runs", response_model=list[ChainRunRead])
 def list_runs(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[ChainRunRead]:
-    commission.get_engagement(session, engagement_id)
     return [service.to_run_read(session, r) for r in service.list_runs(session, engagement_id)]
 
 
 @router.get("/runs/{run_id}", response_model=ChainRunRead)
 def get_run(
-    run_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    run_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> ChainRunRead:
     run = session.get(ChainRun, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="chain_run_not_found")
+    access.assert_member(session, user, run.engagement_id)
     return service.to_run_read(session, run)
 
 
 @router.get("/engagements/{engagement_id}/logs", response_model=list[LogEventRead])
 def log_store(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[LogEventRead]:
     """The synthetic local log store, with the identity detections each event fires."""
-    commission.get_engagement(session, engagement_id)
     return service.log_events(session, engagement_id)

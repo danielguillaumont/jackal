@@ -11,9 +11,10 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlmodel import Session
 
+from app.core import access
 from app.core.clock import get_now
 from app.core.db import get_session
-from app.core.rbac import any_user, writer
+from app.core.rbac import any_user, get_current_user, writer
 from app.middleware.gate import OPERATIONAL
 from app.models.user import User
 from app.modules.norman import detectability, service
@@ -41,9 +42,14 @@ def list_pretexts(
     return [service.to_pretext_read(p) for p in service.list_pretexts(session)]
 
 
+def _campaign_member(campaign_id: int, user: User, session: Session) -> None:
+    access.assert_member(session, user, service.get_campaign(session, campaign_id).engagement_id)
+
+
 @router.get("/engagements/{engagement_id}/campaigns", response_model=list[CampaignRead])
 def list_campaigns(
-    engagement_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
 ) -> list[CampaignRead]:
     return [
         service.to_campaign_read(session, c) for c in service.list_campaigns(session, engagement_id)
@@ -52,9 +58,9 @@ def list_campaigns(
 
 @router.post("/engagements/{engagement_id}/campaigns", response_model=CampaignRead, status_code=201)
 def assemble_campaign(
-    engagement_id: int,
     body: CampaignCreate,
     user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
     session: Session = Depends(get_session),
 ) -> CampaignRead:
     c = service.assemble_campaign(session, user, engagement_id, body)
@@ -63,8 +69,11 @@ def assemble_campaign(
 
 @router.get("/campaigns/{campaign_id}", response_model=CampaignRead)
 def get_campaign(
-    campaign_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    campaign_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> CampaignRead:
+    _campaign_member(campaign_id, user, session)
     return service.to_campaign_read(session, service.get_campaign(session, campaign_id))
 
 
@@ -72,9 +81,10 @@ def get_campaign(
 def preview(
     campaign_id: int,
     body: PreviewRequest,
-    _: User = Depends(writer),
+    user: User = Depends(writer),
     session: Session = Depends(get_session),
 ) -> RenderedPretext:
+    _campaign_member(campaign_id, user, session)
     return service.render_pretext(session, campaign_id, body.recipient_target_id)
 
 
@@ -88,6 +98,7 @@ def launch(
     now: datetime = Depends(get_now),
 ) -> LaunchResult:
     """Launch the simulation. Every recipient target is gated on the campaign's channel first."""
+    _campaign_member(campaign_id, user, session)
     return service.launch_gated(session, campaign_id, user, now)
 
 
@@ -98,13 +109,17 @@ def advance(
     user: User = Depends(writer),
     session: Session = Depends(get_session),
 ) -> CampaignRead:
+    _campaign_member(campaign_id, user, session)
     return service.advance(session, user, campaign_id, body)
 
 
 @router.get("/campaigns/{campaign_id}/stats", response_model=SimStats)
 def stats(
-    campaign_id: int, _: User = Depends(any_user), session: Session = Depends(get_session)
+    campaign_id: int,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> SimStats:
+    _campaign_member(campaign_id, user, session)
     return service.stats(session, campaign_id)
 
 
@@ -114,10 +129,11 @@ def stats(
 def campaign_detectability(
     campaign_id: int,
     assume: list[str] = Query(default=[], description="Rubric factor ids to assume (what-if)"),
-    _: User = Depends(any_user),
+    user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ) -> detectability.DetectabilityRead:
     """Likely detectability of the campaign and which Bianca detections would fire. Read-only."""
+    _campaign_member(campaign_id, user, session)
     c = service.get_campaign(session, campaign_id)
     try:
         return detectability.score_campaign(session, c, assume=set(assume))
