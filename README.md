@@ -49,6 +49,7 @@ Jackal emulates the attack surface behind the majority of today's cloud intrusio
 - **AiTM session theft** — relay → session-cookie replay → cloud access → mailbox collection, each stage emulated and each caught (token replay, impossible travel, hosting-ASN source, missing device ID, Entra `anomalousToken`).
 - **Device-code phishing** — OAuth device-grant abuse, detected on the `deviceCode` auth protocol.
 - **OAuth consent phishing** — illicit Graph-scope grants, detected in the consent audit trail.
+- **Help-desk MFA reset (The Switchboard)** — the Scattered Spider route: a vishing practice script for service-desk staff, then an emulated password reset, new MFA registration and first sign-in, caught by correlating the reset, the registration and a sign-in from a never-seen IP.
 
 Every token-theft stage is **emulated only** — no proxy is stood up, no real token is requested or captured, no tenant is touched. Stages emit synthetic Entra/M365 log events, and the detection layer fires on them live.
 

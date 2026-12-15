@@ -24,7 +24,9 @@ CHAINS_SCHEMA = "jackal.attack_chains.v1"
 
 # Techniques that would involve real token / session / account abuse if performed for real.
 # Every stage using one of these MUST be emulated.
-MUST_BE_EMULATED = frozenset({"T1557", "T1550.004", "T1539", "T1528", "T1078.004", "T1114.002"})
+MUST_BE_EMULATED = frozenset(
+    {"T1557", "T1550.004", "T1539", "T1528", "T1078.004", "T1114.002", "T1098.005"}
+)
 
 
 class ChainStage(BaseModel):

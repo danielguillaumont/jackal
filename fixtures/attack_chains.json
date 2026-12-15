@@ -35,6 +35,53 @@
         { "order": 2, "name": "Illicit consent grant", "attack_id": "T1528", "module": "norman", "emulated": true, "action": "EMULATED — no real app or grant is created. Emits a synthetic consent audit event.", "detection_ids": ["det-consent"] },
         { "order": 3, "name": "Graph data access (Mail.Read)", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic Graph mail-read event.", "detection_ids": ["det-consent"] }
       ]
+    },
+    {
+      "id": "chain-helpdesk-reset",
+      "name": "Help-Desk MFA Reset (The Switchboard)",
+      "description": "The Scattered Spider entry route: a caller impersonates an employee to the service desk, gets a password reset and enrols a new MFA device, then signs in with a legitimate session. Emulated; detection correlates the reset, the new security-info registration and the first sign-in that follows.",
+      "stages": [
+        {
+          "order": 1,
+          "name": "Org-chart recon",
+          "attack_id": "T1591",
+          "module": "approach",
+          "emulated": false,
+          "action": "Benign gated OSINT: roles, reporting lines and the help-desk number from the fictional dossier.",
+          "detection_ids": []
+        },
+        {
+          "order": 2,
+          "name": "Help-desk vishing call",
+          "attack_id": "T1656",
+          "module": "norman",
+          "emulated": false,
+          "action": "Vishing practice script for service-desk staff; no call is placed and no audio is produced.",
+          "detection_ids": []
+        },
+        {
+          "order": 3,
+          "name": "Password reset and new MFA method",
+          "attack_id": "T1098.005",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED — no account is changed. Emits a synthetic 'Reset user password' audit event followed by 'User registered security info' from a new IP.",
+          "detection_ids": [
+            "det-mfa-reset-register"
+          ]
+        },
+        {
+          "order": 4,
+          "name": "Sign-in with the new factor",
+          "attack_id": "T1078.004",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED — synthetic interactive sign-in from the new device and IP minutes after enrolment.",
+          "detection_ids": [
+            "det-signin-after-reset"
+          ]
+        }
+      ]
     }
   ]
 }

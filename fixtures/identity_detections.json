@@ -129,6 +129,58 @@
       },
       "sigma_note": null,
       "response": "Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers."
+    },
+    {
+      "id": "det-mfa-reset-register",
+      "name": "Password reset followed by new MFA registration",
+      "summary": "A help-desk password reset is followed within an hour by the same user registering a new authentication method: the footprint of a social-engineered MFA reset.",
+      "data_source": "Microsoft Sentinel — AuditLogs (directory)",
+      "entra_id_protection_risk": [],
+      "kql": [
+        "let resets = AuditLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| where OperationName in ('Reset user password','Reset password (by admin)')",
+        "| extend Target = tostring(TargetResources[0].userPrincipalName)",
+        "| project ResetTime = TimeGenerated, Target, ResetBy = tostring(InitiatedBy.user.userPrincipalName);",
+        "AuditLogs",
+        "| where TimeGenerated > ago(24h)",
+        "| where OperationName == 'User registered security info'",
+        "| extend Target = tostring(InitiatedBy.user.userPrincipalName), RegIp = tostring(InitiatedBy.user.ipAddress)",
+        "| join kind=inner resets on Target",
+        "| where TimeGenerated between (ResetTime .. ResetTime + 60m)",
+        "| project ResetTime, RegTime = TimeGenerated, Target, ResetBy, RegIp"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Correlation across two audit events in a time window — expressed as KQL rather than a single Sigma selection.",
+      "response": "Call the user back on a directory number, revoke sessions, remove the newly registered method, and review the help-desk ticket and who approved it."
+    },
+    {
+      "id": "det-signin-after-reset",
+      "name": "First sign-in from a new IP right after an MFA reset",
+      "summary": "Minutes after a reset-and-register sequence, the account signs in from an IP it has never used. A legitimate session with fresh MFA — nothing fails, so correlate.",
+      "data_source": "Microsoft Sentinel — SigninLogs + AuditLogs",
+      "entra_id_protection_risk": [
+        "unfamiliarFeatures",
+        "newCountry"
+      ],
+      "kql": [
+        "let registrations = AuditLogs",
+        "| where TimeGenerated > ago(24h) and OperationName == 'User registered security info'",
+        "| project RegTime = TimeGenerated, UserPrincipalName = tostring(InitiatedBy.user.userPrincipalName);",
+        "let known = SigninLogs",
+        "| where TimeGenerated between (ago(30d) .. ago(1d))",
+        "| summarize KnownIps = make_set(IPAddress) by UserPrincipalName;",
+        "SigninLogs",
+        "| where TimeGenerated > ago(24h) and ResultType == 0",
+        "| join kind=inner registrations on UserPrincipalName",
+        "| where TimeGenerated between (RegTime .. RegTime + 2h)",
+        "| join kind=leftouter known on UserPrincipalName",
+        "| where not(set_has_element(KnownIps, IPAddress))",
+        "| project TimeGenerated, UserPrincipalName, IPAddress, RegTime"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Needs the user's IP history and the registration time — a correlation, not a single-event Sigma rule.",
+      "response": "Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window."
     }
   ]
 }

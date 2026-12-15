@@ -247,3 +247,15 @@
 - Detection catalog: T1204.004 Malicious Copy and Paste with a Sigma rule for explorer.exe spawning a script host with
   a download or encoded command, plus RunMRU, script-block-logging and proxy telemetry, and the hardening note.
 - Tests: mapping, inert landing (no command text), unchanged ordinary landing, guard cases, valid Sigma.
+
+## 2026-12-15 — The Switchboard (help-desk MFA reset)
+- New chain `chain-helpdesk-reset`: org-chart recon (T1591) → help-desk vishing practice (T1656) → emulated password
+  reset + new MFA method (T1098.005) → emulated sign-in with the new factor (T1078.004). T1098.005 joins the
+  must-be-emulated set.
+- Voice pretext "Vishing practice — help-desk MFA reset" with a branching script for service-desk staff: the pass
+  path is a callback to a directory number plus manager confirmation, and pressure to change channel is a red flag.
+- Detections `det-mfa-reset-register` (reset then security-info registration within 60 min) and
+  `det-signin-after-reset` (sign-in from a never-seen IP within 2 h of that registration), with KQL and offline
+  evaluators; synthetic AuditLogs/SigninLogs positives plus a routine-enrolment negative and a known-IP baseline.
+- Tests: chain shape, routine enrolment and wrong-order resets stay quiet, known-IP sign-in stays quiet, every
+  emulated stage is caught.

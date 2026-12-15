@@ -36,7 +36,12 @@ def _run(client: TestClient, users: Users, target_id: int, chain_id: str = "chai
 
 def test_chains_load_and_every_token_theft_stage_is_emulated() -> None:
     cs = chains.load_chains()
-    assert {c.id for c in cs.chains} == {"chain-aitm", "chain-devicecode", "chain-consent"}
+    assert {c.id for c in cs.chains} == {
+        "chain-aitm",
+        "chain-devicecode",
+        "chain-consent",
+        "chain-helpdesk-reset",
+    }
     for c in cs.chains:
         for s in c.stages:
             if s.attack_id in chains.MUST_BE_EMULATED:
@@ -290,7 +295,9 @@ def test_coverage_heatmap_includes_new_techniques(
     assert "collection" in after["tactics"] and "credential-access" in after["tactics"]
 
 
-@pytest.mark.parametrize("chain_id", ["chain-aitm", "chain-devicecode", "chain-consent"])
+@pytest.mark.parametrize(
+    "chain_id", ["chain-aitm", "chain-devicecode", "chain-consent", "chain-helpdesk-reset"]
+)
 def test_every_emulated_stage_is_caught_by_a_cited_detection(
     client: TestClient, users: Users, world: World, chain_id: str
 ) -> None:
