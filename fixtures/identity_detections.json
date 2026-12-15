@@ -1,13 +1,17 @@
 {
   "schema": "jackal.identity_detections.v1",
-  "note": "Defensive detection content for the M8 identity attack chains — the Bianca purple mirror for Entra ID / M365. Each entry: the signal, data source, a KQL hunt query (array of lines; join with newline), the Entra ID Protection named risk it maps to, an optional structured Sigma rule, and a response note. KQL is illustrative and should be tuned per tenant. Detection IDs are referenced by attack_chains.json.",
+  "note": "Defensive detection content for the M8 identity attack chains \u2014 the Bianca purple mirror for Entra ID / M365. Each entry: the signal, data source, a KQL hunt query (array of lines; join with newline), the Entra ID Protection named risk it maps to, an optional structured Sigma rule, and a response note. KQL is illustrative and should be tuned per tenant. Detection IDs are referenced by attack_chains.json.",
   "detections": [
     {
       "id": "det-token-replay",
       "name": "AiTM session-token replay / impossible travel",
-      "summary": "The same issued session is used from two networks: the hallmark of AiTM. There is no failed sign-in — look at the session after issuance.",
-      "data_source": "Microsoft Sentinel — AADNonInteractiveUserSignInLogs",
-      "entra_id_protection_risk": ["attackerinTheMiddle", "anomalousToken", "atypicalTravel"],
+      "summary": "The same issued session is used from two networks: the hallmark of AiTM. There is no failed sign-in \u2014 look at the session after issuance.",
+      "data_source": "Microsoft Sentinel \u2014 AADNonInteractiveUserSignInLogs",
+      "entra_id_protection_risk": [
+        "attackerinTheMiddle",
+        "anomalousToken",
+        "atypicalTravel"
+      ],
       "kql": [
         "AADNonInteractiveUserSignInLogs",
         "| where TimeGenerated > ago(1h)",
@@ -18,15 +22,18 @@
         "| project UserPrincipalName, SessionId, countries, ips, firstSeen, lastSeen"
       ],
       "sigma_rule": null,
-      "sigma_note": "Correlation/time-window logic — expressed as KQL rather than a single Sigma selection.",
+      "sigma_note": "Correlation/time-window logic \u2014 expressed as KQL rather than a single Sigma selection.",
       "response": "Revoke sessions (revokeSignInSessions), reset credentials, and raise user risk. Investigate mailbox rules created during the window."
     },
     {
       "id": "det-hosting-asn",
       "name": "Interactive-token use from a hosting-provider ASN",
-      "summary": "A session for a user who normally signs in from corporate/residential IPs is seen from a datacenter ASN — common for attacker replay infrastructure.",
-      "data_source": "Microsoft Sentinel — AADNonInteractiveUserSignInLogs",
-      "entra_id_protection_risk": ["anonymizedIPAddress", "maliciousIPAddress"],
+      "summary": "A session for a user who normally signs in from corporate/residential IPs is seen from a datacenter ASN \u2014 common for attacker replay infrastructure.",
+      "data_source": "Microsoft Sentinel \u2014 AADNonInteractiveUserSignInLogs",
+      "entra_id_protection_risk": [
+        "anonymizedIPAddress",
+        "maliciousIPAddress"
+      ],
       "kql": [
         "AADNonInteractiveUserSignInLogs",
         "| where TimeGenerated > ago(24h)",
@@ -40,9 +47,12 @@
     {
       "id": "det-missing-deviceid",
       "name": "Non-interactive sign-in missing device ID",
-      "summary": "A user who always authenticates from managed devices has a non-interactive session with no device ID — consistent with a replayed cookie off an unmanaged host.",
-      "data_source": "Microsoft Sentinel — AADNonInteractiveUserSignInLogs",
-      "entra_id_protection_risk": ["unfamiliarFeatures", "suspiciousBrowser"],
+      "summary": "A user who always authenticates from managed devices has a non-interactive session with no device ID \u2014 consistent with a replayed cookie off an unmanaged host.",
+      "data_source": "Microsoft Sentinel \u2014 AADNonInteractiveUserSignInLogs",
+      "entra_id_protection_risk": [
+        "unfamiliarFeatures",
+        "suspiciousBrowser"
+      ],
       "kql": [
         "AADNonInteractiveUserSignInLogs",
         "| where TimeGenerated > ago(24h)",
@@ -57,9 +67,12 @@
     {
       "id": "det-anomalous-token",
       "name": "Anomalous / replayed token",
-      "summary": "Entra ID Protection flags a token whose properties don't match issuance — a direct AiTM/replay indicator.",
-      "data_source": "Entra ID Protection — AADUserRiskEvents / AADRiskyUsers",
-      "entra_id_protection_risk": ["anomalousToken", "tokenIssuerAnomaly"],
+      "summary": "Entra ID Protection flags a token whose properties don't match issuance \u2014 a direct AiTM/replay indicator.",
+      "data_source": "Entra ID Protection \u2014 AADUserRiskEvents / AADRiskyUsers",
+      "entra_id_protection_risk": [
+        "anomalousToken",
+        "tokenIssuerAnomaly"
+      ],
       "kql": [
         "AADUserRiskEvents",
         "| where TimeGenerated > ago(24h)",
@@ -73,9 +86,11 @@
     {
       "id": "det-devicecode",
       "name": "Device-code authentication anomaly",
-      "summary": "A deviceCode sign-in for a user/app that shouldn't use it, often against a common first-party client ID — the device-code phishing signature.",
-      "data_source": "Microsoft Sentinel — SigninLogs",
-      "entra_id_protection_risk": ["unfamiliarFeatures"],
+      "summary": "A deviceCode sign-in for a user/app that shouldn't use it, often against a common first-party client ID \u2014 the device-code phishing signature.",
+      "data_source": "Microsoft Sentinel \u2014 SigninLogs",
+      "entra_id_protection_risk": [
+        "unfamiliarFeatures"
+      ],
       "kql": [
         "SigninLogs",
         "| where TimeGenerated > ago(24h)",
@@ -85,14 +100,22 @@
       "sigma_rule": {
         "title": "Device-code authentication to Microsoft first-party app",
         "status": "experimental",
-        "description": "OAuth device-code grant used to authenticate — rare for most users and a primary device-code phishing indicator.",
-        "logsource": { "product": "azure", "service": "signinlogs" },
+        "description": "OAuth device-code grant used to authenticate \u2014 rare for most users and a primary device-code phishing indicator.",
+        "logsource": {
+          "product": "azure",
+          "service": "signinlogs"
+        },
         "detection": {
-          "selection": { "AuthenticationProtocol": "deviceCode" },
+          "selection": {
+            "AuthenticationProtocol": "deviceCode"
+          },
           "condition": "selection"
         },
         "level": "medium",
-        "tags": ["attack.credential_access", "attack.t1528"]
+        "tags": [
+          "attack.credential_access",
+          "attack.t1528"
+        ]
       },
       "sigma_note": "Noisy if device-code is used legitimately; scope out expected service accounts.",
       "response": "Block the device-code flow via Conditional Access where it isn't needed; revoke tokens for flagged users."
@@ -100,8 +123,8 @@
     {
       "id": "det-consent",
       "name": "Illicit OAuth consent / permission grant",
-      "summary": "An app is granted sensitive delegated Graph scopes (Mail.Read, offline_access) — consent-phishing persistence that survives password resets.",
-      "data_source": "Microsoft Sentinel — AuditLogs (directory)",
+      "summary": "An app is granted sensitive delegated Graph scopes (Mail.Read, offline_access) \u2014 consent-phishing persistence that survives password resets.",
+      "data_source": "Microsoft Sentinel \u2014 AuditLogs (directory)",
       "entra_id_protection_risk": [],
       "kql": [
         "AuditLogs",
@@ -115,17 +138,30 @@
       "sigma_rule": {
         "title": "Consent granted to app for sensitive Graph scopes",
         "status": "experimental",
-        "description": "Delegated consent for mail/file scopes to an application — classic illicit-consent persistence.",
-        "logsource": { "product": "azure", "service": "auditlogs" },
+        "description": "Delegated consent for mail/file scopes to an application \u2014 classic illicit-consent persistence.",
+        "logsource": {
+          "product": "azure",
+          "service": "auditlogs"
+        },
         "detection": {
           "selection": {
-            "OperationName": ["Consent to application", "Add OAuth2PermissionGrant"],
-            "modifiedProperties|contains": ["Mail.Read", "offline_access", "Files.ReadWrite.All"]
+            "OperationName": [
+              "Consent to application",
+              "Add OAuth2PermissionGrant"
+            ],
+            "modifiedProperties|contains": [
+              "Mail.Read",
+              "offline_access",
+              "Files.ReadWrite.All"
+            ]
           },
           "condition": "selection"
         },
         "level": "high",
-        "tags": ["attack.credential_access", "attack.t1528"]
+        "tags": [
+          "attack.credential_access",
+          "attack.t1528"
+        ]
       },
       "sigma_note": null,
       "response": "Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers."
@@ -134,7 +170,7 @@
       "id": "det-mfa-reset-register",
       "name": "Password reset followed by new MFA registration",
       "summary": "A help-desk password reset is followed within an hour by the same user registering a new authentication method: the footprint of a social-engineered MFA reset.",
-      "data_source": "Microsoft Sentinel — AuditLogs (directory)",
+      "data_source": "Microsoft Sentinel \u2014 AuditLogs (directory)",
       "entra_id_protection_risk": [],
       "kql": [
         "let resets = AuditLogs",
@@ -151,14 +187,14 @@
         "| project ResetTime, RegTime = TimeGenerated, Target, ResetBy, RegIp"
       ],
       "sigma_rule": null,
-      "sigma_note": "Correlation across two audit events in a time window — expressed as KQL rather than a single Sigma selection.",
+      "sigma_note": "Correlation across two audit events in a time window \u2014 expressed as KQL rather than a single Sigma selection.",
       "response": "Call the user back on a directory number, revoke sessions, remove the newly registered method, and review the help-desk ticket and who approved it."
     },
     {
       "id": "det-signin-after-reset",
       "name": "First sign-in from a new IP right after an MFA reset",
-      "summary": "Minutes after a reset-and-register sequence, the account signs in from an IP it has never used. A legitimate session with fresh MFA — nothing fails, so correlate.",
-      "data_source": "Microsoft Sentinel — SigninLogs + AuditLogs",
+      "summary": "Minutes after a reset-and-register sequence, the account signs in from an IP it has never used. A legitimate session with fresh MFA \u2014 nothing fails, so correlate.",
+      "data_source": "Microsoft Sentinel \u2014 SigninLogs + AuditLogs",
       "entra_id_protection_risk": [
         "unfamiliarFeatures",
         "newCountry"
@@ -179,14 +215,14 @@
         "| project TimeGenerated, UserPrincipalName, IPAddress, RegTime"
       ],
       "sigma_rule": null,
-      "sigma_note": "Needs the user's IP history and the registration time — a correlation, not a single-event Sigma rule.",
+      "sigma_note": "Needs the user's IP history and the registration time \u2014 a correlation, not a single-event Sigma rule.",
       "response": "Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window."
     },
     {
       "id": "det-password-spray",
       "name": "Password spray from one source",
       "summary": "One IP fails password sign-in for five or more different users within fifteen minutes: the spray that usually precedes MFA fatigue.",
-      "data_source": "Microsoft Sentinel — SigninLogs",
+      "data_source": "Microsoft Sentinel \u2014 SigninLogs",
       "entra_id_protection_risk": [
         "passwordSpray"
       ],
@@ -198,14 +234,14 @@
         "| where Users >= 5"
       ],
       "sigma_rule": null,
-      "sigma_note": "A distinct-count aggregation over a time window — expressed as KQL rather than a single Sigma selection.",
+      "sigma_note": "A distinct-count aggregation over a time window \u2014 expressed as KQL rather than a single Sigma selection.",
       "response": "Block the source IP, check every sprayed account for a later success, and enforce a banned-password list."
     },
     {
       "id": "det-mfa-fatigue",
       "name": "MFA push bombing",
       "summary": "Five or more denied or unanswered MFA prompts for one user within ten minutes: an attacker with the password trying to wear the user down.",
-      "data_source": "Microsoft Sentinel — SigninLogs",
+      "data_source": "Microsoft Sentinel \u2014 SigninLogs",
       "entra_id_protection_risk": [
         "mfaFraud"
       ],
@@ -217,14 +253,14 @@
         "| where Prompts >= 5"
       ],
       "sigma_rule": null,
-      "sigma_note": "A count over a time window — expressed as KQL rather than a single Sigma selection.",
+      "sigma_note": "A count over a time window \u2014 expressed as KQL rather than a single Sigma selection.",
       "response": "Call the user on a directory number, reset the password, and move them to number matching or phishing-resistant MFA."
     },
     {
       "id": "det-mfa-fatigue-accept",
       "name": "Sign-in approved after an MFA prompt storm",
       "summary": "A successful sign-in from the same IP that, minutes earlier, triggered three or more denied MFA prompts for that user: the user gave in.",
-      "data_source": "Microsoft Sentinel — SigninLogs",
+      "data_source": "Microsoft Sentinel \u2014 SigninLogs",
       "entra_id_protection_risk": [
         "mfaFraud",
         "unfamiliarFeatures"
@@ -241,14 +277,14 @@
         "| project TimeGenerated, UserPrincipalName, IPAddress, Denied"
       ],
       "sigma_rule": null,
-      "sigma_note": "Correlation between a failure burst and a later success — expressed as KQL.",
+      "sigma_note": "Correlation between a failure burst and a later success \u2014 expressed as KQL.",
       "response": "Revoke the session immediately, reset the password, remove any method registered after the approval, and review mailbox rules."
     },
     {
       "id": "det-quishing-mobile",
       "name": "First sign-in from an unmanaged phone",
       "summary": "A user who signs in from managed devices suddenly authenticates from an unmanaged iOS or Android browser: the device switch a QR-code lure is built to cause.",
-      "data_source": "Microsoft Sentinel — SigninLogs",
+      "data_source": "Microsoft Sentinel \u2014 SigninLogs",
       "entra_id_protection_risk": [
         "unfamiliarFeatures"
       ],
@@ -263,8 +299,33 @@
         "| project TimeGenerated, UserPrincipalName, IPAddress, DeviceDetail"
       ],
       "sigma_rule": null,
-      "sigma_note": "Needs the user's device history (a baseline) — expressed as KQL rather than a single Sigma selection.",
+      "sigma_note": "Needs the user's device history (a baseline) \u2014 expressed as KQL rather than a single Sigma selection.",
       "response": "Confirm with the user, revoke sessions, and require compliant devices for browser access to mail through Conditional Access."
+    },
+    {
+      "id": "det-sim-swap",
+      "name": "SIM-swap: new SMS method then SMS-satisfied sign-in from a new IP",
+      "summary": "A phone/SMS auth method is added to an account and an SMS one-time-code sign-in then succeeds from a never-seen IP within the hour. The carrier SIM-swap is invisible; this is its identity-side shadow.",
+      "data_source": "Microsoft Sentinel \u2014 AuditLogs (security-info registration) correlated with SigninLogs (MfaDetail.authMethod)",
+      "entra_id_protection_risk": [
+        "unfamiliarFeatures",
+        "newCountry"
+      ],
+      "kql": [
+        "let phoneReg = AuditLogs",
+        "| where OperationName == \"User registered security info\"",
+        "| mv-expand TargetResources",
+        "| where tostring(TargetResources.displayName) has_any (\"Phone\",\"SMS\",\"Text\")",
+        "| project user = tostring(TargetResources.userPrincipalName), regTime = TimeGenerated;",
+        "SigninLogs",
+        "| where ResultType == 0 and tostring(parse_json(MfaDetail).authMethod) has \"SMS\"",
+        "| join kind=inner phoneReg on $left.UserPrincipalName == $right.user",
+        "| where TimeGenerated between (regTime .. (regTime + 2h))",
+        "| project UserPrincipalName, IPAddress, TimeGenerated, regTime"
+      ],
+      "sigma_rule": null,
+      "sigma_note": "Correlation across AuditLogs and SigninLogs over a time window \u2014 expressed as KQL rather than a single Sigma selection.",
+      "response": "Revoke sessions, remove the attacker-controlled phone method, reset credentials, and require a re-enrolment from a managed device. Prefer phishing-resistant FIDO2/passkeys over SMS for high-value accounts."
     }
   ]
 }

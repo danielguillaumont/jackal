@@ -129,8 +129,9 @@ called out as **partial** or **missing** and are the Phase-2.1 build targets.
    the callback-verification drill (`callback.py`, scores calling back on the *directory* number)
    and the Winthrop Room tabletop are built; a purpose-built deepfake-finance tabletop is not.
 6. **Help-desk "Scattered Spider" scenario pack + identity detections** — T1656 / T1199 /
-   T1556.006 / T1621. **built** (MFA re-enrollment + push-bombing); the **SIM-swap branch is
-   missing**.
+   T1556.006 / T1621 / T1451. **built**: MFA re-enrollment, push-bombing, and now a **SIM-swap
+   branch** (`chain-sim-swap`) with its own detection `det-sim-swap` (new SMS method registered,
+   then an SMS-satisfied sign-in from a new IP) that fires offline against the synthetic store.
 7. **Mirage: RAG/vector-store & memory-poisoning probes** — OWASP LLM08/LLM04. **built** for
    single-run poisoned RAG + memory context; cross-session persistence is not modelled.
 8. **Mirage: MCP / tool-supply-chain poisoning** — ATLAS AML.T0104/T0110; OWASP LLM03. **built**:
@@ -171,5 +172,5 @@ commissions, dossier encryption at rest, and step-up auth for destructive action
 The Tier-1 capability program was largely already built in earlier phases (items 3, 4, 6, 8, 9,
 10, 15). **Phase 2.1** closes the audited gaps. The **signed evidence bundle (item 13, the audit-native
 differentiator)** is built; remaining are the missing detection/probe content: RMM-install/TOAD
-(11), LLM05 insecure-output-handling probes (12), the SEO-poisoning fake-installer lure (14), and
-the SIM-swap branch (6).
+(11, built), LLM05 insecure-output-handling probes (12), the SEO-poisoning fake-installer lure
+(14, built), and the SIM-swap branch (6, built). The remaining open item is LLM05 (12).

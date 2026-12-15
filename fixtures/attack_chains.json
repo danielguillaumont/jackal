@@ -7,12 +7,73 @@
       "name": "AiTM Session Theft",
       "description": "Reverse-proxy phishing that relays password + MFA and replays the resulting session cookie. Emulated end to end; detection focuses on the session after issuance, not a failed login.",
       "stages": [
-        { "order": 1, "name": "Reconnaissance", "attack_id": "T1589", "module": "approach", "emulated": false, "action": "Build target dossier from public sources (gated, offline).", "detection_ids": [] },
-        { "order": 2, "name": "Spearphishing Link", "attack_id": "T1566.002", "module": "norman", "emulated": false, "action": "Benign simulated email; click lands on the static training page. Nothing captured.", "detection_ids": ["det-newdomain-click"] },
-        { "order": 3, "name": "Adversary-in-the-Middle relay", "attack_id": "T1557", "module": "norman", "emulated": true, "action": "EMULATED ONLY — no proxy is stood up and no auth is relayed. The stage records that a proxied session would occur and emits a synthetic token-replay event.", "detection_ids": ["det-token-replay", "det-hosting-asn"] },
-        { "order": 4, "name": "Web Session Cookie replay", "attack_id": "T1550.004", "module": "norman", "emulated": true, "action": "EMULATED — synthetic non-interactive sign-in from a second network using the same session.", "detection_ids": ["det-token-replay", "det-missing-deviceid", "det-anomalous-token"] },
-        { "order": 5, "name": "Cloud account access", "attack_id": "T1078.004", "module": "norman", "emulated": true, "action": "EMULATED — synthetic Graph access event.", "detection_ids": ["det-anomalous-token"] },
-        { "order": 6, "name": "Remote Email Collection", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic mailbox-access audit event.", "detection_ids": ["det-token-replay"] }
+        {
+          "order": 1,
+          "name": "Reconnaissance",
+          "attack_id": "T1589",
+          "module": "approach",
+          "emulated": false,
+          "action": "Build target dossier from public sources (gated, offline).",
+          "detection_ids": []
+        },
+        {
+          "order": 2,
+          "name": "Spearphishing Link",
+          "attack_id": "T1566.002",
+          "module": "norman",
+          "emulated": false,
+          "action": "Benign simulated email; click lands on the static training page. Nothing captured.",
+          "detection_ids": [
+            "det-newdomain-click"
+          ]
+        },
+        {
+          "order": 3,
+          "name": "Adversary-in-the-Middle relay",
+          "attack_id": "T1557",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED ONLY \u2014 no proxy is stood up and no auth is relayed. The stage records that a proxied session would occur and emits a synthetic token-replay event.",
+          "detection_ids": [
+            "det-token-replay",
+            "det-hosting-asn"
+          ]
+        },
+        {
+          "order": 4,
+          "name": "Web Session Cookie replay",
+          "attack_id": "T1550.004",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic non-interactive sign-in from a second network using the same session.",
+          "detection_ids": [
+            "det-token-replay",
+            "det-missing-deviceid",
+            "det-anomalous-token"
+          ]
+        },
+        {
+          "order": 5,
+          "name": "Cloud account access",
+          "attack_id": "T1078.004",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic Graph access event.",
+          "detection_ids": [
+            "det-anomalous-token"
+          ]
+        },
+        {
+          "order": 6,
+          "name": "Remote Email Collection",
+          "attack_id": "T1114.002",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic mailbox-access audit event.",
+          "detection_ids": [
+            "det-token-replay"
+          ]
+        }
       ]
     },
     {
@@ -20,10 +81,49 @@
       "name": "Device-Code Phishing",
       "description": "Abuse of the OAuth 2.0 device authorization grant (RFC 8628) to bypass MFA without a proxy. Emulated; detection keys on deviceCode auth protocol and broad scopes to a common client.",
       "stages": [
-        { "order": 1, "name": "Lure delivery", "attack_id": "T1566", "module": "norman", "emulated": false, "action": "Benign simulated lure presenting a (fake) device-code prompt; training page on interaction.", "detection_ids": [] },
-        { "order": 2, "name": "Device-code grant abuse", "attack_id": "T1528", "module": "norman", "emulated": true, "action": "EMULATED — no real code is requested or redeemed. Emits a synthetic deviceCode sign-in event.", "detection_ids": ["det-devicecode"] },
-        { "order": 3, "name": "Cloud account access", "attack_id": "T1078.004", "module": "norman", "emulated": true, "action": "EMULATED — synthetic token issuance / Graph access.", "detection_ids": ["det-devicecode", "det-anomalous-token"] },
-        { "order": 4, "name": "Email Collection", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic mailbox-access audit event.", "detection_ids": ["det-devicecode"] }
+        {
+          "order": 1,
+          "name": "Lure delivery",
+          "attack_id": "T1566",
+          "module": "norman",
+          "emulated": false,
+          "action": "Benign simulated lure presenting a (fake) device-code prompt; training page on interaction.",
+          "detection_ids": []
+        },
+        {
+          "order": 2,
+          "name": "Device-code grant abuse",
+          "attack_id": "T1528",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 no real code is requested or redeemed. Emits a synthetic deviceCode sign-in event.",
+          "detection_ids": [
+            "det-devicecode"
+          ]
+        },
+        {
+          "order": 3,
+          "name": "Cloud account access",
+          "attack_id": "T1078.004",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic token issuance / Graph access.",
+          "detection_ids": [
+            "det-devicecode",
+            "det-anomalous-token"
+          ]
+        },
+        {
+          "order": 4,
+          "name": "Email Collection",
+          "attack_id": "T1114.002",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic mailbox-access audit event.",
+          "detection_ids": [
+            "det-devicecode"
+          ]
+        }
       ]
     },
     {
@@ -31,9 +131,37 @@
       "name": "OAuth Consent Phishing",
       "description": "Illicit application consent grant that hands an unverified app delegated Graph scopes. Emulated; detection keys on consent/permission-grant audit events for sensitive scopes.",
       "stages": [
-        { "order": 1, "name": "Lure delivery", "attack_id": "T1566.002", "module": "norman", "emulated": false, "action": "Benign simulated consent-request email; training page on click.", "detection_ids": [] },
-        { "order": 2, "name": "Illicit consent grant", "attack_id": "T1528", "module": "norman", "emulated": true, "action": "EMULATED — no real app or grant is created. Emits a synthetic consent audit event.", "detection_ids": ["det-consent"] },
-        { "order": 3, "name": "Graph data access (Mail.Read)", "attack_id": "T1114.002", "module": "norman", "emulated": true, "action": "EMULATED — synthetic Graph mail-read event.", "detection_ids": ["det-consent"] }
+        {
+          "order": 1,
+          "name": "Lure delivery",
+          "attack_id": "T1566.002",
+          "module": "norman",
+          "emulated": false,
+          "action": "Benign simulated consent-request email; training page on click.",
+          "detection_ids": []
+        },
+        {
+          "order": 2,
+          "name": "Illicit consent grant",
+          "attack_id": "T1528",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 no real app or grant is created. Emits a synthetic consent audit event.",
+          "detection_ids": [
+            "det-consent"
+          ]
+        },
+        {
+          "order": 3,
+          "name": "Graph data access (Mail.Read)",
+          "attack_id": "T1114.002",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic Graph mail-read event.",
+          "detection_ids": [
+            "det-consent"
+          ]
+        }
       ]
     },
     {
@@ -65,7 +193,7 @@
           "attack_id": "T1098.005",
           "module": "norman",
           "emulated": true,
-          "action": "EMULATED — no account is changed. Emits a synthetic 'Reset user password' audit event followed by 'User registered security info' from a new IP.",
+          "action": "EMULATED \u2014 no account is changed. Emits a synthetic 'Reset user password' audit event followed by 'User registered security info' from a new IP.",
           "detection_ids": [
             "det-mfa-reset-register"
           ]
@@ -76,7 +204,7 @@
           "attack_id": "T1078.004",
           "module": "norman",
           "emulated": true,
-          "action": "EMULATED — synthetic interactive sign-in from the new device and IP minutes after enrolment.",
+          "action": "EMULATED \u2014 synthetic interactive sign-in from the new device and IP minutes after enrolment.",
           "detection_ids": [
             "det-signin-after-reset"
           ]
@@ -103,7 +231,7 @@
           "attack_id": "T1110.003",
           "module": "norman",
           "emulated": true,
-          "action": "EMULATED — no password is tried. Emits synthetic failed sign-ins (50126) from one IP across six users.",
+          "action": "EMULATED \u2014 no password is tried. Emits synthetic failed sign-ins (50126) from one IP across six users.",
           "detection_ids": [
             "det-password-spray"
           ]
@@ -114,7 +242,7 @@
           "attack_id": "T1621",
           "module": "norman",
           "emulated": true,
-          "action": "EMULATED — no prompt is sent. Emits synthetic denied and unanswered MFA prompts (500121) for one user.",
+          "action": "EMULATED \u2014 no prompt is sent. Emits synthetic denied and unanswered MFA prompts (500121) for one user.",
           "detection_ids": [
             "det-mfa-fatigue"
           ]
@@ -125,7 +253,7 @@
           "attack_id": "T1078.004",
           "module": "norman",
           "emulated": true,
-          "action": "EMULATED — synthetic successful sign-in from the spraying IP minutes after the prompt storm.",
+          "action": "EMULATED \u2014 synthetic successful sign-in from the spraying IP minutes after the prompt storm.",
           "detection_ids": [
             "det-mfa-fatigue-accept"
           ]
@@ -152,9 +280,58 @@
           "attack_id": "T1078.004",
           "module": "norman",
           "emulated": true,
-          "action": "EMULATED — no credential is entered anywhere. Emits a synthetic successful sign-in from an unmanaged iOS browser for a managed-laptop user.",
+          "action": "EMULATED \u2014 no credential is entered anywhere. Emits a synthetic successful sign-in from an unmanaged iOS browser for a managed-laptop user.",
           "detection_ids": [
             "det-quishing-mobile"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chain-sim-swap",
+      "name": "SIM-Swap Account Takeover",
+      "description": "A Scattered-Spider-style branch that defeats SMS MFA: recon the target's number, social-engineer the mobile carrier into porting the SIM (or re-register an attacker phone as the MFA method), then complete an SMS-satisfied sign-in. Emulated; detection correlates the new phone-method registration with the SMS sign-in from a new IP.",
+      "stages": [
+        {
+          "order": 1,
+          "name": "Number & carrier recon",
+          "attack_id": "T1591",
+          "module": "approach",
+          "emulated": false,
+          "action": "Benign gated OSINT: the target's mobile number and carrier from the fictional dossier.",
+          "detection_ids": []
+        },
+        {
+          "order": 2,
+          "name": "Carrier SIM-swap / port-out",
+          "attack_id": "T1451",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 no carrier is contacted. Represents the attacker porting the SIM or re-enrolling an attacker-controlled phone as the SMS method.",
+          "detection_ids": [
+            "det-sim-swap"
+          ]
+        },
+        {
+          "order": 3,
+          "name": "New SMS method registered",
+          "attack_id": "T1098.005",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 emits a synthetic 'User registered security info' for a phone/SMS method.",
+          "detection_ids": [
+            "det-sim-swap"
+          ]
+        },
+        {
+          "order": 4,
+          "name": "SMS-satisfied sign-in from a new device",
+          "attack_id": "T1078.004",
+          "module": "norman",
+          "emulated": true,
+          "action": "EMULATED \u2014 synthetic successful sign-in satisfied by an SMS one-time code from a never-seen IP minutes later.",
+          "detection_ids": [
+            "det-sim-swap"
           ]
         }
       ]

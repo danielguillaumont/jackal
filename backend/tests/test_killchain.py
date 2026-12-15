@@ -44,6 +44,7 @@ def test_chains_load_and_every_token_theft_stage_is_emulated() -> None:
         "chain-mfa-fatigue",
         "chain-quishing",
         "chain-spray-helpdesk",
+        "chain-sim-swap",
     }
     for c in cs.chains:
         for s in c.stages:

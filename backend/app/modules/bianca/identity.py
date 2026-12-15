@@ -265,6 +265,46 @@ def _mfa_reset_register(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     return {key for pair in _reset_then_register(records) for key in (pair[0].key, pair[1].key)}
 
 
+_PHONE_METHOD_HINTS = ("phone", "sms", "text message")
+
+
+def _sim_swap(records: list[LogRecord], ctx: EvalContext) -> set[str]:
+    """SIM-swap account takeover: a phone/SMS auth method is registered on an account, then an
+    SMS-satisfied sign-in succeeds from a never-seen IP within the window. The carrier SIM-swap is
+    invisible to Entra; the identity-side tell is 'SMS OTP suddenly works from a new device/number'.
+    """
+    audit = _table(records, "AuditLogs")
+    signins = _table(records, "SigninLogs")
+    phone_regs: list[tuple[str, datetime, LogRecord]] = []
+    for r in audit:
+        if r.get("OperationName") != "User registered security info":
+            continue
+        for t in r.get("TargetResources") or []:
+            label = f"{t.get('displayName') or ''} {t.get('modifiedProperties') or ''}".lower()
+            if any(h in label for h in _PHONE_METHOD_HINTS):
+                upn = t.get("userPrincipalName") or r.get(
+                    "InitiatedBy", "user", "userPrincipalName"
+                )
+                if upn:
+                    phone_regs.append((upn, _ts(r.get("TimeGenerated")), r))
+    fired: set[str] = set()
+    for upn, t_reg, reg in phone_regs:
+        mine = [s for s in signins if s.get("UserPrincipalName") == upn]
+        known = {s.get("IPAddress") for s in mine if _ts(s.get("TimeGenerated")) < t_reg}
+        for s in mine:
+            method = str((s.get("MfaDetail") or {}).get("authMethod") or "").lower()
+            delta = (_ts(s.get("TimeGenerated")) - t_reg).total_seconds()
+            if (
+                0 <= delta <= _SIGNIN_WINDOW_S
+                and s.get("ResultType") in (0, None)
+                and "sms" in method
+                and s.get("IPAddress") not in known
+            ):
+                fired.add(s.key)
+                fired.add(reg.key)  # the method registration is part of the same finding
+    return fired
+
+
 def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     """A successful sign-in from a never-seen IP within two hours of a reset-and-register."""
     signins = _table(records, "SigninLogs")
@@ -380,6 +420,7 @@ EVALUATORS: dict[str, Evaluator] = {
     "det-consent": _consent,
     "det-mfa-reset-register": _mfa_reset_register,
     "det-signin-after-reset": _signin_after_reset,
+    "det-sim-swap": _sim_swap,
     "det-password-spray": _password_spray,
     "det-mfa-fatigue": _mfa_fatigue,
     "det-mfa-fatigue-accept": _mfa_fatigue_accept,
