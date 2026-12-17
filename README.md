@@ -164,7 +164,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 750 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
+**Status:** all tests passing — 755 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
 
 ---
 

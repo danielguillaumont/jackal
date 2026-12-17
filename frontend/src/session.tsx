@@ -1,13 +1,19 @@
 // Session context: the signed-in user and the engagement currently being worked.
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { finishSso, isSsoCallback } from "./sso";
 import { api, type Commission, type Engagement, type User } from "./api/client";
 
 interface SessionState {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  adoptSession: (res: { user: User }) => void;
+  /** An SSO round trip that failed on return from the identity provider. */
+  authError: unknown;
+  /** Set after an SSO step-up re-login, until the view that asked for it clears it. */
+  steppedUp: boolean;
+  clearSteppedUp: () => void;
   logout: () => void;
   engagements: Engagement[];
   engagement: Engagement | null;
@@ -38,14 +44,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [engagementId, setEngagementId] = useState<number | null>(readStoredEngagement());
   const [commission, setCommission] = useState<Commission | null>(null);
+  const [authError, setAuthError] = useState<unknown>(null);
+  const [steppedUp, setSteppedUp] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    // The session cookie is HttpOnly, so ask the server whether we have one.
-    api
-      .me()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setReady(true));
+    // Returning from the identity provider: finish that sign-in first. Otherwise the session
+    // cookie is HttpOnly, so ask the server whether we have one.
+    const boot = async () => {
+      if (isSsoCallback()) {
+        try {
+          const cfg = await api.authConfig();
+          const done = cfg.sso ? await finishSso(cfg.sso) : null;
+          if (done) {
+            setUser(done.user);
+            setSteppedUp(done.stepUp);
+            navigate(done.returnTo, { replace: true });
+            return;
+          }
+        } catch (err) {
+          setAuthError(err);
+        }
+      }
+      try {
+        setUser(await api.me());
+      } catch {
+        setUser(null);
+      }
+    };
+    boot().finally(() => setReady(true));
   }, []);
 
   useEffect(() => {
@@ -82,11 +109,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   };
 
-  // Single sign-on finishes outside this provider (see sso.ts) and hands the session over.
-  const adoptSession = (res: { user: User }) => {
-    setUser(res.user);
-  };
-
   // Server-side logout: revokes every token for the user and clears the cookies.
   const logout = () => {
     api
@@ -109,7 +131,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     user,
     ready,
     login,
-    adoptSession,
+    authError,
+    steppedUp,
+    clearSteppedUp: () => setSteppedUp(false),
     logout,
     engagements,
     engagement,

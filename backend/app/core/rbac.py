@@ -76,15 +76,20 @@ def require_recent_auth(
     """Step-up authentication for destructive actions.
 
     The action is allowed only with a freshly issued access token. An older session token is
-    refused with 403 ``step_up_required``; the operator re-authenticates (POST /auth/login, the
-    one credential route) to mint a fresh token and retries. A stolen long-lived bearer token
+    refused with 403 ``step_up_required``; the operator re-authenticates (their password, or a
+    forced re-login at the IdP: `prompt=login`, `max_age=0`) to mint a fresh token and retries.
+    Freshness is the token's `auth_time`, not its issue time, so a silent IdP session refresh
+    does not count. A stolen long-lived bearer token
     therefore cannot, on its own, perform the hardest-to-undo actions (THREAT_MODEL: token theft).
     """
     assert presented is not None  # get_current_user already rejected a missing/invalid token
     window = timedelta(minutes=get_settings().step_up_window_minutes)
     try:
-        iat = int(decode_access_token(presented[0])["iat"])
-        issued = datetime.fromtimestamp(iat, UTC)
+        claims = decode_access_token(presented[0])
+        # When the person last actually authenticated (see create_access_token). Tokens minted
+        # before auth_time existed fall back to iat, which was a password sign-in.
+        authenticated = int(claims.get("auth_time", claims["iat"]))
+        issued = datetime.fromtimestamp(authenticated, UTC)
     except (jwt.PyJWTError, KeyError, ValueError, OSError, OverflowError):
         issued = datetime.now(UTC) - window - timedelta(seconds=1)
     if datetime.now(UTC) - issued > window:

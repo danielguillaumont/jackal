@@ -207,6 +207,8 @@ export interface User {
   email: string;
   display_name: string;
   role: Role;
+  /** False for SSO-only accounts, which step up at the identity provider. */
+  local_password?: boolean;
 }
 
 export interface Engagement {

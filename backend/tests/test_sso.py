@@ -564,3 +564,64 @@ def test_boot_flags_google_without_a_domain_and_secret_without_token_url() -> No
     assert "oidc_token_url_unset" in _codes(no_url)
     weak = _sso(env="prod", oidc_client_secret="short", oidc_token_url=ISSUER + "/token")
     assert _codes(weak)["oidc_client_secret_weak"] == "error"
+
+
+# --- step-up for SSO operators -----------------------------------------------------------------
+
+
+@pytest.fixture
+def sso_lead(session: Session) -> User:
+    u = User(
+        email="sso.lead@jackal.test",
+        display_name="SSO Lead",
+        hashed_password=SSO_ONLY_HASH,
+        role=Role.lead,
+    )
+    session.add(u)
+    session.commit()
+    session.refresh(u)
+    return u
+
+
+def _step_up_action(client: TestClient, token: str, target: User) -> Any:
+    return client.post(
+        f"/auth/users/{target.id}/account-state",
+        json={"active": False},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+@pytest.mark.parametrize(
+    ("auth_time", "allowed"),
+    [
+        ("now", True),
+        (None, False),  # IdP didn't say when it authenticated: a silent refresh can't step up
+        ("hour_ago", False),  # a fresh Jackal token over an old IdP login is not a re-auth
+        ("future", False),  # nonsense values are not trusted
+    ],
+)
+def test_sso_step_up_needs_a_recent_idp_authentication(
+    make_client, idp: Idp, sso_lead: User, operator: User, auth_time: str | None, allowed: bool
+) -> None:  # type: ignore[no-untyped-def]
+    client = make_client()
+    now = int(time.time())
+    value = {"now": now, "hour_ago": now - 3600, "future": now + 86_400, None: None}[auth_time]
+    n = _nonce()
+    token = idp.token(n, email=sso_lead.email, roles=["JackalLead"], auth_time=value)
+    session_token = _sign_in(client, token, n).json()["access_token"]
+    resp = _step_up_action(client, session_token, operator)
+    if allowed:
+        assert resp.status_code == 200, resp.text
+    else:
+        assert resp.status_code == 403 and _reason(resp) == "step_up_required"
+
+
+def test_me_tells_the_ui_how_to_step_up(
+    make_client, idp: Idp, sso_lead: User, operator: User
+) -> None:  # type: ignore[no-untyped-def]
+    client = make_client()
+    for user, roles, expected in ((sso_lead, ["JackalLead"], False), (operator, None, True)):
+        n = _nonce()
+        token = idp.token(n, email=user.email, roles=roles or ["JackalOperator"])
+        body = _sign_in(client, token, n).json()
+        assert body["user"]["local_password"] is expected

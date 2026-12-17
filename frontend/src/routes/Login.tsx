@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type AuthConfig } from "../api/client";
 import { Button, ErrorNote, Field, inputCls } from "../components/ui";
 import { useSession } from "../session";
-import { finishSso, startSso } from "../sso";
+import { startSso } from "../sso";
 
 const DEMO = [
   { label: "Lead", email: "lead@jackal.local" },
@@ -11,30 +11,20 @@ const DEMO = [
 ];
 
 export default function Login() {
-  const { login, adoptSession } = useSession();
+  const { login, authError } = useSession();
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [email, setEmail] = useState("lead@jackal.local");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<unknown>(null);
+  const [error, setError] = useState<unknown>(authError);
   const [busy, setBusy] = useState(false);
 
-  // Learn which sign-in methods this deployment offers, and finish an SSO round trip if the IdP
-  // just redirected back here with a code.
+  // Learn which sign-in methods this deployment offers.
   useEffect(() => {
     let cancelled = false;
     api
       .authConfig()
-      .then(async (cfg) => {
-        if (cancelled) return;
-        setConfig(cfg);
-        if (!cfg.sso) return;
-        setBusy(true);
-        try {
-          const done = await finishSso(cfg.sso);
-          if (done) adoptSession(done);
-        } finally {
-          if (!cancelled) setBusy(false);
-        }
+      .then((cfg) => {
+        if (!cancelled) setConfig(cfg);
       })
       .catch((err) => {
         if (!cancelled) setError(err);

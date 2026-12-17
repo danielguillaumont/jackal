@@ -64,7 +64,16 @@ def needs_rehash(hashed: str) -> bool:
     return _hasher.check_needs_rehash(hashed)
 
 
-def create_access_token(user_id: int, role: str, token_version: int = 0) -> str:
+def create_access_token(
+    user_id: int, role: str, token_version: int = 0, auth_time: int | None = None
+) -> str:
+    """Mint a session token.
+
+    `auth_time` is when the person last actually proved who they are, which is what step-up
+    checks. A password sign-in proves it now (the default). An SSO sign-in passes the IdP's
+    `auth_time`, which may be long ago: a silent IdP session refresh is not a re-authentication,
+    so it must not satisfy step-up. 0 means "unknown", which step-up treats as too old.
+    """
     settings = get_settings()
     now = datetime.now(UTC)
     claims: dict[str, Any] = {
@@ -74,6 +83,7 @@ def create_access_token(user_id: int, role: str, token_version: int = 0) -> str:
         "jti": uuid.uuid4().hex,  # unique token id, for future denylisting / correlation
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_ttl_minutes),
+        "auth_time": int(now.timestamp()) if auth_time is None else auth_time,
     }
     return jwt.encode(claims, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 

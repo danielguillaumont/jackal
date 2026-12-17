@@ -20,6 +20,8 @@ class UserRead(BaseModel):
     email: str
     display_name: str
     role: Role
+    # False for SSO-only accounts: they step up through the IdP, not a password prompt.
+    local_password: bool = True
 
 
 class TokenResponse(BaseModel):

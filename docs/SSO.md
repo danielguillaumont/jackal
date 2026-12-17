@@ -50,6 +50,22 @@ Then it maps the person to an operator:
 Engagement access is unchanged: SSO says who you are and your role; a lead still adds you to each
 engagement.
 
+## Step-up for SSO operators
+
+Revoking a commission or disabling an account needs a recent authentication (within
+`JACKAL_STEP_UP_WINDOW_MINUTES`). For a password account that means re-entering the password. For
+an SSO account, the sign-in page sends the operator back to the IdP with `prompt=login` and
+`max_age=0`, which makes the IdP ask for credentials (and MFA) again.
+
+Jackal does not take the IdP's word that this happened. Each Jackal session carries `auth_time`:
+when the person last actually authenticated. For SSO it is the ID token's `auth_time` claim, so:
+
+- a silent sign-in over an existing IdP session gets a fresh Jackal token but keeps the old
+  `auth_time`, and step-up stays refused;
+- an ID token without `auth_time`, or with one in the future, counts as "unknown" and can't step
+  up. OIDC requires the IdP to send `auth_time` when `max_age` is requested, so a real re-login
+  always carries it.
+
 ## Boot guard
 
 `JACKAL_ENV=prod` refuses to start when SSO is half-configured (no client id, no JWKS, an `http://`

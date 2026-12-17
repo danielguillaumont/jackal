@@ -1,10 +1,19 @@
 // Step 1 — Commission: the signed authorization, its scope, the kill switch, the gate, the audit log.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, ApiError, CHANNELS, type Channel, type Commission, type Target } from "../api/client";
+import {
+  api,
+  ApiError,
+  CHANNELS,
+  type AuthConfig,
+  type Channel,
+  type Commission,
+  type Target,
+} from "../api/client";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls, short } from "../components/ui";
 import { useSession } from "../session";
+import { startSso } from "../sso";
 
 function toLocalInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -20,8 +29,15 @@ function CommissionCard({
   targets: Target[];
   onChange: () => void;
 }) {
-  const { isLead, user, login } = useSession();
+  const { isLead, user, login, steppedUp, clearSteppedUp } = useSession();
   const [error, setError] = useState<unknown>(null);
+  // How this operator steps up: their password, or a forced re-login at the identity provider.
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
+  useEffect(() => {
+    api.authConfig().then(setAuthConfig).catch(() => undefined);
+  }, []);
+  const ssoStepUp =
+    authConfig?.sso != null && (!authConfig.local_login || user?.local_password === false);
   // When a destructive action needs step-up, we stash it here and show a password confirm.
   const [pending, setPending] = useState<(() => Promise<unknown>) | null>(null);
   const [pwd, setPwd] = useState("");
@@ -181,7 +197,37 @@ function CommissionCard({
           {c.kill_switch_engaged && (
             <span className="text-sm text-red-300">All operational actions are halted.</span>
           )}
-          {pending && (
+          {steppedUp && !pending && (
+            <span className="flex w-full items-center gap-2 text-sm text-brass-300">
+              You signed in again at your identity provider. Repeat the action to confirm it.
+              <Button type="button" variant="ghost" onClick={clearSteppedUp}>
+                Dismiss
+              </Button>
+            </span>
+          )}
+          {pending && ssoStepUp && authConfig?.sso && (
+            <span className="flex w-full flex-wrap items-center gap-2">
+              <span className="text-sm text-brass-300">
+                Step-up required: sign in again at your identity provider, then repeat the action.
+              </span>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (authConfig.sso)
+                    void startSso(authConfig.sso, {
+                      stepUp: true,
+                      returnTo: window.location.pathname,
+                    });
+                }}
+              >
+                Sign in again
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => setPending(null)}>
+                Cancel
+              </Button>
+            </span>
+          )}
+          {pending && !ssoStepUp && (
             <form onSubmit={confirmStepUp} className="flex w-full flex-wrap items-center gap-2">
               <span className="text-sm text-brass-300">
                 Step-up required — re-enter your password to confirm this sensitive action.

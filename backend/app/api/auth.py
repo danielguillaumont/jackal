@@ -68,17 +68,25 @@ class AccountStateResponse(BaseModel):
 
 def to_user_read(u: User) -> UserRead:
     assert u.id is not None
-    return UserRead(id=u.id, email=u.email, display_name=u.display_name, role=u.role)
+    return UserRead(
+        id=u.id,
+        email=u.email,
+        display_name=u.display_name,
+        role=u.role,
+        local_password=u.hashed_password != oidc.SSO_ONLY_HASH,
+    )
 
 
-def issue_session(user: User, request: Request, response: Response) -> TokenResponse:
+def issue_session(
+    user: User, request: Request, response: Response, auth_time: int | None = None
+) -> TokenResponse:
     """Mint a session for a signed-in user.
 
     API clients get the token in the body. The web UI asks for a cookie session
     (`X-Jackal-Session: cookie`): the token goes into an HttpOnly cookie, a CSRF token into a
     readable one, and the body carries no token at all, so page script never holds it."""
     assert user.id is not None
-    token = create_access_token(user.id, user.role.value, user.token_version)
+    token = create_access_token(user.id, user.role.value, user.token_version, auth_time)
     if wants_cookie(request):
         settings = get_settings()
         jti = str(decode_access_token(token)["jti"])
@@ -196,7 +204,7 @@ def _complete_sso(
         user = oidc.resolve_user(session, identity, settings)
     except oidc.OidcError as exc:
         raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
-    return issue_session(user, request, response)
+    return issue_session(user, request, response, auth_time=identity.auth_time)
 
 
 @router.get("/me", response_model=UserRead)

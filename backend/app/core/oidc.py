@@ -238,6 +238,8 @@ class VerifiedIdentity:
     username: str
     role: Role | None
     claims: dict[str, Any]
+    # When the IdP last actually authenticated the person (OIDC `auth_time`); 0 if unknown.
+    auth_time: int = 0
 
 
 def _issuers(settings: Settings) -> list[str]:
@@ -340,8 +342,17 @@ def verify_id_token(
     if not replay.claim(replay_key, until):
         raise OidcError("token_replayed")
 
+    auth_time = claims.get("auth_time")
+    trusted_auth_time = (
+        int(auth_time)
+        if isinstance(auth_time, int | float) and 0 < auth_time <= now + CLOCK_SKEW_SECONDS
+        else 0
+    )
     return VerifiedIdentity(
-        username=username.strip().lower(), role=_roles_from(claims, settings), claims=claims
+        username=username.strip().lower(),
+        role=_roles_from(claims, settings),
+        claims=claims,
+        auth_time=trusted_auth_time,
     )
 
 

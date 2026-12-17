@@ -17,6 +17,24 @@ interface Pending {
   nonce: string;
   verifier: string;
   redirect: string;
+  returnTo: string;
+  stepUp: boolean;
+}
+
+export interface SsoResult {
+  user: User;
+  returnTo: string;
+  stepUp: boolean;
+}
+
+/** True when this page load is the identity provider redirecting back with a code or error. */
+export function isSsoCallback(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return (
+    (params.has("code") || params.has("error")) &&
+    params.has("state") &&
+    sessionStorage.getItem(PENDING_KEY) !== null
+  );
 }
 
 function b64url(bytes: Uint8Array): string {
@@ -36,13 +54,20 @@ async function challenge(verifier: string): Promise<string> {
   return b64url(new Uint8Array(digest));
 }
 
-/** Send the browser to the IdP. */
-export async function startSso(sso: Sso): Promise<void> {
+/** Send the browser to the IdP. With `stepUp`, the IdP must make the person sign in again
+ *  (`prompt=login`, `max_age=0`): an existing IdP session is not enough for a sensitive action,
+ *  and Jackal checks the resulting `auth_time` itself. */
+export async function startSso(
+  sso: Sso,
+  opts: { stepUp?: boolean; returnTo?: string } = {},
+): Promise<void> {
   const pending: Pending = {
     state: random(),
     nonce: random(),
     verifier: random(48),
     redirect: `${window.location.origin}/`,
+    returnTo: opts.returnTo ?? "/",
+    stepUp: opts.stepUp ?? false,
   };
   sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   const url = new URL(sso.authorize_url);
@@ -56,13 +81,20 @@ export async function startSso(sso: Sso): Promise<void> {
     code_challenge: await challenge(pending.verifier),
     code_challenge_method: "S256",
     ...(sso.hosted_domain ? { hd: sso.hosted_domain } : {}),
+    ...(pending.stepUp ? { prompt: "login", max_age: "0" } : {}),
   }).toString();
   window.location.assign(url.toString());
 }
 
-/** On return from the IdP: check state, redeem the code, and return Jackal's session.
- *  Returns null when this page load is not an SSO callback. */
-export async function finishSso(sso: Sso): Promise<{ user: User } | null> {
+/** On return from the IdP: check state, redeem the code, and return Jackal's session and where
+ *  to go next. Returns null when this page load is not an SSO callback. */
+export async function finishSso(sso: Sso): Promise<SsoResult | null> {
+  const done = await redeem(sso);
+  if (!done) return null;
+  return { user: done.result.user, returnTo: done.pending.returnTo, stepUp: done.pending.stepUp };
+}
+
+async function redeem(sso: Sso): Promise<{ result: { user: User }; pending: Pending } | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
   const error = params.get("error");
@@ -76,7 +108,13 @@ export async function finishSso(sso: Sso): Promise<{ user: User } | null> {
   if (params.get("state") !== pending.state)
     throw new Error("Sign-in state mismatch; start again.");
   if (sso.exchange === "server") {
-    return api.ssoCodeSignIn(code ?? "", pending.verifier, pending.redirect, pending.nonce);
+    const result = await api.ssoCodeSignIn(
+      code ?? "",
+      pending.verifier,
+      pending.redirect,
+      pending.nonce,
+    );
+    return { result, pending };
   }
 
   const res = await fetch(sso.token_url, {
@@ -99,5 +137,5 @@ export async function finishSso(sso: Sso): Promise<{ user: User } | null> {
       `The identity provider did not issue an ID token (${body.error ?? res.status}).`,
     );
   }
-  return api.ssoSignIn(body.id_token, pending.nonce);
+  return { result: await api.ssoSignIn(body.id_token, pending.nonce), pending };
 }
