@@ -89,6 +89,9 @@ class Finding(BaseModel):
     detail: str
     evidence: list[str]
     techniques: list[str] = []
+    # Remediation status from the tracker, when the finding is tracked.
+    status: str | None = None
+    status_note: str | None = None
 
 
 class Remediation(BaseModel):

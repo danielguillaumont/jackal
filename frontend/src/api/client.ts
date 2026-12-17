@@ -1335,6 +1335,35 @@ export interface AuditSink {
   secret: string | null;
 }
 
+export type RemediationStatus = "open" | "in_progress" | "fixed" | "verified" | "risk_accepted";
+
+export interface RemediationItem {
+  id: number;
+  engagement_id: number;
+  finding: string;
+  severity: string;
+  status: RemediationStatus;
+  owner: string;
+  note: string;
+  still_raised: boolean;
+  first_raised_at: string;
+  last_seen_at: string;
+  verified_at: string | null;
+  verified_by: string;
+  accepted_reason: string;
+  accepted_until: string | null;
+  updated_at: string;
+}
+
+export interface RemediationTracker {
+  open: number;
+  in_progress: number;
+  fixed: number;
+  verified: number;
+  risk_accepted: number;
+  items: RemediationItem[];
+}
+
 /** Close-out state of an engagement: open, closed, due, on_hold or disposed. */
 export interface DisposalState {
   state: "open" | "closed" | "due" | "on_hold" | "disposed";
@@ -1395,6 +1424,21 @@ export const api = {
   disableAuditSink: (id: number) => request<AuditSink>(`/siem-sinks/${id}`, { method: "DELETE" }),
   deliverAuditSink: (id: number) =>
     post<{ sent: number; status: string; error: string | null }>(`/siem-sinks/${id}/deliver`),
+  remediation: (eid: number) => get<RemediationTracker>(`/engagements/${eid}/remediation`),
+  remediationSync: (eid: number) =>
+    post<{ transitions: { key: string; before: string; after: string; why: string }[] }>(
+      `/engagements/${eid}/remediation/sync`,
+    ),
+  updateRemediation: (
+    id: number,
+    body: Partial<{
+      status: RemediationStatus;
+      owner: string;
+      note: string;
+      accepted_reason: string;
+      accepted_until: string;
+    }>,
+  ) => request<RemediationItem>(`/remediation/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   closeEngagement: (eid: number) => post<Engagement>(`/engagements/${eid}/close`),
   disposal: (eid: number) => get<DisposalState>(`/engagements/${eid}/disposal`),
   placeLegalHold: (eid: number, reason: string) =>

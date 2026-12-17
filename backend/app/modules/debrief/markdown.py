@@ -141,6 +141,8 @@ def _technical(r: DebriefContent) -> str:
         L += ["No findings.", ""]
     for f in r.findings:
         L += [f"### {f.id} · {f.title} — {SEVERITY_LABEL[f.severity]}", "", f.detail, ""]
+        if f.status_note:
+            L += [f"**Remediation:** {f.status_note}", ""]
         L += [f"- {e}" for e in f.evidence]
         if f.techniques:
             L.append(f"- ATT&CK: {', '.join(f.techniques)}")

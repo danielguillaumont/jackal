@@ -181,3 +181,20 @@ test("a lead starts an audit stream; an unreachable SIEM shows as failing, not l
   await card.getByRole("button", { name: "Stop" }).click();
   await expect(card.getByText("stopped")).toBeVisible();
 });
+
+test("findings become tracked items the team can own; only evidence verifies them", async ({
+  page,
+}) => {
+  await signIn(page, "lead");
+  await page.getByRole("link", { name: /The Debrief/ }).click();
+  const card = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Remediation tracker" }),
+  });
+  await card.getByRole("button", { name: "Re-check now" }).click();
+  const tracker = card.getByTestId("remediation");
+  await expect(tracker).toBeVisible();
+  await expect(tracker.getByText(/\d+ open/)).toBeVisible();
+  await tracker.getByPlaceholder("owner").first().fill("SOC on call");
+  await tracker.getByRole("button", { name: "In progress" }).first().click();
+  await expect(tracker.getByText("owner SOC on call")).toBeVisible();
+});

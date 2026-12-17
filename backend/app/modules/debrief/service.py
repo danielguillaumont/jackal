@@ -12,7 +12,7 @@ from sqlmodel import Session, col, select
 from app.core import audit
 from app.models.debrief import DebriefReport
 from app.models.user import User
-from app.modules.debrief import builder, markdown, pdf
+from app.modules.debrief import builder, markdown, pdf, remediation
 from app.modules.debrief.schemas import (
     AUDIENCES,
     Audience,
@@ -66,7 +66,15 @@ def to_read(r: DebriefReport) -> DebriefRead:
 
 def generate(session: Session, actor: User, engagement_id: int, now: datetime) -> DebriefReport:
     """Compile the report, store an immutable snapshot, and record its digest in the audit chain."""
+    # Bring the remediation tracker up to date first, then show each finding's status.
+    remediation.sync(session, actor, engagement_id, now, trigger="debrief compile")
     content = builder.build(session, engagement_id, now, actor)
+    tracked = remediation.by_key(session, engagement_id)
+    for f in content.findings:
+        item = tracked.get(f.title)
+        if item is not None:
+            f.status = item.status
+            f.status_note = remediation.describe(item)
     md = markdown.render(content, "technical")
     digest = _sha(md)
     row = DebriefReport(

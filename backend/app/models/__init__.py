@@ -14,6 +14,7 @@ from app.models.ledger import LedgerEntry
 from app.models.membership import EngagementMembership
 from app.models.mirage import MirageRun
 from app.models.persona import Persona
+from app.models.remediation import RemediationItem
 from app.models.tabletop import TabletopSession
 from app.models.testfire import TestFireRun
 from app.models.user import User
@@ -34,6 +35,7 @@ __all__ = [
     "MirageRun",
     "Persona",
     "PretextTemplate",
+    "RemediationItem",
     "SimEvent",
     "Commission",
     "DebriefReport",

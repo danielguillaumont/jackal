@@ -5,7 +5,7 @@ audited where they change state) rather than passing the target authorization ga
 serves JSON transcripts only — there is no audio route and no media generation.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
@@ -190,6 +190,7 @@ async def test_fire(
     except testfire.TestFireError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     row = testfire.record_run(session, user, engagement_id, report, label=label)
+    _recheck_findings(session, user, engagement_id, row)
     return testfire.TestFireResponse(run=testfire.to_read(row), report=report)
 
 
@@ -211,6 +212,7 @@ def test_fire_sample(
     except testfire.TestFireError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     row = testfire.record_run(session, user, engagement_id, report, label=f"sample: {sample}")
+    _recheck_findings(session, user, engagement_id, row)
     return testfire.TestFireResponse(run=testfire.to_read(row), report=report)
 
 
@@ -408,3 +410,14 @@ def identity_detections(
     """Every identity detection (KQL, Entra risk names, validated Sigma) and what it fires on in
     the engagement's synthetic log store."""
     return killchain.identity_panel(session, engagement_id)
+
+
+def _recheck_findings(session: Session, user: User, engagement_id: int, row: Any) -> None:
+    """A new Test Fire is new evidence: let it verify (or reopen) tracked findings. Baseline runs
+    measure noise, not readiness, so they don't count."""
+    if getattr(row, "baseline", False):
+        return
+    from app.core.clock import utcnow
+    from app.modules.debrief import remediation
+
+    remediation.sync(session, user, engagement_id, utcnow(), trigger=f"Test Fire run #{row.id}")

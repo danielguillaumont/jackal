@@ -167,7 +167,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 837 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 8 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
+**Status:** all tests passing — 846 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 9 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
 
 ---
 
@@ -192,6 +192,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 - **Backend:** Python 3.12 · FastAPI · SQLModel · Alembic · SQLite for the demo, PostgreSQL for deployments (CI runs the suite on both)
 - **Frontend:** React · Vite · TypeScript · Tailwind
 - **Delivery:** Docker + docker-compose
+- **Remediation tracking:** every finding followed until evidence verifies the fix: the team owns and progresses it, only the client can accept a risk (with an expiry), and only a later Test Fire or debrief can mark it verified ([docs/REMEDIATION.md](docs/REMEDIATION.md))
 - **Close-out:** closing an engagement stops every operational action; a lead (or the daily job) then destroys the personal data it collected, crypto-shreds what the audit chain holds without editing it, and issues a sealed destruction certificate ([docs/CLOSE_OUT.md](docs/CLOSE_OUT.md))
 - **Audit streaming:** every entry of an engagement's audit chain delivered in order to the client's SIEM over a signed webhook (JSON or CEF), at-least-once with retries, verifiable link by link on the receiving side ([docs/AUDIT_STREAMING.md](docs/AUDIT_STREAMING.md))
 - **Operations:** request IDs on every response, JSON logs, Prometheus `/metrics`, and a readiness probe that checks the database and its migration level ([docs/OPERATIONS.md](docs/OPERATIONS.md))

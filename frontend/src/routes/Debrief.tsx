@@ -15,6 +15,7 @@ import AuditLog from "../components/AuditLog";
 import WinthropRoom from "../components/WinthropRoom";
 import { Badge, Button, Card, Empty, ErrorNote, fmtTime, short } from "../components/ui";
 import { useSession } from "../session";
+import RemediationTracker from "../components/RemediationTracker";
 
 const SEVERITY_TONE: Record<Severity, "bad" | "warn" | "neutral" | "good"> = {
   high: "bad",
@@ -436,6 +437,8 @@ export default function Debrief() {
           </p>
         </Card>
       )}
+
+      <RemediationTracker eid={engagement.id} refresh={tick} />
 
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <Card title="Reports">
