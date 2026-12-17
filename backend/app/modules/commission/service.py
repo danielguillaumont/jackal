@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 from sqlmodel import Session, col, select
 
-from app.core import audit
+from app.core import audit, shred
 from app.core.clock import utcnow
 from app.core.config import get_settings
 from app.core.security import hash_password, needs_rehash, verify_password
@@ -250,7 +250,13 @@ def add_target(session: Session, actor: User, engagement_id: int, data: TargetCr
         actor_id=actor.id,
         module=MODULE,
         action="target.added",
-        payload={"target_id": t.id, "name": t.name, "kind": t.kind.value},
+        # The name is personal data in an append-only record: encrypt it under the engagement key
+        # so disposal can destroy it without editing the chain.
+        payload={
+            "target_id": t.id,
+            "name": shred.protect(session, engagement_id, t.name),
+            "kind": t.kind.value,
+        },
     )
     session.commit()
     session.refresh(t)
@@ -429,6 +435,7 @@ def audit_log(
     session: Session, engagement_id: int, limit: int | None = None, offset: int = 0
 ) -> list[AuditEventRead]:
     get_engagement(session, engagement_id)
+    keys: dict[int, bytes | None] = {}
     return [
         AuditEventRead(
             id=ev.id or 0,
@@ -436,7 +443,7 @@ def audit_log(
             actor_id=ev.actor_id,
             module=ev.module,
             action=ev.action,
-            payload=ev.payload_json,
+            payload=shred.reveal(session, ev.payload_json, keys),
             payload_hash=ev.payload_hash,
             prev_hash=ev.prev_hash,
             hash=ev.hash,

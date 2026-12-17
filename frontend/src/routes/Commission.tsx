@@ -11,6 +11,7 @@ import {
   type Target,
 } from "../api/client";
 import ApiTokens from "../components/ApiTokens";
+import CloseOut from "../components/CloseOut";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls, short } from "../components/ui";
 import { useSession } from "../session";
@@ -479,7 +480,7 @@ function NewEngagement() {
 }
 
 export default function CommissionView() {
-  const { engagement, refreshCommission, canWrite } = useSession();
+  const { engagement, refreshCommission, canWrite, isLead } = useSession();
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [targets, setTargets] = useState<Target[]>([]);
   const [tick, setTick] = useState(0);
@@ -523,6 +524,7 @@ export default function CommissionView() {
         <Targets eid={engagement.id} targets={targets} onDone={changed} />
       </div>
       {canWrite && <ApiTokens eid={engagement.id} />}
+      <CloseOut engagement={engagement} isLead={isLead} onChange={changed} />
       {canWrite &&
         (showDraft ? (
           <DraftForm

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlmodel import Session
 
-from app.api.health import expected_schema_heads
+from app.api.health import ALEMBIC_DIR, expected_schema_heads
 from app.core.observability import (
     METRICS,
     JsonFormatter,
@@ -289,4 +289,5 @@ def test_not_ready_when_the_database_is_down(client: TestClient) -> None:
 def test_expected_heads_match_the_migration_scripts() -> None:
     heads = expected_schema_heads()
     assert len(heads) == 1
-    assert next(iter(heads)).startswith("0017")
+    newest = sorted(p.name for p in ALEMBIC_DIR.joinpath("versions").glob("0*.py"))[-1]
+    assert newest.startswith(next(iter(heads)))

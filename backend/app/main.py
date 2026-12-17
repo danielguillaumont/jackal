@@ -14,6 +14,7 @@ from app.api import (
     bianca,
     commissions,
     debrief,
+    disposal,
     drill,
     engagements,
     health,
@@ -47,6 +48,7 @@ ROUTERS = (
     assist,
     bianca,
     debrief,
+    disposal,
     tabletop,
 )
 
@@ -92,9 +94,22 @@ def create_app() -> FastAPI:
     app.state.oidc_replay = ReplayCache()
     app.state.oidc_token_post = http_post_form
     install_gate_handler(app)
+    _install_disposed_handler(app)
     for module in ROUTERS:
         app.include_router(module.router)
     return app
+
+
+def _install_disposed_handler(app: FastAPI) -> None:
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    from app.core.shred import KeyDestroyed
+
+    @app.exception_handler(KeyDestroyed)
+    async def _handle(_request: Request, _exc: KeyDestroyed) -> JSONResponse:
+        # Nothing about real people can be recorded once an engagement's key is destroyed.
+        return JSONResponse(status_code=409, content={"detail": "engagement_disposed"})
 
 
 app = create_app()

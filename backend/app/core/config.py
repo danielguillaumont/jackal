@@ -72,6 +72,10 @@ class Settings:
     dossier_retention_days: int = field(
         default_factory=lambda: int(_env("JACKAL_DOSSIER_RETENTION_DAYS", "30"))
     )
+    # Days after an engagement closes before its collected data is due for disposal.
+    dispose_after_days: int = field(
+        default_factory=lambda: int(_env("JACKAL_DISPOSE_AFTER_DAYS", "30"))
+    )
     # Login throttle: after `login_max_failures` failed sign-ins for one identity within
     # `login_window_seconds`, lock that identity out for `login_lockout_seconds`.
     login_max_failures: int = field(

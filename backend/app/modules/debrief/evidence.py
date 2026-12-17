@@ -121,6 +121,11 @@ def build_bundle(session: Session, actor: User, engagement_id: int) -> tuple[byt
         "verify_report.json": _dump(verify_report),
         "README.txt": README.encode("utf-8"),
     }
+    from app.modules.commission import disposal
+
+    cert = disposal.certificate(session, engagement_id)
+    if cert is not None:
+        files["disposal_certificate.json"] = _dump(cert)
 
     # The manifest seals the SHA-256 of every other file: one signature covers the whole bundle.
     manifest = seal.seal(

@@ -16,7 +16,7 @@ from datetime import datetime
 from fastapi import HTTPException, status
 from sqlmodel import Session, col, select
 
-from app.core import audit
+from app.core import audit, shred
 from app.core.clock import utcnow
 from app.core.config import get_settings
 from app.middleware.gate import GatePass, authorize
@@ -469,7 +469,10 @@ def advance(
         actor_id=actor.id,
         module=MODULE,
         action=f"sim.{req.event_type.value}",
-        payload={"campaign_id": campaign_id, "recipient_ref": req.recipient_ref},
+        payload={
+            "campaign_id": campaign_id,
+            "recipient_ref": shred.protect(session, c.engagement_id, req.recipient_ref),
+        },
     )
     session.commit()
     session.refresh(c)

@@ -1316,6 +1316,17 @@ export interface ApiToken {
   token?: string;
 }
 
+/** Close-out state of an engagement: open, closed, due, on_hold or disposed. */
+export interface DisposalState {
+  state: "open" | "closed" | "due" | "on_hold" | "disposed";
+  closed_at: string | null;
+  due_at: string | null;
+  legal_hold: boolean;
+  legal_hold_reason: string;
+  disposal_id: number | null;
+  certificate_sha256: string | null;
+}
+
 export interface TokenScope {
   name: string;
   description: string;
@@ -1359,6 +1370,16 @@ export const api = {
     engagement_id: number | null;
   }) => post<ApiToken>("/auth/tokens", body),
   revokeApiToken: (id: number) => request<ApiToken>(`/auth/tokens/${id}`, { method: "DELETE" }),
+  closeEngagement: (eid: number) => post<Engagement>(`/engagements/${eid}/close`),
+  disposal: (eid: number) => get<DisposalState>(`/engagements/${eid}/disposal`),
+  placeLegalHold: (eid: number, reason: string) =>
+    post<DisposalState>(`/engagements/${eid}/legal-hold`, { reason }),
+  releaseLegalHold: (eid: number) =>
+    request<DisposalState>(`/engagements/${eid}/legal-hold`, { method: "DELETE" }),
+  dispose: (eid: number, confirm_name: string, reason: string) =>
+    post<DisposalState>(`/engagements/${eid}/dispose`, { confirm_name, reason }),
+  downloadDisposalCertificate: (eid: number) =>
+    download(`/engagements/${eid}/disposal/certificate`, `jackal-disposal-certificate-${eid}.json`),
   ssoSignIn: (id_token: string, nonce: string) => signIn("/auth/oidc", { id_token, nonce }),
   ssoCodeSignIn: (code: string, code_verifier: string, redirect_uri: string, nonce: string) =>
     signIn("/auth/oidc/code", {

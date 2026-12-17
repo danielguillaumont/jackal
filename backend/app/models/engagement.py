@@ -14,6 +14,9 @@ class Engagement(SQLModel, table=True):
     status: EngagementStatus = Field(default=EngagementStatus.active)
     created_at: datetime = Field(default_factory=utcnow)
     closed_at: datetime | None = None
+    # Legal hold: a lead can stop scheduled disposal while a dispute or investigation runs.
+    legal_hold: bool = False
+    legal_hold_reason: str = ""
 
 
 class Commission(SQLModel, table=True):

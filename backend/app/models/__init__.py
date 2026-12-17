@@ -5,6 +5,7 @@ from app.models.audit import AuditCheckpoint, AuditEvent
 from app.models.campaign import Campaign, PretextTemplate, SimEvent
 from app.models.debrief import DebriefReport
 from app.models.detection import DetectionArtifact, TrainerAttempt
+from app.models.disposal import Disposal, EngagementKey
 from app.models.dossier import DossierItem
 from app.models.engagement import Commission, Engagement, Target
 from app.models.killchain import ChainRun, Drill, SyntheticLogEvent
@@ -23,7 +24,9 @@ __all__ = [
     "Campaign",
     "ChainRun",
     "Drill",
+    "Disposal",
     "DossierItem",
+    "EngagementKey",
     "EngagementMembership",
     "LedgerEntry",
     "MirageRun",
