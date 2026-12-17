@@ -12,6 +12,8 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 - **Hosting-ASN watchlist.** `det-hosting-asn`'s KQL has a `<hosting_asns>` placeholder; the evaluator reads
   `JACKAL_HOSTING_ASNS` (default `65001`, the fixtures' documentation-range stand-in).
 - **T1539** is listed in the addendum but no chain stage uses it, so it has no heatmap cell yet.
+- **Real logs go through The Test Fire, not the log store.** The kill-chain log store stays synthetic; a
+  client's exported Entra logs are evaluated in memory by The Test Fire and never stored.
 - **Synthetic events name fixed fictional users.** Events are replayed verbatim from the fixture; the
   commissioned target is recorded on the run. Per-target templating would need fixture changes.
 
@@ -27,5 +29,6 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 - **Signing keys.** The commission HMAC key and JWT secret come from env vars; production would use a KMS/HSM
   and an asymmetric signature so the client can verify without the server secret.
 - **Real message delivery.** Norman records simulation stages; it does not send email/SMS or place calls.
+  Deliver through GoPhish and import the results with The Courier (`/norman/campaigns/{id}/courier/import`).
 - **Roadmap:** a real local-LLM (Ollama) adapter for the assist and the
   Mirage harness (opt-in, authorized-target only — stubs exist); more probe transforms (token smuggling); a real Nmap adapter (stub exists, env-gated, never a broader network-pentest capability).

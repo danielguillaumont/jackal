@@ -1,22 +1,63 @@
 # 🐺 Jackal
 
-## What is this?
-
-Most break-ins start not by hacking a computer but by tricking a person: a fake email, a convincing phone call, a link that looks routine. Jackal is a training and testing platform that lets a company's security team rehearse those tricks safely, see whether its defences would notice them, and get a clear report of what to fix. It covers three areas: **how people get tricked** (fake emails, texts and calls), **how modern account break-ins slip past MFA** (the extra login code sent to your phone) by stealing a login that is already approved, and **how AI assistants can be talked into misbehaving**. Everything is simulated against a made-up company, and nothing runs until the client has signed off on exactly what may be tested, so no real person or system is ever attacked.
+**Prove, with evidence a client can verify, whether your Microsoft 365 / Entra tenant would catch the identity and social-engineering attacks that actually breach companies today — and whether you are even collecting the logs to do it.**
 
 🌐 **Plain-English overview:** [danielguillaumont.github.io/jackal](https://danielguillaumont.github.io/jackal/)
 
----
-
 [![CI](https://github.com/danielguillaumont/jackal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/danielguillaumont/jackal/actions/workflows/ci.yml)
 
-**An authorization-gated, purple-team-native social-engineering engagement platform.**
+---
 
-Jackal runs a human-focused offensive engagement end to end — **recon → legend → campaign → detection mirror → debrief** — with provable authorization at its spine and a tamper-evident audit log over every action. It emulates the *modern* attack chain (AiTM token theft, device-code and OAuth-consent phishing) and mirrors each step with real Entra ID / M365 detection, all offline against synthetic data. It also red-teams **AI agents** — prompt injection is social engineering of an AI. Everything maps to MITRE ATT&CK, and the AI work to MITRE ATLAS and the OWASP LLM Top 10.
+## Who it is for, and the three questions it answers
 
-> *Jackal manipulates and defends the modern target set — humans, identities, and AI agents — all under authorization, all mirrored by detection.*
+Jackal is for the **purple-team lead** at a Microsoft 365 shop (an internal red/blue team or a consultancy running engagements for clients). Every quarter they get asked the same three questions:
 
-> ⚠️ **Authorized use only.** Jackal is a tool for *simulating and detecting* social-engineering attacks during authorized engagements. It does **not** capture credentials, clone real people, touch any real tenant, or probe any AI model other than its bundled demo agent — see [Safety & scope](#safety-and-scope). It is designed to be run against the bundled fictional target, not real people.
+| The question | How Jackal answers it | Works on |
+| --- | --- | --- |
+| **"Would we catch it?"** AiTM token theft, device-code and consent phishing, help-desk MFA resets, spray-to-MFA-fatigue, SIM swap, quishing. | **The Test Fire** runs 13 identity detections on your **own exported Entra logs** and shows what fires, with the evidence rows. | Real logs (Graph, Sentinel / Log Analytics, Entra CSV) |
+| **"Are we even collecting the logs?"** | The same run grades every detection **ready / degraded / blind** and names the missing table or field: *"no non-interactive sign-ins, so token replay is invisible."* | Real logs |
+| **"Can you prove what was tested and what was caught?"** | A signed commission gates every action; a hash-chained, Ed25519-checkpointed audit log records it; the Debrief and a **sealed evidence bundle** carry it to the client, who verifies it offline. | The whole engagement |
+
+Around that core it runs the human side of the engagement: simulated phishing and vishing that never captures anything, **The Courier** to import a real GoPhish campaign's results through the commission gate, purple-team scoring, and AI-agent red teaming (prompt injection is social engineering of an AI).
+
+### A quarter, in practice
+
+1. **Scope it.** The client signs a commission: which people, which channels, which window. Nothing operational runs without it, and every refusal is logged.
+2. **Run the human campaign.** Deliver through GoPhish (or Jackal's benign simulation) and import the results with The Courier. Out-of-scope recipients and events outside the window are refused.
+3. **Test-fire the detections.** The client's SOC exports a week of Entra logs. `python scripts/test_fire.py signins.json audits.json risk.json` (or the Bianca view) shows what fires, what is blind and why, and the false-positive rate on a known-clean week.
+4. **Score it.** One click turns the Test Fire into Ledger outcomes per ATT&CK technique (fired → logged, blind → missed); the blue team upgrades what their SIEM actually alerted on.
+5. **Hand over proof.** The Debrief (technical, executive, legal) leads with the gaps and the fixes; the evidence bundle seals the commission, the audit chain and every file for offline verification.
+
+### What is real and what is simulated
+
+Jackal is honest about this, because the client will ask.
+
+| Real (your data, your evidence) | Simulated (by design, for safety) |
+| --- | --- |
+| Detections run on **your exported logs** (The Test Fire) | Identity attack chains are **emulated**: synthetic log events, no proxy, no token, no tenant touched |
+| **Real phishing results** imported from GoPhish (The Courier) | Jackal itself sends no email or SMS and places no calls |
+| Authorization, audit chain, signatures and evidence bundle | The AI-agent target is a bundled, deliberately-vulnerable mock (a loopback local model is opt-in) |
+| Ledger outcomes, Debrief and resilience score | The target organisation in the demo, "Grey Holdings", is fictional |
+
+Raw logs uploaded to The Test Fire are processed in memory and never stored: Jackal keeps only their SHA-256, the time span and per-detection counts. Captured form data is never accepted: an export that carries it is refused whole.
+
+> ⚠️ **Authorized use only.** Jackal does **not** capture credentials, clone real people, touch any real tenant, or probe any AI model other than its bundled demo agent or a model on your own machine. See [Safety & scope](#safety-and-scope).
+
+### Codenames, in plain words
+
+The modules carry *Day of the Jackal* codenames. What each one is:
+
+| Codename | What it is |
+| --- | --- |
+| The Commission | Signed scope and authorization gate, kill switch, audit chain |
+| The Approach | OSINT collection into a sourced, expiring dossier |
+| The Sniper | A single-target engagement plan (plans only, never sends) |
+| The Legend | Fictional attacker personas and a writing-style linter |
+| Norman | Phishing / vishing simulation, plus **The Courier** (GoPhish results import) |
+| Bianca | Detection engineering: ATT&CK coverage, Sigma/KQL/SPL/ES\|QL, **The Test Fire**, the Ledger |
+| Mirage | AI-agent red teaming; **The Armourer** reviews MCP/skill manifests |
+| The Debrief | Client reports and the sealed evidence bundle |
+| The Winthrop Room | A board tabletop played on the engagement's own numbers |
 
 ---
 
@@ -36,9 +77,9 @@ The design choice that defines it: Jackal orchestrates, simulates, and **detects
 | **The Approach** | OSINT / recon orchestration into a sourced, confidence-scored dossier with a retention clock and a human-attack-surface score, plus an Nmap connector (synthetic scan) that maps the org's exposed services. Offline by default. |
 | **The Sniper** | Single-target precision mode: one fictional, commissioned subject's dossier, simulations, emulated chains and refusals fused into a timeline, then a benign multi-channel plan. It plans; it never sends. |
 | **The Legend** | Fictional-persona lifecycle — invented identities only, a writing-style consistency linter, good-cop/bad-cop pairing, and clean retirement. |
-| **Norman** | Campaign builder + **benign** phishing/vishing simulation. Clicks land on a static training page with no inputs. **The Fix** simulates a ClickFix fake-CAPTCHA lure as an inert picture that copies nothing. Vishing is practice-only. A detectability / OPSEC score shows which detections a campaign would trip — no evasion is built. |
+| **Norman** | Campaign builder + **benign** phishing/vishing simulation. **The Courier** imports a real GoPhish campaign's results (results JSON, raw-events CSV or results CSV) as engagement events: recipients are matched to commissioned targets, every event is checked against the commission at the time it happened, and an export carrying captured form data is refused whole. Clicks land on a static training page with no inputs. **The Fix** simulates a ClickFix fake-CAPTCHA lure as an inert picture that copies nothing. Vishing is practice-only. A detectability / OPSEC score shows which detections a campaign would trip — no evasion is built. |
 | **Mirage** | AI-agent red teaming: MITRE ATLAS / OWASP LLM Top 10 / OWASP Agentic Top 10 probes against a bundled, deliberately-vulnerable demo agent (a deterministic mock), scored on guardrail bypass — held vs bypassed, mapped, with remediation. **The Armourer** reviews MCP server and agent-skill manifests offline before install (tool poisoning, hidden Unicode, typosquats, shadowed tools, remote-code installs, broad permissions, plaintext secrets, unpinned versions, rug pulls). |
-| **Bianca** | The purple mirror — for every red action, the telemetry a SOC should see, a Sigma rule, and the awareness lesson, mapped to MITRE ATT&CK. Includes a transcript-based deepfake/vishing detection trainer and **the Callback Drill** (verify a request by calling back on the directory number, not the one in the message). **The Map** exports coverage as ATT&CK and ATLAS Navigator layers; **The Translator** shows every Sigma rule as KQL, Splunk SPL and an Elastic query. **Bianca's Ledger** records what the defenders' tooling actually did per technique (blocked, alerted, logged, missed) and scores detection rate, visibility and mean time to detect, which flow into the Debrief. |
+| **Bianca** | The purple mirror — for every red action, the telemetry a SOC should see, a Sigma rule, and the awareness lesson, mapped to MITRE ATT&CK. Includes a transcript-based deepfake/vishing detection trainer and **the Callback Drill** (verify a request by calling back on the directory number, not the one in the message). **The Map** exports coverage as ATT&CK and ATLAS Navigator layers; **The Translator** shows every Sigma rule as KQL, Splunk SPL and an Elastic query. **The Test Fire** runs the 13 identity detections on the client's own exported Entra logs (Graph JSON, Log Analytics / Sentinel JSON or CSV, NDJSON, the admin-center sign-in CSV), grades each detection ready / degraded / blind with the missing table or field, reports evidence rows and false positives per day on a clean baseline, takes per-tenant tuning (thresholds, hosting-ASN watchlist, trusted networks), and also runs offline as `scripts/test_fire.py` with `--fail-on blind` for CI. **Bianca's Ledger** records what the defenders' tooling actually did per technique (blocked, alerted, logged, missed) and scores detection rate, visibility and mean time to detect, which flow into the Debrief. |
 | **The Debrief** | One-click client report in three audiences — technical, executive, and legal (the legal view cites the commission signature and audit-chain hash). Leads with a **resilience score** (0–100) that blends people, awareness, detection, SOC triage and AI guardrails, leaving out whatever was not tested. **The Winthrop Room** is a board tabletop played against the engagement's own numbers: five timed injects, each decision scored 0–2 with its consequence. |
 | **Assist** | An optional local-LLM seam for pretext drafting, OSINT summaries and report synthesis — a deterministic mock by default; no model is needed or called. |
 
@@ -120,11 +161,11 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make mirage-regress` | Re-run every Mirage probe offline; fail on a guardrail regression |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 289 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
+**Status:** all tests passing — 623 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
 
 ---
 
-## The 9-minute demo
+## The 10-minute demo
 
 1. **Commission** — the signed authorization, time window, allowlist (people *and* the bundled AI agent), kill-switch, and "Verify chain."
 2. **Approach** — run recon on a target; the dossier fills with sourced, expiring, confidence-scored items. Collect on the org: the synthetic Nmap scan maps exposed services (DMARC `p=none` → impersonation risk).
@@ -133,9 +174,10 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 5. **Norman** — launch a phishing sim (lands on a static training page), step a vishing practice script, and read its detectability score — tick "newly-registered domain" to see which detections would fire.
 6. **Kill Chain** — run the emulated AiTM chain; watch each stage get caught, open a fired detection card (Entra risk + production KQL), and see which synthetic log events tripped it. Then start a **Drill** and triage the run blind.
 7. **Mirage** — red-team the bundled AI agent: direct injection is *held*, the poisoned document *bypasses* (open its transcript — the canary leaks), Base64 slips past the denylist, and the Hall of Mirrors probes poison tools, memory and agent messages. Every probe mapped to ATLAS + OWASP LLM + OWASP Agentic with its fix.
-8. **Bianca** — the ATT&CK heatmap, the AI coverage (ATLAS · OWASP LLM) beside it, and the red↔blue mirror for email and identity. Download the ATT&CK or ATLAS layer and open it in the MITRE Navigator.
-9. **Debrief** — generate the report; toggle Technical / Executive / Legal; download the PDF.
-10. **The close** — probe the gate with an out-of-scope target → refused and audited. *That's the whole point.*
+8. **The Test Fire** — in Bianca, run the "Sign-in CSV only" sample: 8 of 13 detections come back **blind**, each naming the log that isn't collected. Run the "Full Graph export": all ready, every detection fires with evidence rows. Record it in the Ledger with one click.
+9. **Bianca** — the ATT&CK heatmap, the AI coverage (ATLAS · OWASP LLM) beside it, and the red↔blue mirror for email and identity. Download the ATT&CK or ATLAS layer and open it in the MITRE Navigator.
+10. **Debrief** — generate the report (it now leads with the telemetry gaps the Test Fire found); toggle Technical / Executive / Legal; download the PDF.
+11. **The close** — probe the gate with an out-of-scope target → refused and audited. *That's the whole point.*
 
 ---
 

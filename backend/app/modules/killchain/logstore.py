@@ -1,7 +1,9 @@
 """The synthetic Entra ID / M365 events (`fixtures/synthetic_signin_events.json`).
 
 These are fictional, Mordor-style records (greyholdings.example users, RFC 5737 documentation
-IPs, placeholder ASNs). Jackal never reads a real tenant: this file is the only source of "logs".
+IPs, placeholder ASNs). Jackal never reads a real tenant: this file is the only source of the
+emulated chains' "logs". (A client's own exported logs are evaluated by The Test Fire, in memory,
+and never enter this store.)
 Fixture metadata (`_label`, `_detection_id`) is kept beside each event for tests and display, and
 stripped from the event body the detections evaluate.
 """
