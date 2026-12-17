@@ -34,7 +34,12 @@ def backend_info(
         note=(
             "Deterministic mock: drafts are composed from your inputs; no model is called."
             if backend.name == "mock"
-            else "Local-model backend (opt-in)."
+            else (
+                f"Local model '{backend.model}' on this machine (opt-in); every draft is "
+                "held to the benign, no-capture and grounding checks."
+                if backend.model_called
+                else "Local-model backend selected but not configured; drafts are refused."
+            )
         ),
     )
 

@@ -205,7 +205,7 @@ def test_benign_guard_refuses_secret_requests() -> None:
     assert backends.assert_benign("Please review the onboarding summary.")
 
 
-def test_ollama_backend_is_an_unimplemented_opt_in_stub(
+def test_ollama_backend_without_a_model_address_refuses_cleanly(
     client: TestClient, users: Users, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("JACKAL_ASSIST_BACKEND", "ollama")
@@ -215,7 +215,7 @@ def test_ollama_backend_is_an_unimplemented_opt_in_stub(
         json={"task": "osint_summary"},
         headers=users.headers("operator"),
     )
-    assert r.status_code == 503 and "roadmap" in r.json()["detail"]
+    assert r.status_code == 503 and "JACKAL_ASSIST_LOCAL_MODEL_URL" in r.json()["detail"]
 
 
 # --- the fiction gate inspects the whole record, not only contact-keyed fields --------

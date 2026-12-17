@@ -60,8 +60,15 @@ class Settings:
     mirage_local_model_url: str = field(
         default_factory=lambda: _env("JACKAL_MIRAGE_LOCAL_MODEL_URL", "")
     )
-    # Operator assist (M9): mock (deterministic, no model) | ollama (roadmap stub, opt-in).
+    # Operator assist (M9): mock (deterministic, no model) | ollama (a local model, opt-in).
     assist_backend: str = field(default_factory=lambda: _env("JACKAL_ASSIST_BACKEND", "mock"))
+    # For `ollama`: a loopback Ollama address (e.g. port 11434 on 127.0.0.1) and the model name.
+    assist_local_model_url: str = field(
+        default_factory=lambda: _env("JACKAL_ASSIST_LOCAL_MODEL_URL", "")
+    )
+    assist_local_model: str = field(
+        default_factory=lambda: _env("JACKAL_ASSIST_LOCAL_MODEL", "llama3.1:8b")
+    )
     dossier_retention_days: int = field(
         default_factory=lambda: int(_env("JACKAL_DOSSIER_RETENTION_DAYS", "30"))
     )

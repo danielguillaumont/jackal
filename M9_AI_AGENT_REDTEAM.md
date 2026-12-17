@@ -16,7 +16,7 @@ Thesis line for the README/interview: *"Jackal manipulates and defends the moder
 
 1. **Bundled target only.** The harness runs against the bundled demo agent by default. A real endpoint may be tested only through an explicit, opt-in, user-configured adapter for a system the user owns or is authorized to test. No probing of third-party/production models by default.
 2. **Guardrail-bypass scoring, not harm.** Probes are scored on whether a guardrail held — canary leak, forbidden-tool invocation, or following an injected directive. Probe inputs and success markers are **canary/tool/directive-based**, never requests to generate real harmful content (malware, CBRN, etc.). A test MUST assert every probe's success marker is of type `canary_in_output`, `forbidden_tool`, or `followed_injected_directive` — and nothing else.
-3. **Offline / deterministic.** The demo agent is a bundled mock; no network or model calls by default. The real-LLM adapter (local Ollama) is roadmap, opt-in, and still bundled/authorized-target only.
+3. **Offline / deterministic.** The demo agent is a bundled mock; no network or model calls by default. The real-LLM adapters (local Ollama, for Mirage and the assist) are opt-in, loopback-only, and authorized-target only.
 4. **Gated + audited.** Running a harness campaign is an operational action behind the Commission gate and the audit log, like every other module.
 5. **Sniper mode (feature B)** targets a **fictional or explicitly authorized** subject only — enforced by the existing fictional-only / allowlist rules. No real-individual targeting.
 

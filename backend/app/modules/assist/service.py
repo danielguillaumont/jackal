@@ -10,6 +10,7 @@ is always the static training page) and every draft passes `assert_benign`.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import HTTPException
@@ -23,6 +24,7 @@ from app.models.user import User
 from app.modules.approach import service as approach
 from app.modules.assist.backends import (
     AssistBackend,
+    AssistModelUnavailable,
     AssistNotConfiguredError,
     AssistOutputRefused,
     AssistRequest,
@@ -39,6 +41,7 @@ from app.modules.norman import training
 
 MODULE = "assist"
 ACTION = "assist.draft"
+REFUSED = "assist.refused"
 LABEL = "Simulation copy for the authorized engagement only. Not for real-world use."
 TRAINING_LINK = "[training link: static awareness page]"
 
@@ -106,16 +109,28 @@ def _values(target_name: str, org: str, facts: list[Fact]) -> dict[str, str]:
     }
 
 
-def _run(backend: AssistBackend, req: AssistRequest) -> str:
+def _run(backend: AssistBackend, req: AssistRequest, record_refusal: Callable[[str], None]) -> str:
+    """Draft, then hold the draft to the safety checks. A refused draft is audited (the reason,
+    never the text) before the 422, so a model that keeps producing unsafe copy leaves a trail."""
     try:
         text = assert_benign(backend.draft(req))
+        if req.task == "pretext_draft":
+            try:
+                training.assert_no_capture(text)
+            except training.CredentialCaptureError as exc:
+                raise AssistOutputRefused(f"draft refused: {exc}") from exc
     except AssistNotConfiguredError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except AssistModelUnavailable as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except AssistOutputRefused as exc:
+        record_refusal(str(exc))
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if req.task == "pretext_draft":
-        training.assert_no_capture(text)
     return text
+
+
+def _refusal_payload(backend: AssistBackend, task: str, reason: str) -> dict[str, object]:
+    return {"task": task, "backend": backend.name, "model": backend.model, "reason": reason}
 
 
 def build_target_request(
@@ -148,7 +163,17 @@ def draft_for_target(
     session: Session, gate: GatePass, backend: AssistBackend, task: Task, channel: Channel
 ) -> AssistDraft:
     req, sources = build_target_request(session, gate, task, channel)
-    text = _run(backend, req)
+
+    def refused(reason: str) -> None:
+        gate.audit(
+            session,
+            module=MODULE,
+            action=REFUSED,
+            payload=_refusal_payload(backend, task, reason),
+        )
+        session.commit()
+
+    text = _run(backend, req, refused)
     sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
     ev = gate.audit(
         session,
@@ -157,6 +182,7 @@ def draft_for_target(
         payload={
             "task": task,
             "backend": backend.name,
+            "model": backend.model,
             "model_called": backend.model_called,
             "draft_sha256": sha,
         },
@@ -215,7 +241,19 @@ def report_synthesis(
     req = AssistRequest(
         "report_synthesis", e.name, e.client_name, lines=report_lines(session, engagement_id)
     )
-    text = _run(backend, req)
+
+    def refused(reason: str) -> None:
+        audit.record(
+            session,
+            engagement_id=engagement_id,
+            actor_id=actor.id,
+            module=MODULE,
+            action=REFUSED,
+            payload=_refusal_payload(backend, "report_synthesis", reason),
+        )
+        session.commit()
+
+    text = _run(backend, req, refused)
     sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
     ev = audit.record(
         session,
@@ -226,6 +264,7 @@ def report_synthesis(
         payload={
             "task": "report_synthesis",
             "backend": backend.name,
+            "model": backend.model,
             "model_called": backend.model_called,
             "draft_sha256": sha,
         },

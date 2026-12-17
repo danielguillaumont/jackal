@@ -2,8 +2,9 @@
 
 `MockAssist`, the default, is deterministic. It composes its drafts from the inputs it is given
 (dossier facts, a benign built-in pretext template, engagement metrics) and calls no model. The
-local-model backend (`ollama`) is roadmap and opt-in: the stub below names the seam and raises until
-someone deliberately implements it against a local model they run. There is no hosted-model backend.
+local-model backend (`ollama`, local_model.py) is opt-in: a model the operator runs on their own
+machine, reached over loopback only, with its output held to grounding checks. There is no
+hosted-model backend.
 
 Whatever the backend, every draft passes `assert_benign` before it leaves the module. A draft that
 asks the reader for a secret is refused rather than returned.
@@ -32,6 +33,10 @@ class AssistOutputRefused(ValueError):
 
 class AssistNotConfiguredError(RuntimeError):
     pass
+
+
+class AssistModelUnavailable(RuntimeError):
+    """The configured local model could not be reached or gave an unusable reply."""
 
 
 def assert_benign(text: str) -> str:
@@ -65,6 +70,7 @@ class AssistRequest:
 class AssistBackend(Protocol):
     name: str
     model_called: bool
+    model: str
 
     def draft(self, req: AssistRequest) -> str: ...
 
@@ -74,6 +80,7 @@ class MockAssist:
 
     name = "mock"
     model_called = False
+    model = ""
 
     def draft(self, req: AssistRequest) -> str:
         if req.task == "osint_summary":
@@ -105,23 +112,36 @@ class MockAssist:
         return "\n".join([head, *[f"- {line}" for line in req.lines]])
 
 
-class OllamaAssistStub:
-    """Roadmap: an opt-in local model (Ollama) the operator runs. Not implemented; never default."""
+class UnconfiguredLocalAssist:
+    """`ollama` was chosen but no local model address was given: refuse clearly, call nothing."""
 
     name = "ollama"
     model_called = False
+    model = ""
+
+    def __init__(self, reason: str = "") -> None:
+        self.reason = reason or (
+            "The local-model assist is opt-in: set JACKAL_ASSIST_LOCAL_MODEL_URL to a loopback "
+            "Ollama address. The default mock needs no model."
+        )
 
     def draft(self, req: AssistRequest) -> str:
-        raise AssistNotConfiguredError(
-            "The local-LLM (Ollama) assist is roadmap and opt-in. The default mock needs no model."
-        )
+        raise AssistNotConfiguredError(self.reason)
 
 
 def get_assist_backend() -> AssistBackend:
-    """FastAPI dependency. `JACKAL_ASSIST_BACKEND`: `mock` (default) or `ollama` (stub)."""
-    choice = get_settings().assist_backend.lower()
+    """FastAPI dependency. `JACKAL_ASSIST_BACKEND`: `mock` (default) or `ollama` (local model)."""
+    settings = get_settings()
+    choice = settings.assist_backend.lower()
     if choice == "mock":
         return MockAssist()
     if choice == "ollama":
-        return OllamaAssistStub()
+        if not settings.assist_local_model_url.strip():
+            return UnconfiguredLocalAssist()
+        from app.modules.assist.local_model import OllamaAssist
+
+        try:
+            return OllamaAssist(settings.assist_local_model_url, settings.assist_local_model)
+        except ValueError as exc:  # not a loopback address: refused before any connection
+            return UnconfiguredLocalAssist(f"JACKAL_ASSIST_LOCAL_MODEL_URL refused: {exc}")
     raise ValueError(f"unknown JACKAL_ASSIST_BACKEND '{choice}'")
