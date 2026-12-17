@@ -25,7 +25,7 @@ export default defineConfig({
       command:
         `rm -f ${DB} && cd ../backend && ${PYTHON} -m alembic upgrade head && ` +
         `${PYTHON} ../scripts/seed.py && ${PYTHON} -m uvicorn app.main:app --port ${API_PORT}`,
-      url: `http://127.0.0.1:${API_PORT}/health`,
+      url: `http://127.0.0.1:${API_PORT}/health/ready`,
       env: { JACKAL_DATABASE_URL: `sqlite:///${DB}` },
       reuseExistingServer: false,
       timeout: 120_000,

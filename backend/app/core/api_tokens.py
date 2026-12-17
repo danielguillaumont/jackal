@@ -28,6 +28,7 @@ from fastapi import HTTPException, Request, status
 from sqlmodel import Session, select
 
 from app.core.clock import utcnow
+from app.core.observability import auth_failure
 from app.models.api_token import ApiToken
 from app.models.enums import Role
 from app.models.user import User
@@ -121,6 +122,7 @@ def mint(
 
 
 def _refuse(reason: str, code: int = status.HTTP_401_UNAUTHORIZED) -> HTTPException:
+    auth_failure(f"api_token_{reason}")
     headers = {"WWW-Authenticate": "Bearer"} if code == status.HTTP_401_UNAUTHORIZED else None
     return HTTPException(status_code=code, detail={"reason": reason}, headers=headers)
 

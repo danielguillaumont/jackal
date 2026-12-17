@@ -5,6 +5,7 @@ from sqlmodel import Session
 from app.core import oidc
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.observability import auth_failure
 from app.core.ratelimit import LoginThrottle
 from app.core.rbac import get_current_user, lead_only, require_recent_auth
 from app.core.security import create_access_token, decode_access_token
@@ -117,6 +118,7 @@ def login(
     key = body.email.strip().lower()
     retry = throttle.retry_after(key)
     if retry:
+        auth_failure("login_throttled")
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={"reason": "too_many_attempts", "retry_after_seconds": retry},
@@ -125,6 +127,7 @@ def login(
     user = service.authenticate(session, body.email, body.password)
     if user is None or user.id is None:
         throttle.record_failure(key)
+        auth_failure("invalid_credentials")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid_credentials")
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="account_disabled")
@@ -185,6 +188,7 @@ def sso_code_sign_in(
             request.app.state.oidc_token_post,
         )
     except oidc.OidcError as exc:
+        auth_failure(f"sso_{exc.reason}")
         raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
     return _complete_sso(id_token, body.nonce, request, response, session)
 
@@ -203,6 +207,7 @@ def _complete_sso(
         )
         user = oidc.resolve_user(session, identity, settings)
     except oidc.OidcError as exc:
+        auth_failure(f"sso_{exc.reason}")
         raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
     return issue_session(user, request, response, auth_time=identity.auth_time)
 

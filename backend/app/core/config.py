@@ -160,6 +160,22 @@ class Settings:
         default_factory=lambda: _env("JACKAL_COOKIE_SECURE", "").strip().lower()
     )
 
+    # Logs: "json" (one object per line, for a log pipeline) or "text". Defaults to json in
+    # staging/prod and text in dev.
+    log_format_override: str = field(
+        default_factory=lambda: _env("JACKAL_LOG_FORMAT", "").strip().lower()
+    )
+    log_level: str = field(default_factory=lambda: _env("JACKAL_LOG_LEVEL", "INFO").upper())
+    # Bearer token a Prometheus scraper presents on GET /metrics. Unset: /metrics is open in dev
+    # and turned off (404) in staging/prod.
+    metrics_token: str = field(default_factory=lambda: _env("JACKAL_METRICS_TOKEN", ""))
+
+    @property
+    def log_format(self) -> str:
+        if self.log_format_override in {"json", "text"}:
+            return self.log_format_override
+        return "json" if self.is_production() else "text"
+
     @property
     def cookie_secure(self) -> bool:
         if self.cookie_secure_override:

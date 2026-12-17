@@ -27,6 +27,7 @@ from app.core import audit
 from app.core.clock import get_now
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.observability import METRICS
 from app.core.rbac import writer
 from app.models.audit import AuditEvent
 from app.models.engagement import Commission, Engagement, Target
@@ -269,6 +270,7 @@ OPERATIONAL: dict[str, Any] = {"x-jackal-operational": True}
 def install_gate_handler(app: FastAPI) -> None:
     @app.exception_handler(GateRefused)
     async def _handle(_request: Request, exc: GateRefused) -> JSONResponse:
+        METRICS.inc("jackal_gate_refusals_total", {"reason": exc.reason.value})
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN, content={"detail": exc.as_detail()}
         )

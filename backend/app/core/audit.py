@@ -17,6 +17,7 @@ from sqlmodel import Session, col, select
 from app.core import seal
 from app.core.clock import utcnow
 from app.core.hashing import GENESIS_HASH, chain_hash, payload_hash
+from app.core.observability import METRICS
 from app.models.audit import AuditCheckpoint, AuditEvent
 
 
@@ -94,6 +95,7 @@ def record(
     )
     ev.hash = compute_event_hash(ev)
     session.add(ev)
+    METRICS.inc("jackal_audit_events_total", {"module": module})
     if commit:
         session.commit()
         session.refresh(ev)

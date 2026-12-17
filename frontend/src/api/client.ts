@@ -49,10 +49,15 @@ export interface GateRefusal {
 export class ApiError extends Error {
   status: number;
   detail: unknown;
-  constructor(status: number, detail: unknown) {
-    super(ApiError.describe(status, detail));
+  /** The server's X-Request-ID: quote it to find the matching log line. */
+  requestId: string | null;
+  constructor(status: number, detail: unknown, requestId: string | null = null) {
+    const base = ApiError.describe(status, detail);
+    // A server fault has nothing useful to show the user, so give them the reference instead.
+    super(status >= 500 && requestId ? `${base} (reference ${requestId})` : base);
     this.status = status;
     this.detail = detail;
+    this.requestId = requestId;
   }
 
   static describe(status: number, detail: unknown): string {
@@ -95,7 +100,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   }
   if (!res.ok) {
     const detail = (data as { detail?: unknown } | null)?.detail ?? data;
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, detail, res.headers.get("X-Request-ID"));
   }
   return data as T;
 }
@@ -180,7 +185,7 @@ export async function download(
   const headers = new Headers();
   authHeaders(headers, method);
   const res = await fetch(`${API_BASE}${path}`, { method, headers, credentials: "same-origin" });
-  if (!res.ok) throw new ApiError(res.status, await res.text());
+  if (!res.ok) throw new ApiError(res.status, await res.text(), res.headers.get("X-Request-ID"));
   const disposition = res.headers.get("Content-Disposition") ?? "";
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await res.blob());

@@ -107,6 +107,14 @@ def check_settings(settings: Settings) -> list[BootFinding]:
         )
 
     findings.extend(_check_sso(settings))
+    if settings.metrics_token and _weak(settings.metrics_token):
+        findings.append(
+            BootFinding(
+                "error" if settings.is_production() else "warning",
+                "metrics_token_weak",
+                "JACKAL_METRICS_TOKEN is too short or too repetitive to guard /metrics",
+            )
+        )
     return findings
 
 

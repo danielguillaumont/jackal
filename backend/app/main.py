@@ -76,7 +76,14 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
+    # Outermost, so requests refused by the size limit or CORS still get an id, a log line and
+    # a count.
+    from app.core.observability import ObservabilityMiddleware, configure_logging
+
+    configure_logging(settings.log_format, settings.log_level)
+    app.add_middleware(ObservabilityMiddleware)
     from app.core.oidc import JwksCache, ReplayCache, http_post_form
     from app.core.ratelimit import LoginThrottle
 
