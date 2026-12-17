@@ -74,6 +74,7 @@ scrape_configs:
 | `jackal_gate_refusals_total` | counter | `reason` (`out_of_scope_target`, `kill_switch`, …) |
 | `jackal_audit_events_total` | counter | `module` |
 | `jackal_auth_failures_total` | counter | `reason` (`invalid_credentials`, `login_throttled`, `sso_*`, `api_token_*`) |
+| `jackal_audit_stream_failures_total` | counter | `sink` |
 | `jackal_process_start_time_seconds` | gauge | |
 
 Metrics are per process; with several workers, let Prometheus sum across instances.

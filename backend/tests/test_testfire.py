@@ -249,6 +249,38 @@ def test_cli_reads_several_exports_and_fails_on_blind(capsys: pytest.CaptureFixt
     assert cli.main([str(ROOT / "LICENSE")]) == 2
 
 
+def test_cli_markdown_report_is_safe_to_post(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import importlib.util
+    import re
+
+    spec = importlib.util.spec_from_file_location(
+        "test_fire_cli_md", ROOT / "scripts" / "test_fire.py"
+    )
+    assert spec and spec.loader
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    out = tmp_path / "summary.md"
+    out.write_text("earlier step\n")
+    sample = SAMPLES / "graph_signins.json"
+    assert cli.main([str(sample), "--markdown", str(out)]) == 0
+    capsys.readouterr()
+    md = out.read_text()
+    assert md.startswith("earlier step\n### Detection readiness")  # appended, not overwritten
+    rows = [line for line in md.splitlines() if line.startswith("| `det-")]
+    report = testfire.run(sample.read_bytes())
+    assert len(rows) == len(report.detections)
+    # Nothing that identifies a person in the logs: no user names, no IP addresses.
+    raw = sample.read_text()
+    for d in report.detections:
+        for value in [*d.users, *d.ips]:
+            assert value and value in raw and value not in md
+    assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", md)
+    assert "@" not in md
+    assert cli._cell("a|b\nc") == "a\\|b c"
+
+
 def test_sample_route_runs_the_bundled_exports(
     client: TestClient, users: Users, world: World
 ) -> None:

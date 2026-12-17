@@ -167,7 +167,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 820 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 7 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
+**Status:** all tests passing — 837 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 8 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
 
 ---
 
@@ -193,6 +193,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 - **Frontend:** React · Vite · TypeScript · Tailwind
 - **Delivery:** Docker + docker-compose
 - **Close-out:** closing an engagement stops every operational action; a lead (or the daily job) then destroys the personal data it collected, crypto-shreds what the audit chain holds without editing it, and issues a sealed destruction certificate ([docs/CLOSE_OUT.md](docs/CLOSE_OUT.md))
+- **Audit streaming:** every entry of an engagement's audit chain delivered in order to the client's SIEM over a signed webhook (JSON or CEF), at-least-once with retries, verifiable link by link on the receiving side ([docs/AUDIT_STREAMING.md](docs/AUDIT_STREAMING.md))
 - **Operations:** request IDs on every response, JSON logs, Prometheus `/metrics`, and a readiness probe that checks the database and its migration level ([docs/OPERATIONS.md](docs/OPERATIONS.md))
 - **Auth:** operator SSO over OpenID Connect (Entra ID, Okta, Google Workspace; [docs/SSO.md](docs/SSO.md)) or, for the offline demo, local accounts hashed with Argon2id; JWT sessions (an HttpOnly cookie with CSRF protection in the browser, bearer tokens for API clients) with RBAC (`operator` / `lead` / `client_observer`)
 - **Standards:** MITRE ATT&CK throughout; MITRE ATLAS + OWASP LLM Top 10 for AI agents; Sigma + KQL/Sentinel detections; ATT&CK + ATLAS Navigator layer export

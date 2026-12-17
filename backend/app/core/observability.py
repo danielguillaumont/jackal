@@ -169,6 +169,7 @@ COUNTERS = {
     "jackal_gate_refusals_total": "Operational actions the authorization gate refused, by reason.",
     "jackal_audit_events_total": "Audit-chain entries written, by module.",
     "jackal_auth_failures_total": "Refused sign-ins and bearer credentials, by reason.",
+    "jackal_audit_stream_failures_total": "Failed audit-stream deliveries to a SIEM, by sink.",
 }
 
 

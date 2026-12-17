@@ -164,3 +164,20 @@ test("an operator mints an automation token that uploads Test Fires, and drift s
   const after = await request.get(`/api/bianca/engagements/${eid}/test-fire`, { headers: auth });
   expect(after.status()).toBe(401);
 });
+
+test("a lead starts an audit stream; an unreachable SIEM shows as failing, not lost", async ({
+  page,
+}) => {
+  await signIn(page, "lead");
+  const card = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Audit streaming" }),
+  });
+  await card.getByLabel("HTTPS webhook").fill("http://127.0.0.1:9/jackal");
+  await card.getByRole("button", { name: "Start streaming" }).click();
+  await expect(card.getByText(/^whsec_/)).toBeVisible();
+  await card.getByRole("button", { name: "Deliver now" }).click();
+  await expect(card.getByText(/Sent 0: failed/)).toBeVisible();
+  await expect(card.getByText("failing")).toBeVisible();
+  await card.getByRole("button", { name: "Stop" }).click();
+  await expect(card.getByText("stopped")).toBeVisible();
+});

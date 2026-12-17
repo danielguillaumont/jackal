@@ -27,5 +27,9 @@ services:
     environment:
       JACKAL_DATABASE_URL: postgresql+psycopg://jackal:${JACKAL_DB_PASSWORD:-jackal-local-only}@db:5432/jackal
 
+  stream:
+    environment:
+      JACKAL_DATABASE_URL: postgresql+psycopg://jackal:${JACKAL_DB_PASSWORD:-jackal-local-only}@db:5432/jackal
+
 volumes:
   jackal-pg:

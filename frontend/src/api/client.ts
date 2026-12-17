@@ -1316,6 +1316,25 @@ export interface ApiToken {
   token?: string;
 }
 
+/** A SIEM webhook the engagement's audit chain streams to. `secret` only on create. */
+export interface AuditSink {
+  id: number;
+  engagement_id: number;
+  name: string;
+  url: string;
+  format: "json" | "cef";
+  enabled: boolean;
+  cursor: number;
+  pending: number;
+  delivered: number;
+  failures: number;
+  last_error: string;
+  last_delivery_at: string | null;
+  next_attempt_at: string | null;
+  created_at: string;
+  secret: string | null;
+}
+
 /** Close-out state of an engagement: open, closed, due, on_hold or disposed. */
 export interface DisposalState {
   state: "open" | "closed" | "due" | "on_hold" | "disposed";
@@ -1370,6 +1389,12 @@ export const api = {
     engagement_id: number | null;
   }) => post<ApiToken>("/auth/tokens", body),
   revokeApiToken: (id: number) => request<ApiToken>(`/auth/tokens/${id}`, { method: "DELETE" }),
+  auditSinks: (eid: number) => get<AuditSink[]>(`/engagements/${eid}/siem-sinks`),
+  createAuditSink: (eid: number, body: { name: string; url: string; format: string }) =>
+    post<AuditSink>(`/engagements/${eid}/siem-sinks`, body),
+  disableAuditSink: (id: number) => request<AuditSink>(`/siem-sinks/${id}`, { method: "DELETE" }),
+  deliverAuditSink: (id: number) =>
+    post<{ sent: number; status: string; error: string | null }>(`/siem-sinks/${id}/deliver`),
   closeEngagement: (eid: number) => post<Engagement>(`/engagements/${eid}/close`),
   disposal: (eid: number) => get<DisposalState>(`/engagements/${eid}/disposal`),
   placeLegalHold: (eid: number, reason: string) =>

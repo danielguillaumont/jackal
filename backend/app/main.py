@@ -22,6 +22,7 @@ from app.api import (
     legend,
     mirage,
     norman,
+    sinks,
     sniper,
     tabletop,
     tokens,
@@ -49,6 +50,7 @@ ROUTERS = (
     bianca,
     debrief,
     disposal,
+    sinks,
     tabletop,
 )
 
@@ -93,6 +95,9 @@ def create_app() -> FastAPI:
     app.state.oidc_keys = JwksCache(settings)
     app.state.oidc_replay = ReplayCache()
     app.state.oidc_token_post = http_post_form
+    from app.modules.commission.streaming import http_post
+
+    app.state.sink_post = http_post
     install_gate_handler(app)
     _install_disposed_handler(app)
     for module in ROUTERS:

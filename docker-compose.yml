@@ -45,5 +45,23 @@ services:
         condition: service_healthy
     command: ["python", "/srv/scripts/seed.py"]
 
+  # Streams each engagement's audit chain to the SIEM sinks a lead configured
+  # (docs/AUDIT_STREAMING.md).  docker compose --profile stream up -d
+  stream:
+    image: jackal-backend:local
+    profiles: ["stream"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      JACKAL_DATABASE_URL: sqlite:////data/jackal.db
+    volumes:
+      - jackal-data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    command: ["python", "/srv/scripts/stream_audit.py", "--interval", "15"]
+
 volumes:
   jackal-data:

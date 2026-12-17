@@ -54,7 +54,7 @@ readiness:  ## CI gate on the bundled sample exports: samples in sync, every det
 	git diff --exit-code -- fixtures/testfire
 	python scripts/test_fire.py fixtures/testfire/graph_signins.json \
 		fixtures/testfire/graph_directory_audits.json fixtures/testfire/graph_risk_detections.json \
-		--hosting-asns 65001 --fail-on degraded > /dev/null
+		--hosting-asns 65001 --fail-on degraded --markdown $${GITHUB_STEP_SUMMARY:-/dev/null} > /dev/null
 	@echo "readiness: sample exports in sync; every identity detection ready on the full export"
 
 detection-pack:  ## Export every detection as detection-as-code: make detection-pack OUT=out/detections

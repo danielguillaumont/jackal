@@ -11,6 +11,7 @@ import {
   type Target,
 } from "../api/client";
 import ApiTokens from "../components/ApiTokens";
+import AuditSinks from "../components/AuditSinks";
 import CloseOut from "../components/CloseOut";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls, short } from "../components/ui";
@@ -524,6 +525,7 @@ export default function CommissionView() {
         <Targets eid={engagement.id} targets={targets} onDone={changed} />
       </div>
       {canWrite && <ApiTokens eid={engagement.id} />}
+      {isLead && <AuditSinks eid={engagement.id} />}
       <CloseOut engagement={engagement} isLead={isLead} onChange={changed} />
       {canWrite &&
         (showDraft ? (

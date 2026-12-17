@@ -87,12 +87,19 @@ jobs:
         run: ./export-logs.sh out/   # your script: Graph, Log Analytics, Okta or Google
         env: { TENANT_CREDENTIALS: "${{ secrets.TENANT_CREDENTIALS }}" }
       - name: Test Fire
-        run: python scripts/test_fire.py out/*.json --hosting-asns "$HOSTING_ASNS" --fail-on blind --json > report.json
+        run: >
+          python scripts/test_fire.py out/*.json --hosting-asns "$HOSTING_ASNS" --fail-on blind
+          --json --markdown "$GITHUB_STEP_SUMMARY" > report.json
         env: { HOSTING_ASNS: "${{ vars.HOSTING_ASNS }}" }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-fire-report, path: report.json, retention-days: 7 }
 ```
+
+`--markdown` appends a readiness table to the job summary (or any file, such as a pull-request
+comment body posted with `gh pr comment --body-file`). It holds counts, readiness and missing
+fields only, never a user name or IP address from the logs, so it is safe where the JSON report
+is not.
 
 Keep the report artifact's retention short: it contains user names and IP addresses from your
 logs. Jackal's own CI runs the same gate on its sample exports (`make readiness`).
