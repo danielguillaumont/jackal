@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import {
   api,
+  type DriftReport,
   type Readiness,
   type TestFireDetection,
   type TestFireResponse,
@@ -107,9 +108,11 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [recorded, setRecorded] = useState<number | null>(null);
+  const [drift, setDrift] = useState<DriftReport | null>(null);
 
   useEffect(() => {
     api.testFireRuns(engagementId).then(setRuns).catch(() => undefined);
+    api.testFireDrift(engagementId).then(setDrift).catch(() => undefined);
   }, [engagementId, result]);
 
   const done = (r: TestFireResponse) => {
@@ -274,6 +277,7 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
           </ul>
         </div>
       )}
+      {drift && drift.status !== "no_runs" && <DriftPanel drift={drift} />}
       <div className="mt-4">
         <h3 className="mb-1 text-xs uppercase tracking-wider text-paper-500">Kept runs (summaries only)</h3>
         {runs.length === 0 ? (
@@ -294,5 +298,63 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
         )}
       </div>
     </Card>
+  );
+}
+
+const DRIFT_TONE: Record<DriftReport["status"], "good" | "bad" | "warn" | "neutral"> = {
+  no_runs: "neutral",
+  first_run: "neutral",
+  no_comparable_run: "neutral",
+  regressed: "bad",
+  stable: "good",
+  improved: "good",
+};
+
+const DOT: Record<string, string> = {
+  ready: "bg-emerald-500",
+  degraded: "bg-amber-500",
+  blind: "bg-red-500",
+};
+
+/** What changed since the previous run of the same export type, and each detection's history. */
+function DriftPanel({ drift }: { drift: DriftReport }) {
+  const shown = drift.changes.filter((c) => c.kind !== "added");
+  return (
+    <div className="mt-4" data-testid="drift">
+      <h3 className="mb-1 flex items-center gap-2 text-xs uppercase tracking-wider text-paper-500">
+        Readiness drift <Badge tone={DRIFT_TONE[drift.status]}>{drift.status.replace(/_/g, " ")}</Badge>
+      </h3>
+      <p className="text-sm text-paper-300">{drift.summary}</p>
+      {shown.length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm">
+          {shown.map((c) => (
+            <li key={`${c.detection_id}-${c.kind}`} className="flex gap-2">
+              <Badge tone={c.severity === "high" ? "bad" : c.severity === "medium" ? "warn" : "neutral"}>
+                {c.kind}
+              </Badge>
+              <span className="text-paper-200">{c.message}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {drift.timeline.length > 0 && drift.timeline[0].points.length > 1 && (
+        <table className="mt-3 text-xs">
+          <tbody>
+            {drift.timeline.map((t) => (
+              <tr key={t.detection_id}>
+                <td className="pr-3 text-paper-400">{t.name}</td>
+                {t.points.map((p) => (
+                  <td key={p.run_id} className="px-0.5" title={`run #${p.run_id}: ${p.readiness ?? "not evaluated"}`}>
+                    <span
+                      className={`inline-block h-2.5 w-2.5 rounded-sm ${p.readiness ? DOT[p.readiness] : "bg-ink-700"}`}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

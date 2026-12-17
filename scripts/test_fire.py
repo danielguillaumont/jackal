@@ -14,6 +14,10 @@ drift report. Use a scoped API token (scope testfire:write) from the environment
     JACKAL_API_TOKEN=jkl_... python scripts/test_fire.py export.json \
         --upload https://jackal.example/api --engagement 3 --label "weekly CI"
 
+With --upload, `--fail-on regressed` fails the job when readiness drifted since the previous run
+of the same export type: a detection lost readiness, dropped out, or log volume halved (the token
+also needs testfire:read).
+
 Accepted: Microsoft Graph JSON (signIns, directoryAudits, riskDetections), Log Analytics / Sentinel
 JSON, NDJSON or CSV, the Entra admin center sign-in CSV download, the Okta System Log
 (/api/v1/logs) and Google Workspace Admin SDK Reports (login, admin, user_accounts, token).
@@ -85,6 +89,20 @@ def upload(
         raise RuntimeError(f"upload failed: {exc.reason}") from exc
 
 
+def fetch_drift(base_url: str, engagement: int, token: str) -> dict[str, object]:
+    url = f"{base_url.rstrip('/')}/bianca/engagements/{engagement}/test-fire/drift"
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310 (scheme checked)
+            result: dict[str, object] = json.loads(resp.read())
+            return result
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(2000).decode("utf-8", "replace")
+        raise RuntimeError(f"drift refused ({exc.code}): {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"drift failed: {exc.reason}") from exc
+
+
 def render(report: testfire.TestFireReport) -> str:
     out = [
         f"Test Fire — {report.events} events from {', '.join(report.formats)}"
@@ -133,8 +151,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="print the full report as JSON")
     ap.add_argument(
         "--fail-on",
-        choices=["blind", "degraded", "firing"],
-        help="exit 1 if any detection is blind / not ready / firing",
+        choices=["blind", "degraded", "firing", "regressed"],
+        help="exit 1 if any detection is blind / not ready / firing, or (with --upload) if "
+        "readiness regressed since the previous comparable run",
     )
     ap.add_argument("--upload", metavar="API_URL", help="also record the run in Jackal")
     ap.add_argument("--engagement", type=int, help="engagement id for --upload")
@@ -143,6 +162,12 @@ def main(argv: list[str] | None = None) -> int:
     token = os.environ.get("JACKAL_API_TOKEN", "")
     if args.upload and (args.engagement is None or not token):
         print("test fire: --upload needs --engagement and JACKAL_API_TOKEN", file=sys.stderr)
+        return 2
+    if args.fail_on == "regressed" and not args.upload:
+        print(
+            "test fire: --fail-on regressed needs --upload (drift is kept by Jackal)",
+            file=sys.stderr,
+        )
         return 2
     try:
         tuning = testfire.Tuning(
@@ -181,6 +206,19 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"recorded as Test Fire run #{run_id} in engagement {args.engagement}", file=sys.stderr
         )
+        if args.fail_on == "regressed":
+            try:
+                drift = fetch_drift(args.upload, args.engagement, token)
+            except RuntimeError as exc:
+                print(f"test fire: {exc}", file=sys.stderr)
+                return 3
+            print(f"drift: {drift.get('summary', '')}", file=sys.stderr)
+            changes = drift.get("changes", [])
+            for change in changes if isinstance(changes, list) else []:
+                if isinstance(change, dict) and change.get("kind") != "added":
+                    print(f"  {change.get('severity')}: {change.get('message')}", file=sys.stderr)
+            if drift.get("status") == "regressed":
+                return 1
     if args.fail_on == "blind" and report.summary["blind"]:
         return 1
     if args.fail_on == "degraded" and (report.summary["blind"] or report.summary["degraded"]):

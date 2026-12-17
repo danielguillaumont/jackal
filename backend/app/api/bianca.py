@@ -19,6 +19,7 @@ from app.models.user import User
 from app.modules.bianca import (
     callback,
     detection_strategy,
+    drift,
     ledger,
     service,
     sigma_pack,
@@ -252,6 +253,17 @@ def test_fire_runs(
 ) -> list[testfire.TestFireRunRead]:
     """The kept summaries of past Test Fire runs (counts only; raw logs are never stored)."""
     return [testfire.to_read(r) for r in testfire.runs(session, engagement_id)]
+
+
+@router.get("/engagements/{engagement_id}/test-fire/drift", response_model=drift.DriftReport)
+def test_fire_drift(
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> drift.DriftReport:
+    """What changed in the client's telemetry since the previous comparable Test Fire: detections
+    that lost readiness (and the fields that stopped arriving), recovered, or dropped out, and a
+    log-volume drop. Built from the kept run summaries only."""
+    return drift.report(engagement_id, testfire.runs(session, engagement_id))
 
 
 # --- the Sigma pack: all detection content as detection-as-code -------------

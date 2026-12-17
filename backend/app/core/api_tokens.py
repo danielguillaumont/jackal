@@ -59,6 +59,7 @@ SCOPES: dict[str, Scope] = {
 TOKEN_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/bianca/engagements/{engagement_id}/test-fire"): "testfire:write",
     ("GET", "/bianca/engagements/{engagement_id}/test-fire"): "testfire:read",
+    ("GET", "/bianca/engagements/{engagement_id}/test-fire/drift"): "testfire:read",
     ("GET", "/bianca/sigma-pack.zip"): "detections:read",
     ("GET", "/bianca/detection-strategies"): "detections:read",
     ("GET", "/bianca/engagements/{engagement_id}/ledger"): "ledger:read",

@@ -1317,6 +1317,27 @@ export interface TokenScope {
   available_to_you: boolean;
 }
 
+/** Readiness drift between the latest Test Fire and the previous run of the same export type. */
+export interface DriftReport {
+  engagement_id: number;
+  status: "no_runs" | "first_run" | "no_comparable_run" | "regressed" | "stable" | "improved";
+  latest_run_id: number | null;
+  compared_to_run_id: number | null;
+  changes: {
+    detection_id: string;
+    name: string;
+    kind: "regressed" | "recovered" | "dropped" | "added" | "noisier";
+    before: string | null;
+    after: string | null;
+    newly_missing: string[];
+    severity: "high" | "medium" | "low" | "info";
+    message: string;
+  }[];
+  volume: { before_per_day: number; after_per_day: number; ratio: number; dropped: boolean } | null;
+  timeline: { detection_id: string; name: string; points: { run_id: number; readiness: string | null }[] }[];
+  summary: string;
+}
+
 export const api = {
   health: () => get<{ status: string }>("/health"),
   login: (email: string, password: string) =>
@@ -1431,6 +1452,7 @@ export const api = {
   testFireToLedger: (eid: number, runId: number) =>
     post<LedgerEntry[]>(`/bianca/engagements/${eid}/test-fire/${runId}/ledger`),
   testFireRuns: (eid: number) => get<TestFireRun[]>(`/bianca/engagements/${eid}/test-fire`),
+  testFireDrift: (eid: number) => get<DriftReport>(`/bianca/engagements/${eid}/test-fire/drift`),
   weathervane: (eid: number) => get<Weathervane>(`/bianca/engagements/${eid}/weathervane`),
   detectionStrategies: () => get<DetectionStrategy[]>("/bianca/detection-strategies"),
   trainerSamples: () => get<TrainerSampleSummary[]>("/bianca/trainer/samples"),

@@ -102,6 +102,16 @@ the readiness drift report), add `--upload <api url> --engagement <id>` and give
 scoped API token with `testfire:write` in `JACKAL_API_TOKEN` ([API tokens](API_TOKENS.md)). Only
 the run's summary is stored; the logs are not.
 
+### Readiness drift
+
+Every uploaded run is compared with the previous run of the same log sources. The Test Fire view,
+`GET /bianca/engagements/{id}/test-fire/drift` and the debrief all report what changed: a
+detection that went from *ready* to *degraded* or *blind* (with the fields that disappeared), one
+that recovered, one that started firing more than twice as often on the baseline, and a drop of
+more than half in events per day. Add `--fail-on regressed` to the uploading job to fail the build
+the week a log-pipeline change quietly removes a field a detection needs, even if no detection
+is fully blind yet.
+
 ## 5. Ship the detections
 
 `python scripts/export_sigma.py out/detections` (or **Download the detection pack** in Bianca)

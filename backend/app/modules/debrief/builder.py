@@ -23,9 +23,10 @@ from app.models.engagement import Commission
 from app.models.enums import CommissionStatus
 from app.models.user import User
 from app.modules.approach import service as approach
-from app.modules.bianca import identity, ledger, testfire
+from app.modules.bianca import drift, identity, ledger, testfire
 from app.modules.bianca import service as bianca
 from app.modules.bianca.catalog import load_catalog
+from app.modules.bianca.drift import DriftReport
 from app.modules.commission import service as commission
 from app.modules.debrief import resilience
 from app.modules.debrief.schemas import (
@@ -372,6 +373,7 @@ def _findings(
     chains: list[ChainRunSummary],
     ai: AiHarnessSummary | None = None,
     proof: TelemetryProof | None = None,
+    readiness_drift: DriftReport | None = None,
 ) -> list[Finding]:
     found: list[Finding] = []
 
@@ -613,6 +615,28 @@ def _findings(
                 [],
                 [],
             )
+    if readiness_drift is not None and readiness_drift.status == "regressed":
+        lost = [c for c in readiness_drift.changes if c.kind in ("regressed", "dropped", "noisier")]
+        evidence = [c.message for c in lost]
+        vol = readiness_drift.volume
+        if vol is not None and vol.dropped:
+            evidence.append(
+                f"Log volume: {vol.after_per_day:g} events a day, down from {vol.before_per_day:g}."
+            )
+        found.append(
+            Finding(
+                id="",
+                title="Detection readiness regressed since the previous Test Fire",
+                severity="high" if any(c.severity == "high" for c in lost) else "medium",
+                detail=(
+                    f"Comparing Test Fire run #{readiness_drift.latest_run_id} with run "
+                    f"#{readiness_drift.compared_to_run_id} on the same export type: "
+                    f"{readiness_drift.summary.split(': ', 1)[-1]} Nothing in the detections "
+                    "changed, so the client's log pipeline did."
+                ),
+                evidence=evidence,
+            )
+        )
     found.sort(key=lambda f: order[f.severity])
     for i, f in enumerate(found, start=1):
         f.id = f"F-{i:02d}"
@@ -670,6 +694,12 @@ REMEDIATION_PLAYBOOK: dict[str, tuple[str, str]] = {
         "Treat retrieved content and user input as data, never instructions; normalize/decode "
         "before policy checks; enforce tool authorization in code with human approval for "
         "privileged tools. Apply each probe's remediation, then rerun the Mirage harness.",
+    ),
+    "Detection readiness regressed since the previous Test Fire": (
+        "SOC / log pipeline",
+        "Find the pipeline change behind each field that stopped arriving (connector, DCR or "
+        "export filter), restore it, and rerun the Test Fire; gate the pipeline in CI with "
+        "`test_fire.py --fail-on degraded` so it can't regress silently again.",
     ),
     "Identity detections are blind in the client's own logs": (
         "SOC / identity platform",
@@ -834,8 +864,18 @@ def build(
     ai = _ai_harness(session, engagement_id)
     scorecard = _purple_scorecard(session, engagement_id)
     proof = _telemetry_proof(session, engagement_id)
+    readiness_drift = drift.report(engagement_id, testfire.runs(session, engagement_id))
     findings = _findings(
-        metrics, per_campaign, departments, exposure, integrity, gaps, chains, ai, proof
+        metrics,
+        per_campaign,
+        departments,
+        exposure,
+        integrity,
+        gaps,
+        chains,
+        ai,
+        proof,
+        readiness_drift,
     )
 
     return DebriefContent(

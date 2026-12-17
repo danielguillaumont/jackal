@@ -116,7 +116,7 @@ test("the lead compiles the debrief and exports an evidence bundle that verifies
   expect(out).not.toContain("FAIL");
 });
 
-test("an operator mints an automation token that can upload a Test Fire and nothing else", async ({
+test("an operator mints an automation token that uploads Test Fires, and drift shows the regression", async ({
   page,
   request,
 }) => {
@@ -141,6 +141,24 @@ test("an operator mints an automation token that can upload a Test Fire and noth
   expect(elsewhere.status()).toBe(403);
   expect((await elsewhere.json()).detail.reason).toBe("token_route_not_allowed");
 
+  // A pipeline change drops the client IP: the next weekly upload shows the regression.
+  const parsed = JSON.parse(sample.toString()) as { value: Record<string, unknown>[] };
+  const withoutIp = { value: parsed.value.map(({ ipAddress: _dropped, ...row }) => row) };
+  const second = await request.post(`/api/bianca/engagements/${eid}/test-fire?label=ci`, {
+    headers: { ...auth, "Content-Type": "application/octet-stream" },
+    data: Buffer.from(JSON.stringify(withoutIp)),
+  });
+  expect(second.status()).toBe(201);
+  const drift = await request.get(`/api/bianca/engagements/${eid}/test-fire/drift`, {
+    headers: auth,
+  });
+  expect((await drift.json()).status).toBe("regressed");
+  await page.getByRole("link", { name: /Bianca/ }).click();
+  const panel = page.getByTestId("drift");
+  await expect(panel.getByText("regressed").first()).toBeVisible();
+  await expect(panel.getByText(/IPAddress/).first()).toBeVisible();
+
+  await page.getByRole("link", { name: /Commission/ }).click();
   await card.getByRole("button", { name: "Revoke" }).first().click();
   await expect(card.getByText("revoked")).toBeVisible();
   const after = await request.get(`/api/bianca/engagements/${eid}/test-fire`, { headers: auth });
