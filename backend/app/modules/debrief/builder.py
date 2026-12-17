@@ -23,7 +23,7 @@ from app.models.engagement import Commission
 from app.models.enums import CommissionStatus
 from app.models.user import User
 from app.modules.approach import service as approach
-from app.modules.bianca import identity, ledger
+from app.modules.bianca import identity, ledger, testfire
 from app.modules.bianca import service as bianca
 from app.modules.bianca.catalog import load_catalog
 from app.modules.commission import service as commission
@@ -44,7 +44,9 @@ from app.modules.debrief.schemas import (
     FunnelMetrics,
     IdentityDetectionSummary,
     Integrity,
+    ProofDetection,
     Remediation,
+    TelemetryProof,
 )
 from app.modules.killchain import drill
 from app.modules.killchain import service as killchain
@@ -292,6 +294,39 @@ def _purple_scorecard(session: Session, engagement_id: int) -> ledger.Scorecard 
     return card if card.entries else None
 
 
+def _telemetry_proof(session: Session, engagement_id: int) -> TelemetryProof | None:
+    """The latest Test Fire on real logs. Baseline (known-clean) runs measure noise, not proof."""
+    runs = [r for r in testfire.runs(session, engagement_id) if not r.baseline]
+    if not runs:
+        return None
+    r = runs[-1]
+    assert r.id is not None
+    s = r.summary_json
+    return TelemetryProof(
+        run_id=r.id,
+        label=r.label,
+        created_at=r.created_at,
+        input_sha256=r.input_sha256,
+        events=r.events,
+        span_start=r.span_start,
+        span_end=r.span_end,
+        ready=int(s.get("ready", 0)),
+        degraded=int(s.get("degraded", 0)),
+        blind=int(s.get("blind", 0)),
+        detections=[
+            ProofDetection(
+                id=d["id"],
+                name=d.get("name", d["id"]),
+                attack_ids=d.get("attack_ids", []),
+                readiness=d["readiness"],
+                missing=d.get("missing", []),
+                fired_rows=int(d.get("fired_rows", 0)),
+            )
+            for d in r.results_json
+        ],
+    )
+
+
 def _ai_harness(session: Session, engagement_id: int) -> AiHarnessSummary | None:
     runs = mirage.list_runs(session, engagement_id)
     if not runs:
@@ -336,6 +371,7 @@ def _findings(
     coverage_gaps: list[tuple[str, str, str]],
     chains: list[ChainRunSummary],
     ai: AiHarnessSummary | None = None,
+    proof: TelemetryProof | None = None,
 ) -> list[Finding]:
     found: list[Finding] = []
 
@@ -539,6 +575,44 @@ def _findings(
                 [f"{p.probe_id} ({p.atlas_id} / {p.owasp_id}): {p.evidence}" for p in held],
                 [],
             )
+    if proof is not None:
+        blind = [d for d in proof.detections if d.readiness == "blind"]
+        degraded = [d for d in proof.detections if d.readiness == "degraded"]
+        firing = [d for d in proof.detections if d.fired_rows]
+
+        def tech(ds: list[ProofDetection]) -> list[str]:
+            return sorted({t for d in ds for t in d.attack_ids})
+
+        if blind or degraded:
+            add(
+                "Identity detections are blind in the client's own logs",
+                "high" if blind else "medium",
+                f"The Test Fire ran every identity detection on {proof.events} exported events "
+                f"(run #{proof.run_id}): {len(blind)} detection(s) cannot see the attack at all "
+                f"and {len(degraded)} lack a field they need. A rule over telemetry that is not "
+                "collected can never alert.",
+                [f"{d.id}: {'; '.join(d.missing)}" for d in blind + degraded],
+                tech(blind + degraded),
+            )
+        if firing:
+            add(
+                "Identity detections fired on the client's real logs",
+                "medium",
+                f"{len(firing)} detection(s) fired on the exported logs (run #{proof.run_id}). "
+                "Each hit is either a real attack in progress or noise to tune out before the "
+                "rule goes live; both need triage.",
+                [f"{d.id}: {d.fired_rows} row(s)" for d in firing],
+                tech(firing),
+            )
+        if not blind and not degraded and proof.detections:
+            add(
+                "The client's telemetry supports every identity detection",
+                "positive",
+                f"Every identity detection had the tables and fields it needs in the exported "
+                f"logs (Test Fire run #{proof.run_id}, {proof.events} events).",
+                [],
+                [],
+            )
     found.sort(key=lambda f: order[f.severity])
     for i, f in enumerate(found, start=1):
         f.id = f"F-{i:02d}"
@@ -597,6 +671,18 @@ REMEDIATION_PLAYBOOK: dict[str, tuple[str, str]] = {
         "before policy checks; enforce tool authorization in code with human approval for "
         "privileged tools. Apply each probe's remediation, then rerun the Mirage harness.",
     ),
+    "Identity detections are blind in the client's own logs": (
+        "SOC / identity platform",
+        "Forward the missing Entra tables to the SIEM (non-interactive sign-ins, audit logs, "
+        "risk detections) with the fields each detection needs, then rerun the Test Fire to "
+        "confirm every detection is ready.",
+    ),
+    "Identity detections fired on the client's real logs": (
+        "SOC",
+        "Triage each hit from the Test Fire report as a possible live compromise first; tune "
+        "thresholds and trusted networks for confirmed noise, then rerun on a known-clean "
+        "window (baseline) to measure false positives per day.",
+    ),
     "Vishing tells were often missed": (
         "Finance controls",
         "Enforce callback-on-known-number for any payment or credential request by phone, "
@@ -633,6 +719,7 @@ def _executive_summary(
     integ: Integrity,
     chains: list[ChainRunSummary],
     ai: AiHarnessSummary | None = None,
+    proof: TelemetryProof | None = None,
 ) -> list[str]:
     risks = [f for f in findings if f.severity in ("high", "medium")]
     positives = [f for f in findings if f.severity == "positive"]
@@ -663,6 +750,12 @@ def _executive_summary(
             f"The bundled AI agent ({ai.target_name}) was red-teamed with {len(ai.probes)} "
             f"MITRE ATLAS / OWASP LLM Top 10 probes: {ai.bypassed} bypassed its guardrails and "
             f"{ai.held} were held."
+        )
+    if proof is not None:
+        paras.append(
+            f"Jackal's identity detections were run on {proof.events} events from the client's "
+            f"own logs: {proof.ready} of {len(proof.detections)} had the telemetry they need"
+            + (f" and {proof.blind} were blind." if proof.blind else ".")
         )
     if risks:
         paras.append(
@@ -740,7 +833,10 @@ def build(
     chains = _chain_runs(session, engagement_id)
     ai = _ai_harness(session, engagement_id)
     scorecard = _purple_scorecard(session, engagement_id)
-    findings = _findings(metrics, per_campaign, departments, exposure, integrity, gaps, chains, ai)
+    proof = _telemetry_proof(session, engagement_id)
+    findings = _findings(
+        metrics, per_campaign, departments, exposure, integrity, gaps, chains, ai, proof
+    )
 
     return DebriefContent(
         engagement=EngagementInfo(
@@ -750,7 +846,7 @@ def build(
         generated_by=actor.display_name if actor else None,
         commission=_commission_summary(session, engagement_id),
         executive_summary=_executive_summary(
-            eng.name, eng.client_name, metrics, findings, integrity, chains, ai
+            eng.name, eng.client_name, metrics, findings, integrity, chains, ai, proof
         ),
         metrics=metrics,
         campaigns=per_campaign,
@@ -766,4 +862,5 @@ def build(
         ai_harness=ai,
         purple_scorecard=scorecard,
         resilience=_resilience(session, engagement_id, metrics, scorecard, chains, ai),
+        telemetry_proof=proof,
     )

@@ -212,6 +212,38 @@ def test_fire_sample(
     return testfire.TestFireResponse(run=testfire.to_read(row), report=report)
 
 
+@router.post(
+    "/engagements/{engagement_id}/test-fire/{run_id}/ledger",
+    response_model=list[ledger.LedgerRead],
+    status_code=201,
+)
+def test_fire_to_ledger(
+    run_id: int,
+    user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> list[ledger.LedgerRead]:
+    """Record a Test Fire's evidence in Bianca's Ledger: a technique whose detection fired on
+    the client's logs is `logged`, one whose detections are all blind is `missed`. Each entry is
+    audited like a hand-recorded one."""
+    run = testfire.get_run(session, engagement_id, run_id)
+    try:
+        suggested = testfire.ledger_entries(run)
+    except testfire.TestFireError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return [
+        ledger.to_read(
+            ledger.record(
+                session,
+                user,
+                engagement_id,
+                ledger.LedgerCreate(source=f"test-fire #{run.id}", **entry),
+            )
+        )
+        for entry in suggested
+    ]
+
+
 @router.get("/engagements/{engagement_id}/test-fire", response_model=list[testfire.TestFireRunRead])
 def test_fire_runs(
     engagement_id: int = Depends(access.require_engagement_access),

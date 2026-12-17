@@ -97,6 +97,7 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
   const [runs, setRuns] = useState<TestFireRun[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [recorded, setRecorded] = useState<number | null>(null);
 
   useEffect(() => {
     api.testFireRuns(engagementId).then(setRuns).catch(() => undefined);
@@ -104,7 +105,23 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
 
   const done = (r: TestFireResponse) => {
     setResult(r);
+    setRecorded(null);
     onRun?.();
+  };
+
+  const toLedger = async () => {
+    if (!result) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const entries = await api.testFireToLedger(engagementId, result.run.id);
+      setRecorded(entries.length);
+      onRun?.();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const fire = async () => {
@@ -223,6 +240,18 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
           <p className="text-xs text-paper-500">
             {report.tables.map((t) => `${t.table}: ${t.rows}`).join(" · ")}
           </p>
+          {!report.baseline && (
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={toLedger} disabled={busy || recorded !== null}>
+                Record as evidence in the Ledger
+              </Button>
+              <span className="text-xs text-paper-500">
+                {recorded === null
+                  ? "Fired → logged, all-blind → missed, per ATT&CK technique. Upgrade to alerted if your SIEM raised it."
+                  : `${recorded} outcome(s) recorded.`}
+              </span>
+            </div>
+          )}
           <ul className="space-y-1.5">
             {report.detections.map((d) => (
               <DetectionRow key={d.id} d={d} />

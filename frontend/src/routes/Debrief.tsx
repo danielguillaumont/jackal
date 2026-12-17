@@ -256,6 +256,35 @@ function Preview({ r }: { r: DebriefContent }) {
         </section>
       )}
 
+      {r.telemetry_proof && (
+        <section>
+          <h2 className="mb-2 font-display text-lg text-paper-100">Telemetry proof (the Test Fire)</h2>
+          <p className="mb-2 text-xs text-paper-500">
+            Run #{r.telemetry_proof.run_id} on {r.telemetry_proof.events} events from the client's own logs ·{" "}
+            {r.telemetry_proof.ready} ready, {r.telemetry_proof.degraded} degraded, {r.telemetry_proof.blind} blind ·
+            raw logs not retained
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {r.telemetry_proof.detections.map((d) => (
+              <div
+                key={d.id}
+                title={d.missing.join("; ") || d.name}
+                className={`rounded border px-2 py-1 font-mono text-[11px] ${
+                  d.readiness === "blind"
+                    ? "border-red-700 bg-red-950/40 text-red-300"
+                    : d.readiness === "degraded"
+                      ? "border-amber-700 bg-amber-950/30 text-amber-300"
+                      : "border-emerald-800 bg-emerald-950/30 text-emerald-300"
+                }`}
+              >
+                {d.id} · {d.readiness}
+                {d.fired_rows ? ` · fired ${d.fired_rows}` : ""}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-ink-700 p-4 text-sm">
           <h3 className="mb-2 font-display text-base text-paper-100">Audit integrity</h3>

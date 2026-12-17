@@ -185,6 +185,7 @@ def _technical(r: DebriefContent) -> str:
     L += _chains_section(r, 7)
     L += _ai_section(r, 8)
     L += _purple_section(r, 9)
+    L += _proof_section(r)
     L += ["## 10. Open-source exposure", ""]
     if r.exposure:
         L += table(
@@ -313,6 +314,46 @@ def _purple_section(r: DebriefContent, n: int) -> list[str]:
     L.append("")
     if sc.gaps:
         L += ["**Detection gaps** (latest outcome logged or missed): " + ", ".join(sc.gaps), ""]
+    return L
+
+
+def _proof_section(r: DebriefContent) -> list[str]:
+    p = r.telemetry_proof
+    if p is None:
+        return [
+            "### Telemetry proof (the Test Fire)",
+            "",
+            "No Test Fire was run on the client's own logs, so detection readiness above rests "
+            "on synthetic events only.",
+            "",
+        ]
+    span = (
+        f"{p.span_start:%Y-%m-%d %H:%M} to {p.span_end:%Y-%m-%d %H:%M} UTC"
+        if p.span_start and p.span_end
+        else "unknown span"
+    )
+    L = [
+        "### Telemetry proof (the Test Fire)",
+        "",
+        f"Every identity detection was run on **{p.events}** events the client exported "
+        f"({span}; run #{p.run_id}, input SHA-256 `{p.input_sha256[:16]}…`). Raw logs were not "
+        f"retained. **{p.ready}** ready, **{p.degraded}** degraded, **{p.blind}** blind.",
+        "",
+    ]
+    L += table(
+        ["Detection", "ATT&CK", "Readiness", "Fired rows", "Missing"],
+        [
+            [
+                d.name,
+                ", ".join(d.attack_ids) or "—",
+                d.readiness,
+                d.fired_rows,
+                "; ".join(d.missing) or "—",
+            ]
+            for d in p.detections
+        ],
+    )
+    L.append("")
     return L
 
 

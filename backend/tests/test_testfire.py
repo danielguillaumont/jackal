@@ -264,3 +264,92 @@ def test_sample_route_runs_the_bundled_exports(
     assert partial.json()["run"]["label"] == "sample: portal-signins-only"
     bad = client.post(url, params={"sample": "nope"}, headers=users.headers("operator"))
     assert bad.status_code == 422
+
+
+# --- proof of detection: into the Ledger and the Debrief -------------------------------
+
+
+def _sample(client: TestClient, users: Users, eid: int, name: str) -> dict:  # type: ignore[type-arg]
+    r = client.post(
+        f"/bianca/engagements/{eid}/test-fire/sample",
+        params={"sample": name},
+        headers=users.headers("operator"),
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_detections_carry_attack_ids_from_the_chains(native: testfire.TestFireReport) -> None:
+    ids = {d.id: d.attack_ids for d in native.detections}
+    assert "T1557" in ids["det-token-replay"]
+    assert ids["det-password-spray"] == ["T1110.003"]
+    assert ids["det-mfa-fatigue"] == ["T1621"]
+    assert all(ids.values())
+
+
+def test_test_fire_evidence_flows_into_the_ledger(
+    client: TestClient, users: Users, world: World
+) -> None:
+    eid = world.engagement_id
+    run = _sample(client, users, eid, "portal-signins-only")["run"]
+    r = client.post(
+        f"/bianca/engagements/{eid}/test-fire/{run['id']}/ledger", headers=users.headers("operator")
+    )
+    assert r.status_code == 201, r.text
+    outcomes = {e["technique"]: e["outcome"] for e in r.json()}
+    # Token replay and its hosting-ASN partner are both blind on a sign-in-only export.
+    assert outcomes["T1557"] == "missed"
+    assert outcomes["T1098.005"] == "missed"
+    # Spray and MFA fatigue fired on the interactive sign-ins.
+    assert outcomes["T1110.003"] == "logged"
+    assert outcomes["T1621"] == "logged"
+    assert all(e["source"] == f"test-fire #{run['id']}" for e in r.json())
+    card = client.get(f"/bianca/engagements/{eid}/scorecard", headers=users.headers("lead")).json()
+    assert "T1557" in card["gaps"]
+
+    baseline = _post(client, users, eid, NATIVE, baseline="true").json()["run"]
+    refused = client.post(
+        f"/bianca/engagements/{eid}/test-fire/{baseline['id']}/ledger",
+        headers=users.headers("operator"),
+    )
+    assert refused.status_code == 422
+    missing = client.post(
+        f"/bianca/engagements/{eid}/test-fire/9999/ledger", headers=users.headers("operator")
+    )
+    assert missing.status_code == 404
+
+
+def test_debrief_reports_the_telemetry_proof(
+    client: TestClient, users: Users, world: World
+) -> None:
+    eid = world.engagement_id
+    lead = users.headers("lead")
+    none = client.post(f"/engagements/{eid}/debriefs", headers=lead).json()
+    assert none["report"]["telemetry_proof"] is None
+    md = client.get(f"/debriefs/{none['id']}/report.md", headers=lead).text
+    assert "rests on synthetic events only" in md
+
+    _sample(client, users, eid, "portal-signins-only")
+    report = client.post(f"/engagements/{eid}/debriefs", headers=lead).json()
+    proof = report["report"]["telemetry_proof"]
+    assert proof["blind"] == 8 and proof["events"] == 25
+    titles = {f["title"]: f for f in report["report"]["findings"]}
+    blind = titles["Identity detections are blind in the client's own logs"]
+    assert blind["severity"] == "high"
+    assert any(e.startswith("det-consent: AuditLogs") for e in blind["evidence"])
+    assert "Identity detections fired on the client's real logs" in titles
+    assert any(
+        "Forward the missing Entra tables" in x["action"] for x in report["report"]["remediation"]
+    )
+    assert any("own logs" in p for p in report["report"]["executive_summary"])
+    md = client.get(f"/debriefs/{report['id']}/report.md", headers=lead).text
+    assert "### Telemetry proof (the Test Fire)" in md
+    pdf = client.get(f"/debriefs/{report['id']}/report.pdf", headers=lead)
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+
+    # A complete export flips the finding to a positive one.
+    _sample(client, users, eid, "graph-full")
+    full = client.post(f"/engagements/{eid}/debriefs", headers=lead).json()
+    titles = {f["title"] for f in full["report"]["findings"]}
+    assert "The client's telemetry supports every identity detection" in titles
+    assert "Identity detections are blind in the client's own logs" not in titles

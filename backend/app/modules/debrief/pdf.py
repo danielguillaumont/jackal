@@ -416,6 +416,7 @@ def _technical(r: DebriefContent) -> bytes:
 
     _chains(doc, r, 7)
     _ai(doc, r, 8)
+    _proof(doc, r)
 
     doc.heading("9. Open-source exposure")
     if r.exposure:
@@ -449,6 +450,27 @@ def _technical(r: DebriefContent) -> bytes:
     for s in r.safety_statement:
         doc.paragraph(s, size=9, bullet="•", after=3)
     return doc.to_bytes()
+
+
+def _proof(doc: PdfDocument, r: DebriefContent) -> None:
+    p = r.telemetry_proof
+    if p is None:
+        return
+    doc.heading("Telemetry proof (the Test Fire)", level=2)
+    doc.paragraph(
+        f"Every identity detection was run on {p.events} events the client exported (run "
+        f"#{p.run_id}, input SHA-256 {p.input_sha256[:16]}…; raw logs not retained): "
+        f"{p.ready} ready, {p.degraded} degraded, {p.blind} blind.",
+        size=9.5,
+    )
+    doc.table(
+        ["Detection", "Readiness", "Fired", "Missing"],
+        [
+            [d.name, d.readiness, str(d.fired_rows), "; ".join(d.missing) or "—"]
+            for d in p.detections
+        ],
+        [2.6, 0.8, 0.5, 2.4],
+    )
 
 
 def _chains(doc: PdfDocument, r: DebriefContent, n: int) -> None:

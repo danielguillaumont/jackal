@@ -581,6 +581,20 @@ def readiness(
 # --- the run ----------------------------------------------------------------
 
 
+def technique_map() -> dict[str, list[str]]:
+    """ATT&CK ids per detection: the Sigma tags plus every chain stage that cites it."""
+    from app.modules.killchain.chains import load_chains
+
+    out: dict[str, set[str]] = {
+        d.id: set(d.attack_ids) for d in identity.load_detections().detections
+    }
+    for chain in load_chains().chains:
+        for stage in chain.stages:
+            for det in stage.detection_ids:
+                out.setdefault(det, set()).add(stage.attack_id)
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def _ip_of(r: LogRecord) -> str | None:
     ip = r.body.get("IPAddress") or r.body.get("IpAddress")
     return str(ip) if ip else None
@@ -646,6 +660,7 @@ def run(
     if span:
         span_days = round(max((span[1] - span[0]).total_seconds() / 86400, 1 / 24), 3)
 
+    techniques = technique_map()
     results: list[DetectionResult] = []
     for det in identity.load_detections().detections:
         fired_keys = identity.evaluate(det.id, records, ctx)
@@ -665,7 +680,7 @@ def run(
             DetectionResult(
                 id=det.id,
                 name=det.name,
-                attack_ids=det.attack_ids,
+                attack_ids=techniques.get(det.id, det.attack_ids),
                 readiness=state,
                 missing=missing,
                 partial=partial,
@@ -749,6 +764,52 @@ def sample_bundle(name: str) -> bytes:
         text = (folder / f).read_text(encoding="utf-8")
         exports.append(json.loads(text) if f.endswith(".json") else text)
     return json.dumps({"exports": exports}).encode()
+
+
+# --- from evidence to the Ledger ---------------------------------------------
+
+
+def ledger_entries(run: Any) -> list[dict[str, Any]]:
+    """Turn a Test Fire run into Bianca's Ledger outcomes, per ATT&CK technique.
+
+    * a detection for the technique fired on the client's logs -> ``logged`` (the telemetry is
+      there and the logic finds it; the blue team upgrades it to ``alerted`` if their SIEM
+      actually raised it);
+    * every detection for the technique is blind -> ``missed`` (no telemetry, so nothing could
+      have caught it);
+    * otherwise (ready but quiet) nothing is recorded: absence of a hit proves nothing.
+
+    Baseline runs measure noise, not coverage, and are refused.
+    """
+    if run.baseline:
+        raise TestFireError("a baseline run measures false positives, not coverage")
+    by_tech: dict[str, list[dict[str, Any]]] = {}
+    for r in run.results_json:
+        for t in r.get("attack_ids", []):
+            by_tech.setdefault(t, []).append(r)
+    out = []
+    for tech, dets in sorted(by_tech.items()):
+        fired = [d for d in dets if d.get("fired_rows")]
+        if fired:
+            names = ", ".join(d["id"] for d in fired)
+            out.append(
+                {
+                    "technique": tech,
+                    "outcome": "logged",
+                    "notes": f"Test Fire #{run.id}: {names} fired on the exported logs. "
+                    "Record 'alerted' if the SIEM raised it.",
+                }
+            )
+        elif all(d.get("readiness") == "blind" for d in dets):
+            missing = sorted({m for d in dets for m in d.get("missing", [])})
+            out.append(
+                {
+                    "technique": tech,
+                    "outcome": "missed",
+                    "notes": f"Test Fire #{run.id}: telemetry absent — " + "; ".join(missing),
+                }
+            )
+    return out
 
 
 # --- persistence (summary only) and audit ------------------------------------
@@ -862,6 +923,17 @@ def record_run(
     )
     session.commit()
     session.refresh(row)
+    return row
+
+
+def get_run(session: Any, engagement_id: int, run_id: int) -> Any:
+    from fastapi import HTTPException
+
+    from app.models.testfire import TestFireRun
+
+    row = session.get(TestFireRun, run_id)
+    if row is None or row.engagement_id != engagement_id:
+        raise HTTPException(status_code=404, detail="test_fire_run_not_found")
     return row
 
 

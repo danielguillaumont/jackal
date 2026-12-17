@@ -616,6 +616,29 @@ export interface DebriefContent {
   ai_harness?: DebriefAiHarness | null;
   purple_scorecard?: Scorecard | null;
   resilience?: Resilience | null;
+  telemetry_proof?: TelemetryProof | null;
+}
+
+/** The latest Test Fire on the client's own logs, as the Debrief reports it. */
+export interface TelemetryProof {
+  run_id: number;
+  label: string;
+  created_at: string;
+  input_sha256: string;
+  events: number;
+  span_start: string | null;
+  span_end: string | null;
+  ready: number;
+  degraded: number;
+  blind: number;
+  detections: {
+    id: string;
+    name: string;
+    attack_ids: string[];
+    readiness: Readiness;
+    missing: string[];
+    fired_rows: number;
+  }[];
 }
 
 export interface Resilience {
@@ -1327,6 +1350,8 @@ export const api = {
     }),
   testFireSample: (eid: number, sample: "graph-full" | "portal-signins-only") =>
     post<TestFireResponse>(`/bianca/engagements/${eid}/test-fire/sample?sample=${sample}`),
+  testFireToLedger: (eid: number, runId: number) =>
+    post<LedgerEntry[]>(`/bianca/engagements/${eid}/test-fire/${runId}/ledger`),
   testFireRuns: (eid: number) => get<TestFireRun[]>(`/bianca/engagements/${eid}/test-fire`),
   weathervane: (eid: number) => get<Weathervane>(`/bianca/engagements/${eid}/weathervane`),
   detectionStrategies: () => get<DetectionStrategy[]>("/bianca/detection-strategies"),

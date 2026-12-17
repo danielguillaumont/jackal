@@ -170,6 +170,31 @@ class AiHarnessSummary(BaseModel):
     probes: list[AiProbeOutcome]
 
 
+class ProofDetection(BaseModel):
+    id: str
+    name: str
+    attack_ids: list[str]
+    readiness: str
+    missing: list[str] = []
+    fired_rows: int = 0
+
+
+class TelemetryProof(BaseModel):
+    """The latest Test Fire on the client's own exported logs (not a baseline run)."""
+
+    run_id: int
+    label: str
+    created_at: UTCDatetime
+    input_sha256: str
+    events: int
+    span_start: UTCDatetime | None
+    span_end: UTCDatetime | None
+    ready: int
+    degraded: int
+    blind: int
+    detections: list[ProofDetection]
+
+
 class DebriefContent(BaseModel):
     engagement: EngagementInfo
     generated_at: UTCDatetime
@@ -192,6 +217,8 @@ class DebriefContent(BaseModel):
     # Bianca's Ledger — absent from snapshots generated before the ledger existed.
     purple_scorecard: Scorecard | None = None
     resilience: Resilience | None = None
+    # The Test Fire — absent from snapshots generated before it existed.
+    telemetry_proof: TelemetryProof | None = None
 
 
 class DebriefSummary(BaseModel):
