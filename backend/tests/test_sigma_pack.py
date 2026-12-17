@@ -27,24 +27,47 @@ def pack() -> dict[str, str]:
     return sigma_pack.build(DAY)
 
 
+CORRELATED = {
+    d.id for d in identity.load_detections().detections if d.sigma_correlation is not None
+}
+
+
+def _is_correlation(path: str) -> bool:
+    return any(path == f"rules/identity/{d}.yml" for d in CORRELATED)
+
+
 def test_every_sigma_rule_is_exported_and_valid(pack: dict[str, str]) -> None:
     rules = {p: t for p, t in pack.items() if p.startswith("rules/")}
-    expected = sum(1 for t in load_catalog().techniques if t.sigma_rule) + sum(
-        1 for d in identity.load_detections().detections if d.sigma_rule
+    dets = identity.load_detections().detections
+    expected = (
+        sum(1 for t in load_catalog().techniques if t.sigma_rule)
+        + sum(1 for d in dets if d.sigma_rule)
+        + len(CORRELATED)
     )
     assert len(rules) == expected
+    assert {"det-password-spray", "det-mfa-fatigue", "det-mfa-reset-register"} == CORRELATED
     ids = []
     for path, text in rules.items():
-        doc = sigma.validate_sigma_yaml(text)
-        assert doc["date"] == "2026-12-17", path
-        assert any(t.startswith("attack.t") for t in doc["tags"]), path
-        ids.append(doc["id"])
+        docs = list(yaml.safe_load_all(text))
+        if _is_correlation(path):
+            *bases, corr = docs
+            names = {b["name"] for b in bases}
+            assert set(corr["correlation"]["rules"]) == names, path
+            for b in bases:
+                sigma.validate_sigma_yaml(yaml.safe_dump(b))
+            docs = [*bases, corr]
+        else:
+            sigma.validate_sigma_yaml(text)
+        for doc in docs:
+            assert doc["date"] == "2026-12-17", path
+            assert any(t.startswith("attack.t") for t in doc["tags"]), path
+            ids.append(doc["id"])
     assert len(ids) == len(set(ids))
 
 
 def test_queries_match_the_translator(pack: dict[str, str]) -> None:
     for path, text in pack.items():
-        if not (path.startswith("rules/") and path.endswith(".yml")):
+        if not (path.startswith("rules/") and path.endswith(".yml")) or _is_correlation(path):
             continue
         base = path[len("rules/") : -len(".yml")]
         t = translate.from_yaml(text)
@@ -86,7 +109,11 @@ def test_manifest_seals_every_file_and_lists_tuning(pack: dict[str, str]) -> Non
     assert tuned["rules/initial-access/T1566.002_spearphishing-link.yml"] == ["landing_path"]
     assert "Tune before deploying" in pack["README.md"]
     spray = next(r for r in manifest["rules"] if r.get("detection_id") == "det-password-spray")
-    assert spray["attack_ids"] == ["T1110.003"] and spray["path"] is None
+    assert spray["attack_ids"] == ["T1110.003"]
+    assert spray["path"] == "rules/identity/det-password-spray.yml"
+    assert spray["correlation"] == "value_count"
+    replay = next(r for r in manifest["rules"] if r.get("detection_id") == "det-token-replay")
+    assert replay["path"] is None and replay["correlation"] is None
 
 
 def test_zip_is_deterministic(pack: dict[str, str]) -> None:

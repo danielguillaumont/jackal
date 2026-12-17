@@ -67,6 +67,8 @@ def render(report: testfire.TestFireReport) -> str:
                 line += f" · {d.false_positives_per_day} FP/day"
         else:
             line += "quiet"
+        if d.sigma_agrees is not None:
+            line += " · sigma " + ("agrees" if d.sigma_agrees else f"DIFFERS ({d.sigma_rows} rows)")
         if d.suppressed_rows:
             line += f" ({d.suppressed_rows} suppressed by trusted networks)"
         out.append(line)

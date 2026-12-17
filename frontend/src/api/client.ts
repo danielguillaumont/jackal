@@ -1170,6 +1170,8 @@ export interface TestFireDetection {
   first_seen: string | null;
   last_seen: string | null;
   false_positives_per_day: number | null;
+  sigma_rows: number | null;
+  sigma_agrees: boolean | null;
   evidence: TestFireEvidence[];
   response: string;
 }

@@ -176,6 +176,10 @@ class DetectionResult(BaseModel):
     first_seen: str | None
     last_seen: str | None
     false_positives_per_day: float | None  # only on a baseline run
+    # The exported Sigma rule (single-event or v2 correlation) run on the same events: its hit
+    # count, and whether it hits exactly the rows Jackal's evaluator does. None: no Sigma rule.
+    sigma_rows: int | None = None
+    sigma_agrees: bool | None = None
     evidence: list[Evidence]
     response: str
 
@@ -665,6 +669,20 @@ def _trusted(r: LogRecord, nets: list[ipaddress.IPv4Network | ipaddress.IPv6Netw
     return any(addr in n for n in nets)
 
 
+def _sigma_hits(det: identity.IdentityDetection, records: list[LogRecord]) -> set[str] | None:
+    from app.modules.bianca import correlation
+
+    if det.sigma_correlation is not None:
+        bases, corr = correlation.parse(det.sigma_correlation)
+        return correlation.run(bases, corr, records)
+    if det.sigma_rule is not None:
+        try:
+            return identity.sigma_fired(det.sigma_rule, records)
+        except identity.SigmaUnsupported:
+            return None
+    return None
+
+
 def _span(records: list[LogRecord]) -> tuple[datetime, datetime] | None:
     times = [identity._ts(r.body["TimeGenerated"]) for r in records]
     return (min(times), max(times)) if times else None
@@ -708,6 +726,7 @@ def run(
             # of the missing field (e.g. every row "lacks" a device id), not findings.
             fired_keys = set()
         fired = [by_key[k] for k in sorted(fired_keys or ())]
+        sigma_keys = _sigma_hits(det, records)
         kept = [r for r in fired if not _trusted(r, nets)]
         kept.sort(key=lambda r: identity._ts(r.body["TimeGenerated"]))
         fspan = _span(kept)
@@ -729,6 +748,8 @@ def run(
                 first_seen=fspan[0].isoformat() if fspan else None,
                 last_seen=fspan[1].isoformat() if fspan else None,
                 false_positives_per_day=fpd,
+                sigma_rows=None if sigma_keys is None else len(sigma_keys),
+                sigma_agrees=None if sigma_keys is None else sigma_keys == set(fired_keys or ()),
                 evidence=[
                     Evidence(
                         key=r.key,

@@ -4,7 +4,10 @@ Jackal's detection content lives in fixtures and was only visible one card at a 
 The pack exports all of it in the layout detection-engineering teams already use:
 
     rules/<tactic>/<attack id>_<slug>.yml   Sigma rules from the technique catalog
-    rules/identity/<detection id>.yml        Sigma rules for the identity detections that have one
+    rules/identity/<detection id>.yml        Sigma rules for the identity detections that have one;
+                                             spray, MFA fatigue and reset-then-register are Sigma v2
+                                             correlation rules (base rules + correlation, one
+                                             multi-document file), executed and tested by Jackal
     queries/<same path>.{kql,spl,lucene,esql} the Translator's output for each Sigma rule
     queries/identity/<detection id>.production.kql   the hand-written production KQL for every
                                              identity detection (including the correlation /
@@ -31,7 +34,9 @@ import zipfile
 from datetime import date
 from typing import Any
 
-from app.modules.bianca import identity, sigma, testfire, translate
+import yaml
+
+from app.modules.bianca import correlation, identity, sigma, testfire, translate
 from app.modules.bianca.catalog import load_catalog
 from app.modules.killchain.logstore import load_events
 
@@ -56,6 +61,38 @@ def _queries(base: str, rule_yaml: str) -> dict[str, str]:
         if value:
             out[f"queries/{base}.{ext}"] = value.rstrip() + "\n"
     return out
+
+
+def correlation_yaml(
+    detection_id: str, raw: dict[str, Any], attack_id: str, today: date
+) -> tuple[str, str]:
+    """A Sigma v2 correlation as one multi-document YAML: the base rules, then the correlation
+    referencing them by name. Returns (text, correlation rule id)."""
+    correlation.parse(raw)  # refuse to export a correlation Jackal can't execute
+    stamp = {"author": "Jackal", "date": today.isoformat()}
+    docs: list[dict[str, Any]] = []
+    for base in raw["rules"]:
+        doc = {
+            "title": base["title"],
+            "id": sigma.rule_id(f"identity:{detection_id}:{base['name']}", attack_id),
+            "name": base["name"],
+            **{k: v for k, v in base.items() if k not in ("title", "name")},
+            **stamp,
+        }
+        sigma.validate_sigma_yaml(sigma.dump_yaml(doc))
+        docs.append(doc)
+    corr = raw["correlation"]
+    corr_id = sigma.rule_id(f"identity:{detection_id}", attack_id)
+    docs.append(
+        {
+            "title": corr["title"],
+            "id": corr_id,
+            **{k: v for k, v in corr.items() if k != "title"},
+            **stamp,
+        }
+    )
+    text = yaml.safe_dump_all(docs, sort_keys=False, allow_unicode=True, default_flow_style=False)
+    return text, corr_id
 
 
 def _note(rule_yaml: str) -> str | None:
@@ -112,18 +149,26 @@ def build(today: date | None = None) -> dict[str, str]:
             rule_text = sigma.dump_yaml(doc)
             sigma.validate_sigma_yaml(rule_text)
             files[f"rules/{base}.yml"] = rule_text
+        correlation_type = None
+        corr_id = None
+        if det.sigma_correlation is not None:
+            attack_id = techniques.get(det.id, ["T0000"])[0]
+            corr_text, corr_id = correlation_yaml(det.id, det.sigma_correlation, attack_id, today)
+            files[f"rules/{base}.yml"] = corr_text
+            correlation_type = det.sigma_correlation["correlation"]["correlation"]["type"]
         files[f"queries/{base}.production.kql"] = det.kql_text.rstrip() + "\n"
         queries = _queries(base, rule_text) if rule_text else {}
         files.update(queries)
 
         rules.append(
             {
-                "path": f"rules/{base}.yml" if rule_text else None,
+                "path": f"rules/{base}.yml" if (rule_text or correlation_type) else None,
                 "id": (
                     sigma.rule_id(f"identity:{det.id}", (det.attack_ids or ["T0000"])[0])
                     if rule_text
-                    else None
+                    else corr_id
                 ),
+                "correlation": correlation_type,
                 "title": det.name,
                 "detection_id": det.id,
                 "attack_ids": techniques.get(det.id, det.attack_ids),

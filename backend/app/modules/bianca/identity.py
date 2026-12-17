@@ -49,6 +49,8 @@ class IdentityDetection(BaseModel):
     kql: list[str]
     sigma_rule: SigmaRuleSpec | None = None
     sigma_note: str | None = None
+    # Sigma v2 correlation: {"rules": [named base rules], "correlation": correlation doc}.
+    sigma_correlation: dict[str, Any] | None = None
     response: str = ""
     source: str = SOURCE  # the fixture file this detection was loaded from
 
@@ -381,7 +383,7 @@ _MFA_DENIED = 500121
 _MOBILE_OS = {"iOS", "Android"}
 
 
-def _windows_meeting(
+def windows_meeting(
     rows: list[LogRecord], window_s: int, enough: Callable[[Counter[Any], int], bool], key: Any
 ) -> set[str]:
     """Keys of every row inside some time window that satisfies `enough`.
@@ -419,7 +421,7 @@ def _password_spray(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             by_ip[r.get("IPAddress")].append(r)
     fired: set[str] = set()
     for rows in by_ip.values():
-        fired |= _windows_meeting(
+        fired |= windows_meeting(
             rows,
             ctx.spray_window_s,
             lambda users, _n: len(users) >= ctx.spray_users,
@@ -436,7 +438,7 @@ def _mfa_fatigue(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             by_user[r.get("UserPrincipalName")].append(r)
     fired: set[str] = set()
     for rows in by_user.values():
-        fired |= _windows_meeting(
+        fired |= windows_meeting(
             rows,
             ctx.fatigue_window_s,
             lambda _users, n: n >= ctx.fatigue_prompts,

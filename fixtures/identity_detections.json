@@ -187,8 +187,85 @@
         "| project ResetTime, RegTime = TimeGenerated, Target, ResetBy, RegIp"
       ],
       "sigma_rule": null,
-      "sigma_note": "Correlation across two audit events in a time window \u2014 expressed as KQL rather than a single Sigma selection.",
-      "response": "Call the user back on a directory number, revoke sessions, remove the newly registered method, and review the help-desk ticket and who approved it."
+      "sigma_note": "A Sigma v2 correlation rule (base rule + correlation), executed and cross-checked by Jackal; the KQL is the production equivalent.",
+      "response": "Call the user back on a directory number, revoke sessions, remove the newly registered method, and review the help-desk ticket and who approved it.",
+      "sigma_correlation": {
+        "rules": [
+          {
+            "name": "jackal_admin_reset",
+            "title": "Admin reset of a user's password or MFA methods",
+            "status": "experimental",
+            "description": "Admin reset of a user's password or MFA methods.",
+            "logsource": {
+              "product": "azure",
+              "service": "auditlogs"
+            },
+            "detection": {
+              "selection": {
+                "OperationName": [
+                  "Reset user password",
+                  "Reset password (by admin)",
+                  "Reset user MFA methods"
+                ]
+              },
+              "condition": "selection"
+            },
+            "level": "low",
+            "tags": [
+              "attack.persistence",
+              "attack.t1098.005"
+            ]
+          },
+          {
+            "name": "jackal_security_info_registered",
+            "title": "User registered a new authentication method",
+            "status": "experimental",
+            "description": "User registered a new authentication method.",
+            "logsource": {
+              "product": "azure",
+              "service": "auditlogs"
+            },
+            "detection": {
+              "selection": {
+                "OperationName": "User registered security info"
+              },
+              "condition": "selection"
+            },
+            "level": "low",
+            "tags": [
+              "attack.persistence",
+              "attack.t1098.005"
+            ]
+          }
+        ],
+        "correlation": {
+          "title": "Password reset followed by new MFA registration",
+          "status": "experimental",
+          "description": "A help-desk reset is followed within an hour by the same user registering a new authentication method.",
+          "correlation": {
+            "type": "temporal_ordered",
+            "rules": [
+              "jackal_admin_reset",
+              "jackal_security_info_registered"
+            ],
+            "group-by": [
+              "user"
+            ],
+            "aliases": {
+              "user": {
+                "jackal_admin_reset": "TargetResources.userPrincipalName",
+                "jackal_security_info_registered": "InitiatedBy.user.userPrincipalName"
+              }
+            },
+            "timespan": "1h"
+          },
+          "level": "high",
+          "tags": [
+            "attack.persistence",
+            "attack.t1098.005"
+          ]
+        }
+      }
     },
     {
       "id": "det-signin-after-reset",
@@ -234,8 +311,57 @@
         "| where Users >= 5"
       ],
       "sigma_rule": null,
-      "sigma_note": "A distinct-count aggregation over a time window \u2014 expressed as KQL rather than a single Sigma selection.",
-      "response": "Block the source IP, check every sprayed account for a later success, and enforce a banned-password list."
+      "sigma_note": "A Sigma v2 correlation rule (base rule + correlation), executed and cross-checked by Jackal; the KQL is the production equivalent.",
+      "response": "Block the source IP, check every sprayed account for a later success, and enforce a banned-password list.",
+      "sigma_correlation": {
+        "rules": [
+          {
+            "name": "jackal_failed_password",
+            "title": "Entra sign-in failed with a wrong password",
+            "status": "experimental",
+            "description": "Entra sign-in failed with a wrong password.",
+            "logsource": {
+              "product": "azure",
+              "service": "signinlogs"
+            },
+            "detection": {
+              "selection": {
+                "ResultType": 50126
+              },
+              "condition": "selection"
+            },
+            "level": "low",
+            "tags": [
+              "attack.credential-access",
+              "attack.t1110.003"
+            ]
+          }
+        ],
+        "correlation": {
+          "title": "Password spray from one source",
+          "status": "experimental",
+          "description": "One IP fails password sign-in for five or more distinct users within fifteen minutes.",
+          "correlation": {
+            "type": "value_count",
+            "rules": [
+              "jackal_failed_password"
+            ],
+            "group-by": [
+              "IPAddress"
+            ],
+            "timespan": "15m",
+            "condition": {
+              "gte": 5,
+              "field": "UserPrincipalName"
+            }
+          },
+          "level": "high",
+          "tags": [
+            "attack.credential-access",
+            "attack.t1110.003"
+          ]
+        }
+      }
     },
     {
       "id": "det-mfa-fatigue",
@@ -253,8 +379,56 @@
         "| where Prompts >= 5"
       ],
       "sigma_rule": null,
-      "sigma_note": "A count over a time window \u2014 expressed as KQL rather than a single Sigma selection.",
-      "response": "Call the user on a directory number, reset the password, and move them to number matching or phishing-resistant MFA."
+      "sigma_note": "A Sigma v2 correlation rule (base rule + correlation), executed and cross-checked by Jackal; the KQL is the production equivalent.",
+      "response": "Call the user on a directory number, reset the password, and move them to number matching or phishing-resistant MFA.",
+      "sigma_correlation": {
+        "rules": [
+          {
+            "name": "jackal_mfa_denied",
+            "title": "Entra MFA prompt denied or not answered",
+            "status": "experimental",
+            "description": "Entra MFA prompt denied or not answered.",
+            "logsource": {
+              "product": "azure",
+              "service": "signinlogs"
+            },
+            "detection": {
+              "selection": {
+                "ResultType": 500121
+              },
+              "condition": "selection"
+            },
+            "level": "low",
+            "tags": [
+              "attack.credential-access",
+              "attack.t1621"
+            ]
+          }
+        ],
+        "correlation": {
+          "title": "MFA push bombing",
+          "status": "experimental",
+          "description": "Five or more denied or unanswered MFA prompts for one user within ten minutes.",
+          "correlation": {
+            "type": "event_count",
+            "rules": [
+              "jackal_mfa_denied"
+            ],
+            "group-by": [
+              "UserPrincipalName"
+            ],
+            "timespan": "10m",
+            "condition": {
+              "gte": 5
+            }
+          },
+          "level": "high",
+          "tags": [
+            "attack.credential-access",
+            "attack.t1621"
+          ]
+        }
+      }
     },
     {
       "id": "det-mfa-fatigue-accept",

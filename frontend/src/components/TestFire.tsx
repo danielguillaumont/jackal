@@ -44,6 +44,14 @@ function DetectionRow({ d }: { d: TestFireDetection }) {
         <Badge tone={READY_TONE[d.readiness]}>{d.readiness}</Badge>
         <span className="min-w-0 flex-1 truncate text-sm text-paper-100">{d.name}</span>
         <span className="shrink-0 font-mono text-[11px] text-paper-500">{d.attack_ids.join(" ")}</span>
+        {d.sigma_agrees !== null && (
+          <span
+            title="The exported Sigma rule, run on the same events"
+            className={`shrink-0 font-mono text-[10px] ${d.sigma_agrees ? "text-emerald-400" : "text-amber-300"}`}
+          >
+            {d.sigma_agrees ? "sigma ✓" : `sigma ≠ (${d.sigma_rows})`}
+          </span>
+        )}
         {d.fired_rows > 0 ? (
           <Badge tone="red">
             fired {d.fired_rows} · {d.users.length} users
