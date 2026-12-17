@@ -116,4 +116,9 @@ def downgrade() -> None:
 
     op.drop_table('user')
     op.drop_table('engagement')
+    # PostgreSQL keeps enum types after their table is dropped; SQLite has none (no-op there).
+    sa.Enum(name='targetkind').drop(op.get_bind(), checkfirst=True)
+    sa.Enum(name='commissionstatus').drop(op.get_bind(), checkfirst=True)
+    sa.Enum(name='role').drop(op.get_bind(), checkfirst=True)
+    sa.Enum(name='engagementstatus').drop(op.get_bind(), checkfirst=True)
     # ### end Alembic commands ###

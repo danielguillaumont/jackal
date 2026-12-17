@@ -5,7 +5,7 @@ WORKDIR /srv/backend
 
 COPY backend/pyproject.toml ./
 COPY backend/app ./app
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[postgres]"
 
 COPY backend/alembic.ini ./
 COPY backend/alembic ./alembic

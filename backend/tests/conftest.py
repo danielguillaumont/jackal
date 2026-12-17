@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -9,13 +10,14 @@ from datetime import datetime, timedelta
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 import app.models  # noqa: F401
 from app.core import security
 from app.core.clock import get_now, utcnow
-from app.core.db import get_session
+from app.core.db import enforce_sqlite_foreign_keys, get_session
 from app.core.security import create_access_token, hash_password
 from app.main import create_app
 from app.models.enums import Role
@@ -33,10 +35,34 @@ class Clock:
         self.now = self.now + timedelta(**kwargs)
 
 
+# Set to a PostgreSQL URL (CI does) to run the whole suite against PostgreSQL instead of an
+# in-memory SQLite database. The schema is built once; each test starts from empty tables.
+TEST_DATABASE_URL = os.environ.get("JACKAL_TEST_DATABASE_URL", "")
+
+
+@pytest.fixture(scope="session")
+def _server_engine():  # type: ignore[no-untyped-def]
+    if not TEST_DATABASE_URL:
+        yield None
+        return
+    eng = create_engine(TEST_DATABASE_URL)
+    SQLModel.metadata.drop_all(eng)
+    SQLModel.metadata.create_all(eng)
+    yield eng
+    SQLModel.metadata.drop_all(eng)
+    eng.dispose()
+
+
 @pytest.fixture
-def engine():  # type: ignore[no-untyped-def]
-    eng = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+def engine(_server_engine):  # type: ignore[no-untyped-def]
+    if _server_engine is not None:
+        tables = ", ".join(f'"{t.name}"' for t in SQLModel.metadata.sorted_tables)
+        with _server_engine.begin() as conn:
+            conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        yield _server_engine
+        return
+    eng = enforce_sqlite_foreign_keys(
+        create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     )
     SQLModel.metadata.create_all(eng)
     yield eng

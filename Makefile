@@ -4,11 +4,15 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo up seed down reset logs test lint mirage-regress verify-receipt test-fire readiness detection-pack
+.PHONY: demo demo-postgres up seed down reset logs test test-postgres lint mirage-regress verify-receipt test-fire readiness detection-pack
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
 	@echo "Jackal is up: http://localhost:$(UI_PORT)  (lead@jackal.local / jackal-demo)"
+
+demo-postgres:  ## The demo on PostgreSQL instead of SQLite (the shape of a real deployment)
+	$(COMPOSE) -f docker-compose.yml -f docker-compose.postgres.yml --profile demo up --build -d
+	@echo "Jackal is up on PostgreSQL: http://localhost:$(UI_PORT)  (lead@jackal.local / jackal-demo)"
 
 up:  ## Boot API + UI without seeding
 	$(COMPOSE) up --build -d
@@ -28,6 +32,13 @@ logs:
 test:  ## Backend tests + frontend type-check/build
 	cd backend && pytest
 	cd frontend && npm run build
+
+# Needs a PostgreSQL server; CI provides one. Two databases: one for the suite, one that the
+# migration tests build from empty and tear down again.
+PG_URL ?= postgresql+psycopg://jackal:jackal@127.0.0.1:5432
+test-postgres:  ## Backend tests + migration checks against PostgreSQL: make test-postgres PG_URL=...
+	cd backend && JACKAL_TEST_DATABASE_URL=$(PG_URL)/jackal_test \
+		JACKAL_TEST_MIGRATION_DATABASE_URL=$(PG_URL)/jackal_migrate pytest
 
 mirage-regress:  ## Re-run every Mirage probe offline; fail if a held guardrail now bypasses
 	python scripts/mirage_regress.py --strict

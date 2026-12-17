@@ -44,3 +44,5 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_ledgerentry_technique'))
         batch_op.drop_index(batch_op.f('ix_ledgerentry_engagement_id'))
     op.drop_table('ledgerentry')
+    # PostgreSQL keeps enum types after their table is dropped; SQLite has none (no-op there).
+    sa.Enum(name='ledgeroutcome').drop(op.get_bind(), checkfirst=True)

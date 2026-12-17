@@ -1,6 +1,6 @@
 # Reproducible backend dependency lock (full transitive closure).
 # Regenerate after changing backend/pyproject.toml:
-#   python -m venv /tmp/lock && /tmp/lock/bin/pip install -e "backend[dev]" \
+#   python -m venv /tmp/lock && /tmp/lock/bin/pip install -e "backend[dev,postgres]" \
 #     && /tmp/lock/bin/pip freeze --exclude-editable > backend/constraints.txt
 # CI installs with `-c backend/constraints.txt` so builds are reproducible and
 # a malicious or broken new release cannot land silently. Dependabot proposes bumps.
@@ -33,6 +33,8 @@ packaging==26.4
 pathspec==1.1.1
 platformdirs==4.15.1
 pluggy==1.7.0
+psycopg==3.3.10
+psycopg-binary==3.3.10
 pycparser==3.12
 pydantic==2.14.4
 pydantic_core==2.50.5

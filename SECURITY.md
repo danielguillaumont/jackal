@@ -32,8 +32,9 @@ Jackal defaults are tuned for a fully **offline demo**. Before any non-demo use:
 4. **Terminate TLS** at a reverse proxy and restrict `JACKAL_CORS_ORIGINS` to the exact UI origin
    — never `*`. Serve the UI and API from one origin: the UI's session is a `__Host-` cookie,
    `Secure` and `SameSite=Strict` in production (`JACKAL_COOKIE_SECURE` overrides).
-5. **Use a hardened RDBMS** (not the demo SQLite) with least-privilege DB credentials and encrypted,
-   access-controlled backups. The database is a sensitive asset (it holds dossiers and the keys'
+5. **Use PostgreSQL**, not the demo SQLite (`pip install "jackal[postgres]"`,
+   `JACKAL_DATABASE_URL=postgresql+psycopg://...`, see `docker-compose.postgres.yml`), with
+   least-privilege DB credentials and encrypted, access-controlled backups. The database is a sensitive asset (it holds dossiers and the keys'
    blast radius).
 6. **Protect and rotate the seal key** (KMS/HSM recommended) and **export sealed audit checkpoints
    out-of-band** so a later database rewrite is detectable offline with `scripts/verify_receipt.py`

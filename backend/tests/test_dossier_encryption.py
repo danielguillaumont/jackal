@@ -1,7 +1,7 @@
 """Dossier values are encrypted at rest (SECURITY_REVIEW: data-at-rest).
 
 The application layer always sees plaintext, but the raw database column must be ciphertext so an
-exfiltrated SQLite file does not reveal collected OSINT.
+exfiltrated database file does not reveal collected OSINT.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from sqlmodel import Session
 from app.core import crypto
 from app.core.clock import utcnow
 from app.models.dossier import DossierItem
+from app.models.engagement import Engagement, Target
 
 
 def test_crypto_round_trip() -> None:
@@ -33,9 +34,17 @@ def test_legacy_plaintext_reads_through() -> None:
 
 def test_value_is_ciphertext_at_rest_but_plaintext_via_orm(session: Session) -> None:
     secret = "sensitive-finding-42"
+    engagement = Engagement(name="E", client_name="C")
+    session.add(engagement)
+    session.flush()
+    assert engagement.id is not None
+    target = Target(engagement_id=engagement.id, name="Avery Stone")
+    session.add(target)
+    session.flush()
+    assert target.id is not None
     session.add(
         DossierItem(
-            target_id=1,
+            target_id=target.id,
             source="mock",
             data_type="email",
             value=secret,

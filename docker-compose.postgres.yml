@@ -1,0 +1,31 @@
+# Run the stack on PostgreSQL instead of SQLite (the shape of a real deployment):
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml --profile demo up --build
+# (= make demo-postgres). Set JACKAL_DB_PASSWORD in .env for anything beyond a local demo.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: jackal
+      POSTGRES_PASSWORD: ${JACKAL_DB_PASSWORD:-jackal-local-only}
+      POSTGRES_DB: jackal
+    volumes:
+      - jackal-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jackal -d jackal"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    environment:
+      JACKAL_DATABASE_URL: postgresql+psycopg://jackal:${JACKAL_DB_PASSWORD:-jackal-local-only}@db:5432/jackal
+    depends_on:
+      db:
+        condition: service_healthy
+
+  seed:
+    environment:
+      JACKAL_DATABASE_URL: postgresql+psycopg://jackal:${JACKAL_DB_PASSWORD:-jackal-local-only}@db:5432/jackal
+
+volumes:
+  jackal-pg:
