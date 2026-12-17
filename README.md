@@ -24,7 +24,7 @@ Around that core it runs the human side of the engagement: simulated phishing an
 
 1. **Scope it.** The client signs a commission: which people, which channels, which window. Nothing operational runs without it, and every refusal is logged.
 2. **Run the human campaign.** Deliver through GoPhish (or Jackal's benign simulation) and import the results with The Courier. Out-of-scope recipients and events outside the window are refused.
-3. **Test-fire the detections.** The client's SOC exports a week of Entra logs. `python scripts/test_fire.py signins.json audits.json risk.json` (or the Bianca view) shows what fires, what is blind and why, and the false-positive rate on a known-clean week.
+3. **Test-fire the detections.** The client's SOC exports a week of Entra, Okta or Google Workspace logs ([how](docs/TEST_FIRE.md)). `python scripts/test_fire.py signins.json audits.json risk.json` (or the Bianca view) shows what fires, what is blind and why, and the false-positive rate on a known-clean week.
 4. **Score it.** One click turns the Test Fire into Ledger outcomes per ATT&CK technique (fired → logged, blind → missed); the blue team upgrades what their SIEM actually alerted on.
 5. **Hand over proof.** The Debrief (technical, executive, legal) leads with the gaps and the fixes; the evidence bundle seals the commission, the audit chain and every file for offline verification.
 
@@ -159,6 +159,9 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make logs` | Follow backend + frontend logs |
 | `make test` | Backend tests (`pytest`) + frontend type-check/build — run locally, not in Docker |
 | `make mirage-regress` | Re-run every Mirage probe offline; fail on a guardrail regression |
+| `make test-fire FILES="…"` | Run the identity detections on your own exported logs ([guide](docs/TEST_FIRE.md)) |
+| `make readiness` | CI gate: sample exports in sync, every detection ready on the full export |
+| `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
 **Status:** all tests passing — 623 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.

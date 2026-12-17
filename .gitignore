@@ -39,3 +39,6 @@ Thumbs.db
 
 # Generated reports
 backend/reports/
+
+# Local exports (make detection-pack, test-fire reports)
+out/

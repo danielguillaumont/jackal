@@ -47,3 +47,6 @@ jobs:
 
       - name: Mirage rehearsal (guardrail regression)
         run: make mirage-regress
+
+      - name: Detection readiness (Test Fire on the sample exports)
+        run: make readiness

@@ -4,7 +4,7 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo up seed down reset logs test lint mirage-regress verify-receipt
+.PHONY: demo up seed down reset logs test lint mirage-regress verify-receipt test-fire readiness detection-pack
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
@@ -31,6 +31,20 @@ test:  ## Backend tests + frontend type-check/build
 
 mirage-regress:  ## Re-run every Mirage probe offline; fail if a held guardrail now bypasses
 	python scripts/mirage_regress.py --strict
+
+test-fire:  ## Run the identity detections on your own exports: make test-fire FILES="signins.json audits.json"
+	python scripts/test_fire.py $(FILES) $(ARGS)
+
+readiness:  ## CI gate on the bundled sample exports: samples in sync, every detection ready
+	python scripts/make_testfire_samples.py > /dev/null
+	git diff --exit-code -- fixtures/testfire
+	python scripts/test_fire.py fixtures/testfire/graph_signins.json \
+		fixtures/testfire/graph_directory_audits.json fixtures/testfire/graph_risk_detections.json \
+		--hosting-asns 65001 --fail-on degraded > /dev/null
+	@echo "readiness: sample exports in sync; every identity detection ready on the full export"
+
+detection-pack:  ## Export every detection as detection-as-code: make detection-pack OUT=out/detections
+	python scripts/export_sigma.py $(or $(OUT),out/detections)
 
 verify-receipt:  ## Verify a sealed audit receipt or commission seal offline: make verify-receipt FILE=receipt.json
 	python scripts/verify_receipt.py $(FILE) $(if $(KEY),--public-key $(KEY))
