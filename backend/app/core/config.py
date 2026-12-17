@@ -21,6 +21,13 @@ def _env(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
 
+def _flag(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "Jackal"
@@ -93,6 +100,44 @@ class Settings:
             int(x) for x in _env("JACKAL_HOSTING_ASNS", "65001").split(",") if x.strip()
         ]
     )
+
+    # Operator single sign-on (OpenID Connect). Empty issuer = SSO off; the offline demo uses
+    # local Argon2id accounts. See docs/SSO.md for the IdP-side setup (Entra ID, Okta).
+    oidc_issuer: str = field(default_factory=lambda: _env("JACKAL_OIDC_ISSUER", "").rstrip("/"))
+    oidc_client_id: str = field(default_factory=lambda: _env("JACKAL_OIDC_CLIENT_ID", ""))
+    # Signing keys: a JWKS URL (fetched, cached, refreshed on an unknown key id) or a JWKS file
+    # (air-gapped deployments, and the tests).
+    oidc_jwks_url: str = field(default_factory=lambda: _env("JACKAL_OIDC_JWKS_URL", ""))
+    oidc_jwks_file: str = field(default_factory=lambda: _env("JACKAL_OIDC_JWKS_FILE", ""))
+    # Where the SPA sends the browser (authorization code + PKCE) and redeems the code.
+    oidc_authorize_url: str = field(default_factory=lambda: _env("JACKAL_OIDC_AUTHORIZE_URL", ""))
+    oidc_token_url: str = field(default_factory=lambda: _env("JACKAL_OIDC_TOKEN_URL", ""))
+    oidc_scopes: str = field(
+        default_factory=lambda: _env("JACKAL_OIDC_SCOPES", "openid email profile")
+    )
+    oidc_label: str = field(default_factory=lambda: _env("JACKAL_OIDC_LABEL", "Sign in with SSO"))
+    # Which ID-token claim names the operator ("email"; Entra ID usually "preferred_username").
+    oidc_username_claim: str = field(
+        default_factory=lambda: _env("JACKAL_OIDC_USERNAME_CLAIM", "email")
+    )
+    # Role mapping: IdP group/app-role value -> Jackal role, e.g.
+    # "JackalLead=lead,JackalOperator=operator,JackalObserver=client_observer". When set, the IdP
+    # is authoritative: a sign-in that maps to no role is refused, and a changed role is synced.
+    oidc_role_claim: str = field(default_factory=lambda: _env("JACKAL_OIDC_ROLE_CLAIM", "roles"))
+    oidc_role_map: str = field(default_factory=lambda: _env("JACKAL_OIDC_ROLE_MAP", ""))
+    # Create an operator on first SSO sign-in (needs a mapped role). Off = pre-provisioned only.
+    oidc_jit: bool = field(default_factory=lambda: _flag("JACKAL_OIDC_JIT", False))
+    # Refuse an ID token whose `amr` claim shows no second factor.
+    oidc_require_mfa: bool = field(default_factory=lambda: _flag("JACKAL_OIDC_REQUIRE_MFA", False))
+    # An ID token is accepted once, and only this many seconds after the IdP issued it.
+    oidc_max_age_seconds: int = field(
+        default_factory=lambda: int(_env("JACKAL_OIDC_MAX_AGE_SECONDS", "600"))
+    )
+    # Local email + password sign-in. A production deployment with SSO must turn this off.
+    local_login: bool = field(default_factory=lambda: _flag("JACKAL_LOCAL_LOGIN", True))
+
+    def oidc_enabled(self) -> bool:
+        return bool(self.oidc_issuer)
 
     def is_production(self) -> bool:
         """True for staging/prod — the environments where the boot guard is fail-closed."""

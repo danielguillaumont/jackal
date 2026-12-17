@@ -17,6 +17,7 @@ import binascii
 from dataclasses import dataclass
 
 from app.core.config import DEV_JWT_SECRET, DEV_SIGNING_KEY, Settings
+from app.models.enums import Role
 
 MIN_SECRET_LEN = 32
 MIN_UNIQUE_CHARS = 8
@@ -105,7 +106,85 @@ def check_settings(settings: Settings) -> list[BootFinding]:
             )
         )
 
+    findings.extend(_check_sso(settings))
     return findings
+
+
+def _https(url: str) -> bool:
+    return url.startswith("https://")
+
+
+def _check_sso(settings: Settings) -> list[BootFinding]:
+    """Operator sign-in posture: SSO configured completely, and local passwords off in prod."""
+    prod = settings.is_production()
+    out: list[BootFinding] = []
+    if not settings.oidc_enabled():
+        if not settings.local_login:
+            out.append(
+                BootFinding(
+                    "error",
+                    "no_sign_in_method",
+                    "JACKAL_LOCAL_LOGIN is off and SSO is not configured; nobody can sign in",
+                )
+            )
+        elif prod:
+            out.append(
+                BootFinding(
+                    "warning",
+                    "sso_unset",
+                    "Operators sign in with local passwords; configure JACKAL_OIDC_* for SSO + MFA",
+                )
+            )
+        return out
+
+    if not settings.oidc_client_id:
+        out.append(BootFinding("error", "oidc_client_id_unset", "JACKAL_OIDC_CLIENT_ID is unset"))
+    if not (settings.oidc_jwks_url or settings.oidc_jwks_file):
+        out.append(
+            BootFinding(
+                "error",
+                "oidc_jwks_unset",
+                "Set JACKAL_OIDC_JWKS_URL or JACKAL_OIDC_JWKS_FILE so ID tokens can be verified",
+            )
+        )
+    remote = [settings.oidc_issuer, settings.oidc_jwks_url, settings.oidc_authorize_url]
+    if prod and any(u and not _https(u) for u in remote + [settings.oidc_token_url]):
+        out.append(BootFinding("error", "oidc_not_https", "Every JACKAL_OIDC_* URL must be https"))
+    try:
+        for pair in settings.oidc_role_map.split(","):
+            if pair.strip():
+                source, target = pair.split("=", 1)
+                if not source.strip():
+                    raise ValueError
+                Role(target.strip())
+    except ValueError:
+        out.append(
+            BootFinding(
+                "error",
+                "oidc_role_map_invalid",
+                "JACKAL_OIDC_ROLE_MAP must be 'idp-value=role,...' with roles "
+                + "|".join(r.value for r in Role),
+            )
+        )
+    if settings.oidc_jit and not settings.oidc_role_map.strip():
+        out.append(
+            BootFinding(
+                "error",
+                "oidc_jit_without_roles",
+                "JACKAL_OIDC_JIT needs JACKAL_OIDC_ROLE_MAP: JIT users take their role "
+                "from the IdP",
+            )
+        )
+    if settings.local_login:
+        out.append(
+            BootFinding(
+                "error" if prod else "warning",
+                "local_login_with_sso",
+                "SSO is configured but local password sign-in is still on; "
+                "set JACKAL_LOCAL_LOGIN=off",
+            )
+        )
+    return out
 
 
 def enforce_boot(settings: Settings) -> list[BootFinding]:

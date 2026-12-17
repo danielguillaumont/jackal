@@ -24,8 +24,8 @@ Nothing is blocking the demo. These items are deliberately deferred or need the 
 ## Deferred (out of scope for the demo)
 - **Real connectors.** SpiderFoot / BBOT / theHarvester / Burp adapters are interface stubs; the mock,
   fixture-backed connectors are the default so the demo makes no external calls.
-- **Production authentication.** Local Argon2id passwords are demo-grade; production would front
-  `POST /auth/login` with SSO + enforced MFA (OIDC/SAML) and disable local passwords.
+- **SAML.** Operator SSO is OpenID Connect only (`POST /auth/oidc`, docs/SSO.md). SAML-only IdPs
+  need an OIDC bridge (most offer one). Local Argon2id passwords remain for the offline demo.
 - **Signing keys.** The commission HMAC key and JWT secret come from env vars; production would use a KMS/HSM
   and an asymmetric signature so the client can verify without the server secret.
 - **Real message delivery.** Norman records simulation stages; it does not send email/SMS or place calls.

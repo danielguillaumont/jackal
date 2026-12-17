@@ -62,8 +62,11 @@ Phase 2 adds an **offline, key-anchored** control (sealed checkpoints) that surv
 - *Controls:* **fail-closed boot validation** refuses to start in `JACKAL_ENV=prod` (or staging)
   when any secret is unset, a known dev default, or too short/low-entropy (**built**). Per-request
   identity re-reads the live `User` row, so a token can't assert a role the DB doesn't grant.
-  *Roadmap:* front local login with the client's OIDC/SAML + enforced MFA and disable local
-  passwords in prod.
+  **Operator SSO (built):** OIDC ID tokens verified against the IdP's JWKS (asymmetric
+  algorithms only, `iss`/`aud`/`azp`/`exp`/`nbf`, nonce-bound, accepted once and only within
+  10 minutes of issue), optional `amr` MFA check, IdP-authoritative roles with least privilege on
+  conflict and token revocation on downgrade. Production with SSO must disable local passwords
+  (boot-enforced).
 
 ### Tampering
 - *Threat:* rewrite the audit log, flip an unsigned authorizing field, swap a fixture.

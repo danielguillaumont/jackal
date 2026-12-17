@@ -25,8 +25,10 @@ Jackal defaults are tuned for a fully **offline demo**. Before any non-demo use:
    Generate secrets with a CSPRNG; never reuse the published dev defaults.
 2. **Set `JACKAL_ENV=prod`.** This makes the startup validation fail-closed: the app will not boot
    on a missing, dev-default, or low-entropy secret.
-3. **Front authentication with the client's SSO (OIDC/SAML) and enforce MFA**; disable local
-   passwords. The built-in `/auth/login` exists so the demo runs offline.
+3. **Sign operators in through your IdP (OIDC) and turn local passwords off.** Set the
+   `JACKAL_OIDC_*` variables and `JACKAL_LOCAL_LOGIN=off` (see [docs/SSO.md](docs/SSO.md)); the
+   boot guard refuses a production deployment that has SSO but leaves `/auth/login` open.
+   Enforce MFA in the IdP, and optionally in Jackal with `JACKAL_OIDC_REQUIRE_MFA=on`.
 4. **Terminate TLS** at a reverse proxy and restrict `JACKAL_CORS_ORIGINS` to the exact UI origin
    — never `*`.
 5. **Use a hardened RDBMS** (not the demo SQLite) with least-privilege DB credentials and encrypted,

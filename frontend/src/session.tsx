@@ -7,6 +7,7 @@ interface SessionState {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginSso: (idToken: string, nonce: string) => Promise<void>;
   logout: () => void;
   engagements: Engagement[];
   engagement: Engagement | null;
@@ -85,6 +86,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   };
 
+  const loginSso = async (idToken: string, nonce: string) => {
+    const res = await api.ssoSignIn(idToken, nonce);
+    setToken(res.access_token);
+    setUser(res.user);
+  };
+
   const logout = () => {
     setToken(null);
     setUser(null);
@@ -104,6 +111,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     user,
     ready,
     login,
+    loginSso,
     logout,
     engagements,
     engagement,

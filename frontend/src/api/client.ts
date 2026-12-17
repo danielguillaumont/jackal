@@ -1263,11 +1263,27 @@ export interface CourierReport {
   audit_event_id: number;
 }
 
+/** Which sign-in methods the deployment offers; `sso` holds only public OIDC client values. */
+export interface AuthConfig {
+  local_login: boolean;
+  sso: {
+    issuer: string;
+    client_id: string;
+    authorize_url: string;
+    token_url: string;
+    scopes: string;
+    label: string;
+  } | null;
+}
+
 export const api = {
   health: () => get<{ status: string }>("/health"),
   login: (email: string, password: string) =>
     post<{ access_token: string; user: User }>("/auth/login", { email, password }),
   me: () => get<User>("/auth/me"),
+  authConfig: () => get<AuthConfig>("/auth/config"),
+  ssoSignIn: (id_token: string, nonce: string) =>
+    post<{ access_token: string; user: User }>("/auth/oidc", { id_token, nonce }),
 
   engagements: () => get<Engagement[]>("/engagements"),
   createEngagement: (name: string, client_name: string) =>

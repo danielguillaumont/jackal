@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from app.core import oidc
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.ratelimit import LoginThrottle
 from app.core.rbac import get_current_user, lead_only, require_recent_auth
@@ -15,6 +17,29 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 class LogoutResponse(BaseModel):
     revoked: bool
+
+
+class SsoConfig(BaseModel):
+    """What the SPA needs to start an authorization-code + PKCE sign-in. All public values."""
+
+    issuer: str
+    client_id: str
+    authorize_url: str
+    token_url: str
+    scopes: str
+    label: str
+
+
+class AuthConfig(BaseModel):
+    local_login: bool
+    sso: SsoConfig | None
+
+
+class SsoSignIn(BaseModel):
+    """An ID token from the IdP, and the nonce the browser generated for this sign-in."""
+
+    id_token: str = Field(min_length=16, max_length=16_384)
+    nonce: str = Field(min_length=16, max_length=256)
 
 
 class AccountStateRequest(BaseModel):
@@ -40,10 +65,12 @@ def login(
     It is pinned as the sole exemption in the §2.1 credential-capture invariant test. The value is
     verified against an Argon2id hash and is never logged, audited, or persisted.
 
-    Production note: in a real deployment this local login would be fronted by the client's or
-    the red team's SSO with enforced MFA (OIDC/SAML), and local passwords disabled. It exists here
-    so the demo runs fully offline.
+    Production: sign in through the team's IdP (`POST /auth/oidc`) and set JACKAL_LOCAL_LOGIN=off;
+    the boot guard refuses a production deployment that has SSO but leaves this route open. It
+    exists so the demo runs fully offline.
     """
+    if not get_settings().local_login:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="local_login_disabled")
     throttle: LoginThrottle = request.app.state.login_throttle
     key = body.email.strip().lower()
     retry = throttle.retry_after(key)
@@ -60,6 +87,50 @@ def login(
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="account_disabled")
     throttle.record_success(key)
+    return TokenResponse(
+        access_token=create_access_token(user.id, user.role.value, user.token_version),
+        user=to_user_read(user),
+    )
+
+
+@router.get("/config", response_model=AuthConfig)
+def auth_config() -> AuthConfig:
+    """Unauthenticated: which sign-in methods this deployment offers."""
+    settings = get_settings()
+    sso = None
+    if settings.oidc_enabled() and settings.oidc_authorize_url and settings.oidc_token_url:
+        sso = SsoConfig(
+            issuer=settings.oidc_issuer,
+            client_id=settings.oidc_client_id,
+            authorize_url=settings.oidc_authorize_url,
+            token_url=settings.oidc_token_url,
+            scopes=settings.oidc_scopes,
+            label=settings.oidc_label,
+        )
+    return AuthConfig(local_login=settings.local_login, sso=sso)
+
+
+@router.post("/oidc", response_model=TokenResponse)
+def sso_sign_in(
+    body: SsoSignIn, request: Request, session: Session = Depends(get_session)
+) -> TokenResponse:
+    """Exchange a verified IdP ID token for a Jackal session. No password ever reaches Jackal.
+
+    Refusals are 401/403 with a machine-readable reason (`wrong_audience`, `nonce_mismatch`,
+    `token_replayed`, `not_provisioned`, `no_role_assigned`, `mfa_required`, ...)."""
+    settings = get_settings()
+    try:
+        identity = oidc.verify_id_token(
+            body.id_token,
+            body.nonce,
+            settings,
+            request.app.state.oidc_keys,
+            request.app.state.oidc_replay,
+        )
+        user = oidc.resolve_user(session, identity, settings)
+    except oidc.OidcError as exc:
+        raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
+    assert user.id is not None
     return TokenResponse(
         access_token=create_access_token(user.id, user.role.value, user.token_version),
         user=to_user_read(user),
