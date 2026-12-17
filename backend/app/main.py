@@ -23,6 +23,7 @@ from app.api import (
     norman,
     sniper,
     tabletop,
+    tokens,
 )
 from app.core.boot import enforce_boot
 from app.core.config import get_settings
@@ -31,6 +32,7 @@ from app.middleware.gate import install_gate_handler
 ROUTERS = (
     health,
     auth,
+    tokens,
     engagements,
     commissions,
     audit,

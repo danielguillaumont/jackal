@@ -10,6 +10,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlmodel import Session
 
+from app.core import api_tokens
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.security import decode_access_token
@@ -46,6 +47,9 @@ def get_current_user(
     if presented is None:
         raise unauthorized
     token, via_cookie = presented
+    if not via_cookie and api_tokens.looks_like_token(token):
+        # Automation credential: scoped, route-allowlisted, optionally engagement-bound.
+        return api_tokens.authenticate(session, token, request)
     try:
         claims = decode_access_token(token)
         user_id = int(claims["sub"])
@@ -83,6 +87,11 @@ def require_recent_auth(
     therefore cannot, on its own, perform the hardest-to-undo actions (THREAT_MODEL: token theft).
     """
     assert presented is not None  # get_current_user already rejected a missing/invalid token
+    if api_tokens.looks_like_token(presented[0]):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"reason": "api_token_cannot_step_up"},
+        )
     window = timedelta(minutes=get_settings().step_up_window_minutes)
     try:
         claims = decode_access_token(presented[0])

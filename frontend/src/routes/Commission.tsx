@@ -10,6 +10,7 @@ import {
   type Commission,
   type Target,
 } from "../api/client";
+import ApiTokens from "../components/ApiTokens";
 import AuditLog from "../components/AuditLog";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls, short } from "../components/ui";
 import { useSession } from "../session";
@@ -521,6 +522,7 @@ export default function CommissionView() {
         <GateProbe targets={targets} onDone={changed} />
         <Targets eid={engagement.id} targets={targets} onDone={changed} />
       </div>
+      {canWrite && <ApiTokens eid={engagement.id} />}
       {canWrite &&
         (showDraft ? (
           <DraftForm

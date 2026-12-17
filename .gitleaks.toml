@@ -20,3 +20,10 @@ paths = [
 regexes = [
   '''dev-only-[A-Za-z0-9-]+''',   # the published dev-default JWT/signing keys (boot-guarded)
 ]
+
+# Jackal's own API tokens (jkl_<key id>_<secret>): fail the scan if one is ever committed.
+[[rules]]
+id = "jackal-api-token"
+description = "Jackal scoped API token"
+regex = '''\bjkl_[0-9a-f]{12}_[A-Za-z0-9_-]{40,}'''
+keywords = ["jkl_"]

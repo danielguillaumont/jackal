@@ -1296,6 +1296,27 @@ const signIn = (path: string, body: unknown) =>
     headers: COOKIE_SESSION,
   });
 
+/** A scoped API token for automation. `token` is present only in the create response. */
+export interface ApiToken {
+  id: number;
+  name: string;
+  prefix: string;
+  owner_id: number;
+  engagement_id: number | null;
+  scopes: string[];
+  created_at: string;
+  expires_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  token?: string;
+}
+
+export interface TokenScope {
+  name: string;
+  description: string;
+  available_to_you: boolean;
+}
+
 export const api = {
   health: () => get<{ status: string }>("/health"),
   login: (email: string, password: string) =>
@@ -1303,6 +1324,15 @@ export const api = {
   logout: () => post<{ revoked: boolean }>("/auth/logout"),
   me: () => get<User>("/auth/me"),
   authConfig: () => get<AuthConfig>("/auth/config"),
+  tokenScopes: () => get<TokenScope[]>("/auth/tokens/scopes"),
+  apiTokens: () => get<ApiToken[]>("/auth/tokens"),
+  createApiToken: (body: {
+    name: string;
+    scopes: string[];
+    ttl_days: number;
+    engagement_id: number | null;
+  }) => post<ApiToken>("/auth/tokens", body),
+  revokeApiToken: (id: number) => request<ApiToken>(`/auth/tokens/${id}`, { method: "DELETE" }),
   ssoSignIn: (id_token: string, nonce: string) => signIn("/auth/oidc", { id_token, nonce }),
   ssoCodeSignIn: (code: string, code_verifier: string, redirect_uri: string, nonce: string) =>
     signIn("/auth/oidc/code", {

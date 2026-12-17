@@ -97,6 +97,11 @@ jobs:
 Keep the report artifact's retention short: it contains user names and IP addresses from your
 logs. Jackal's own CI runs the same gate on its sample exports (`make readiness`).
 
+To keep each weekly run in the engagement as well (it feeds the debrief's proof of detection and
+the readiness drift report), add `--upload <api url> --engagement <id>` and give the job a
+scoped API token with `testfire:write` in `JACKAL_API_TOKEN` ([API tokens](API_TOKENS.md)). Only
+the run's summary is stored; the logs are not.
+
 ## 5. Ship the detections
 
 `python scripts/export_sigma.py out/detections` (or **Download the detection pack** in Bianca)

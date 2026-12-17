@@ -1,6 +1,6 @@
 """The Test Fire from the command line: run Jackal's identity detections on exported logs.
 
-No server, no database, no network. Point it at one or more exports from your own tenant:
+Runs locally: no server, no database, no network. Point it at exports from your own tenant:
 
     python scripts/test_fire.py signins.json audits.json risk.json
     python scripts/test_fire.py signins.csv --spray-users 20 --trusted 10.0.0.0/8,192.0.2.10/32
@@ -8,18 +8,28 @@ No server, no database, no network. Point it at one or more exports from your ow
     python scripts/test_fire.py export.json --json > report.json    # machine-readable
     python scripts/test_fire.py export.json --fail-on blind   # CI: fail if a detection is blind
 
+Optionally record the run in a Jackal engagement too, so it feeds the debrief and the readiness
+drift report. Use a scoped API token (scope testfire:write) from the environment, never an argument:
+
+    JACKAL_API_TOKEN=jkl_... python scripts/test_fire.py export.json \
+        --upload https://jackal.example/api --engagement 3 --label "weekly CI"
+
 Accepted: Microsoft Graph JSON (signIns, directoryAudits, riskDetections), Log Analytics / Sentinel
 JSON, NDJSON or CSV, the Entra admin center sign-in CSV download, the Okta System Log
 (/api/v1/logs) and Google Workspace Admin SDK Reports (login, admin, user_accounts, token).
 
-Exit codes: 0 ok · 1 --fail-on condition met · 2 the input could not be read.
+Exit codes: 0 ok · 1 --fail-on condition met · 2 the input could not be read · 3 the upload failed.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
@@ -45,6 +55,34 @@ def _bundle(paths: list[Path]) -> bytes:
         except ValueError:
             exports.append(text)  # CSV or NDJSON: parsed as text
     return json.dumps({"exports": exports}).encode()
+
+
+def upload(
+    base_url: str, engagement: int, body: bytes, params: dict[str, str], token: str
+) -> dict[str, object]:
+    """Record the run in Jackal: the server re-runs the detections on the same bytes."""
+    if not base_url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+        raise ValueError("--upload must be https:// (or a loopback http:// address)")
+    query = urllib.parse.urlencode({k: v for k, v in params.items() if v not in ("", None)})
+    url = f"{base_url.rstrip('/')}/bianca/engagements/{engagement}/test-fire?{query}"
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/octet-stream",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 (scheme checked)
+            result: dict[str, object] = json.loads(resp.read())
+            return result
+    except urllib.error.HTTPError as exc:
+        detail = exc.read(2000).decode("utf-8", "replace")
+        raise RuntimeError(f"upload refused ({exc.code}): {detail}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"upload failed: {exc.reason}") from exc
 
 
 def render(report: testfire.TestFireReport) -> str:
@@ -98,7 +136,14 @@ def main(argv: list[str] | None = None) -> int:
         choices=["blind", "degraded", "firing"],
         help="exit 1 if any detection is blind / not ready / firing",
     )
+    ap.add_argument("--upload", metavar="API_URL", help="also record the run in Jackal")
+    ap.add_argument("--engagement", type=int, help="engagement id for --upload")
+    ap.add_argument("--label", default="", help="label for the recorded run")
     args = ap.parse_args(argv)
+    token = os.environ.get("JACKAL_API_TOKEN", "")
+    if args.upload and (args.engagement is None or not token):
+        print("test fire: --upload needs --engagement and JACKAL_API_TOKEN", file=sys.stderr)
+        return 2
     try:
         tuning = testfire.Tuning(
             spray_users=args.spray_users,
@@ -108,13 +153,34 @@ def main(argv: list[str] | None = None) -> int:
             hosting_asns=[int(x) for x in _csv(args.hosting_asns)],
             trusted_networks=_csv(args.trusted),
         )
-        report = testfire.run(
-            _bundle(args.files), table_hint=args.table, baseline=args.baseline, tuning=tuning
-        )
+        body = _bundle(args.files)
+        report = testfire.run(body, table_hint=args.table, baseline=args.baseline, tuning=tuning)
     except (testfire.TestFireError, ValueError, OSError) as exc:
         print(f"test fire: {exc}", file=sys.stderr)
         return 2
     print(report.model_dump_json(indent=2) if args.json else render(report))
+    if args.upload:
+        params = {
+            "table": args.table or "",
+            "baseline": "true" if args.baseline else "",
+            "label": args.label,
+            "spray_users": str(args.spray_users),
+            "spray_window_minutes": str(args.spray_window),
+            "fatigue_prompts": str(args.fatigue_prompts),
+            "fatigue_window_minutes": str(args.fatigue_window),
+            "hosting_asns": args.hosting_asns,
+            "trusted_networks": args.trusted,
+        }
+        try:
+            recorded = upload(args.upload, args.engagement, body, params, token)
+        except (RuntimeError, ValueError) as exc:
+            print(f"test fire: {exc}", file=sys.stderr)
+            return 3
+        run = recorded.get("run", {})
+        run_id = run.get("id") if isinstance(run, dict) else None
+        print(
+            f"recorded as Test Fire run #{run_id} in engagement {args.engagement}", file=sys.stderr
+        )
     if args.fail_on == "blind" and report.summary["blind"]:
         return 1
     if args.fail_on == "degraded" and (report.summary["blind"] or report.summary["degraded"]):

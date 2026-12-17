@@ -115,3 +115,34 @@ test("the lead compiles the debrief and exports an evidence bundle that verifies
   expect(out).toMatch(/chain recomputed: \d+ events/);
   expect(out).not.toContain("FAIL");
 });
+
+test("an operator mints an automation token that can upload a Test Fire and nothing else", async ({
+  page,
+  request,
+}) => {
+  await signIn(page, "operator");
+  const card = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Automation tokens" }),
+  });
+  await card.getByRole("button", { name: "Create token" }).click();
+  const token = (await card.getByTestId("new-token").textContent())?.trim() ?? "";
+  expect(token).toMatch(/^jkl_[0-9a-f]{12}_/);
+
+  const engagements = await (await page.request.get("/api/engagements")).json();
+  const eid = engagements[0].id as number;
+  const auth = { Authorization: `Bearer ${token}` };
+  const sample = readFileSync("../fixtures/testfire/graph_signins.json");
+  const up = await request.post(`/api/bianca/engagements/${eid}/test-fire?label=ci`, {
+    headers: { ...auth, "Content-Type": "application/octet-stream" },
+    data: sample,
+  });
+  expect(up.status()).toBe(201);
+  const elsewhere = await request.get("/api/engagements", { headers: auth });
+  expect(elsewhere.status()).toBe(403);
+  expect((await elsewhere.json()).detail.reason).toBe("token_route_not_allowed");
+
+  await card.getByRole("button", { name: "Revoke" }).first().click();
+  await expect(card.getByText("revoked")).toBeVisible();
+  const after = await request.get(`/api/bianca/engagements/${eid}/test-fire`, { headers: auth });
+  expect(after.status()).toBe(401);
+});
