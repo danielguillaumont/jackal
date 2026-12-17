@@ -159,6 +159,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make reset` | Stop and drop the database volume (then `make demo` for a fresh start) |
 | `make logs` | Follow backend + frontend logs |
 | `make test` | Backend tests (`pytest`) + frontend type-check/build — run locally, not in Docker |
+| `make e2e` | Browser end-to-end tests: sign-in, every step of the demo, the gate refusing, the kill switch, an evidence bundle verified offline (CI runs this too) |
 | `make test-postgres` | The backend suite plus migration checks against a PostgreSQL server (CI runs this too) |
 | `make mirage-regress` | Re-run every Mirage probe offline; fail on a guardrail regression |
 | `make test-fire FILES="…"` | Run the identity detections on your own exported logs ([guide](docs/TEST_FIRE.md)) |
@@ -166,7 +167,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 758 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; lint and type-check clean, frontend builds.
+**Status:** all tests passing — 758 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 6 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
 
 ---
 

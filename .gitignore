@@ -42,3 +42,7 @@ backend/reports/
 
 # Local exports (make detection-pack, test-fire reports)
 out/
+
+# Browser end-to-end test output
+frontend/test-results/
+frontend/playwright-report/

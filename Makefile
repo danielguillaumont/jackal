@@ -4,7 +4,7 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo demo-postgres up seed down reset logs test test-postgres lint mirage-regress verify-receipt test-fire readiness detection-pack
+.PHONY: demo demo-postgres up seed down reset logs test test-postgres e2e lint mirage-regress verify-receipt test-fire readiness detection-pack
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
@@ -32,6 +32,9 @@ logs:
 test:  ## Backend tests + frontend type-check/build
 	cd backend && pytest
 	cd frontend && npm run build
+
+e2e:  ## Browser end-to-end tests: the real UI and API on a fresh seeded database (Chromium)
+	cd frontend && npm run e2e
 
 # Needs a PostgreSQL server; CI provides one. Two databases: one for the suite, one that the
 # migration tests build from empty and tear down again.
