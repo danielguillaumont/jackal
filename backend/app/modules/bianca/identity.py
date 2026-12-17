@@ -18,7 +18,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
+from bisect import bisect_left
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
@@ -181,7 +182,18 @@ def _table(records: Iterable[LogRecord], name: str) -> list[LogRecord]:
 
 
 def _ts(value: Any) -> datetime:
-    return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    return _parse_ts(str(value))
+
+
+@lru_cache(maxsize=1 << 18)
+def _parse_ts(value: str) -> datetime:
+    # Cached: a real export repeats few distinct timestamps per second, and every evaluator
+    # re-reads TimeGenerated, so parsing once per distinct string keeps a 250k-event run linear.
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _secs(r: LogRecord) -> float:
+    return _ts(r.get("TimeGenerated")).timestamp()
 
 
 def _token_replay(records: list[LogRecord], ctx: EvalContext) -> set[str]:
@@ -272,15 +284,20 @@ def _reset_then_register(
 ) -> list[tuple[LogRecord, LogRecord]]:
     """(reset, registration) pairs: a user registers a new method within an hour of a reset."""
     audit = _table(records, "AuditLogs")
-    resets = [r for r in audit if r.get("OperationName") in _RESET_OPS]
+    resets_by_user: dict[Any, list[LogRecord]] = defaultdict(list)
+    for r in audit:
+        if r.get("OperationName") in _RESET_OPS:
+            for t in r.get("TargetResources") or []:
+                resets_by_user[t.get("userPrincipalName")].append(r)
     pairs = []
     for reg in (r for r in audit if r.get("OperationName") == _REGISTER_OP):
         user = reg.get("InitiatedBy", "user", "userPrincipalName")
-        t_reg = _ts(reg.get("TimeGenerated"))
-        for reset in resets:
-            targets = {t.get("userPrincipalName") for t in reset.get("TargetResources") or []}
-            delta = (t_reg - _ts(reset.get("TimeGenerated"))).total_seconds()
-            if user in targets and 0 <= delta <= ctx.reset_window_s:
+        t_reg = _secs(reg)
+        seen: set[str] = set()
+        for reset in resets_by_user.get(user, ()):
+            delta = t_reg - _secs(reset)
+            if 0 <= delta <= ctx.reset_window_s and reset.key not in seen:
+                seen.add(reset.key)
                 pairs.append((reset, reg))
     return pairs
 
@@ -314,8 +331,9 @@ def _sim_swap(records: list[LogRecord], ctx: EvalContext) -> set[str]:
                 if upn:
                     phone_regs.append((upn, _ts(r.get("TimeGenerated")), r))
     fired: set[str] = set()
+    by_user = _by_user(signins)
     for upn, t_reg, reg in phone_regs:
-        mine = [s for s in signins if s.get("UserPrincipalName") == upn]
+        mine = by_user.get(upn, [])
         known = {s.get("IPAddress") for s in mine if _ts(s.get("TimeGenerated")) < t_reg}
         for s in mine:
             method = str((s.get("MfaDetail") or {}).get("authMethod") or "").lower()
@@ -331,14 +349,21 @@ def _sim_swap(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     return fired
 
 
+def _by_user(rows: list[LogRecord]) -> dict[Any, list[LogRecord]]:
+    out: dict[Any, list[LogRecord]] = defaultdict(list)
+    for r in rows:
+        out[r.get("UserPrincipalName")].append(r)
+    return out
+
+
 def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     """A successful sign-in from a never-seen IP within two hours of a reset-and-register."""
-    signins = _table(records, "SigninLogs")
+    by_user = _by_user(_table(records, "SigninLogs"))
     fired = set()
     for reset, reg in _reset_then_register(records, ctx):
         user = reg.get("InitiatedBy", "user", "userPrincipalName")
         t_reset, t_reg = _ts(reset.get("TimeGenerated")), _ts(reg.get("TimeGenerated"))
-        mine = [s for s in signins if s.get("UserPrincipalName") == user]
+        mine = by_user.get(user, [])
         known = {s.get("IPAddress") for s in mine if _ts(s.get("TimeGenerated")) < t_reset}
         for s in mine:
             delta = (_ts(s.get("TimeGenerated")) - t_reg).total_seconds()
@@ -356,14 +381,34 @@ _MFA_DENIED = 500121
 _MOBILE_OS = {"iOS", "Android"}
 
 
-def _bursts(rows: list[LogRecord], window_s: int) -> Iterable[list[LogRecord]]:
-    """Every maximal run of rows (sorted by time) that starts at a row and fits in the window."""
-    rows = sorted(rows, key=lambda r: _ts(r.get("TimeGenerated")))
-    for i, first in enumerate(rows):
-        t0 = _ts(first.get("TimeGenerated"))
-        yield [
-            r for r in rows[i:] if (_ts(r.get("TimeGenerated")) - t0).total_seconds() <= window_s
-        ]
+def _windows_meeting(
+    rows: list[LogRecord], window_s: int, enough: Callable[[Counter[Any], int], bool], key: Any
+) -> set[str]:
+    """Keys of every row inside some time window that satisfies `enough`.
+
+    Equivalent to: for each row (in time order), take it and every later row within `window_s`
+    seconds; if that burst satisfies `enough`, every row in it fires. Done with two pointers and
+    a running Counter of `key(row)`, so it is O(n) after the sort instead of O(n^2).
+    """
+    rows = sorted(rows, key=_secs)
+    times = [_secs(r) for r in rows]
+    fired: set[str] = set()
+    counts: Counter[Any] = Counter()
+    j = 0
+    marked = 0  # rows[:marked] are already in `fired`
+    for i in range(len(rows)):
+        while j < len(rows) and times[j] - times[i] <= window_s:
+            counts[key(rows[j])] += 1
+            j += 1
+        if enough(counts, j - i):
+            for r in rows[max(i, marked) : j]:
+                fired.add(r.key)
+            marked = max(marked, j)
+        k = key(rows[i])
+        counts[k] -= 1
+        if counts[k] == 0:
+            del counts[k]
+    return fired
 
 
 def _password_spray(records: list[LogRecord], ctx: EvalContext) -> set[str]:
@@ -374,9 +419,12 @@ def _password_spray(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             by_ip[r.get("IPAddress")].append(r)
     fired: set[str] = set()
     for rows in by_ip.values():
-        for burst in _bursts(rows, ctx.spray_window_s):
-            if len({r.get("UserPrincipalName") for r in burst}) >= ctx.spray_users:
-                fired |= {r.key for r in burst}
+        fired |= _windows_meeting(
+            rows,
+            ctx.spray_window_s,
+            lambda users, _n: len(users) >= ctx.spray_users,
+            key=lambda r: r.get("UserPrincipalName"),
+        )
     return fired
 
 
@@ -388,34 +436,40 @@ def _mfa_fatigue(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             by_user[r.get("UserPrincipalName")].append(r)
     fired: set[str] = set()
     for rows in by_user.values():
-        for burst in _bursts(rows, ctx.fatigue_window_s):
-            if len(burst) >= ctx.fatigue_prompts:
-                fired |= {r.key for r in burst}
+        fired |= _windows_meeting(
+            rows,
+            ctx.fatigue_window_s,
+            lambda _users, n: n >= ctx.fatigue_prompts,
+            key=lambda r: r.key,
+        )
     return fired
 
 
 def _mfa_fatigue_accept(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     """A success from the IP that caused 3+ denied prompts for the user in the prior 15 minutes."""
     signins = _table(records, "SigninLogs")
+    denied: dict[tuple[Any, Any], list[float]] = defaultdict(list)
+    for r in signins:
+        if r.get("ResultType") == _MFA_DENIED:
+            denied[(r.get("UserPrincipalName"), r.get("IPAddress"))].append(_secs(r))
+    for series in denied.values():
+        series.sort()
     fired = set()
     for ok in (r for r in signins if r.get("ResultType") == 0):
-        t_ok = _ts(ok.get("TimeGenerated"))
-        denied = [
-            r
-            for r in signins
-            if r.get("ResultType") == _MFA_DENIED
-            and r.get("UserPrincipalName") == ok.get("UserPrincipalName")
-            and r.get("IPAddress") == ok.get("IPAddress")
-            and 0 < (t_ok - _ts(r.get("TimeGenerated"))).total_seconds() <= ctx.accept_window_s
-        ]
-        if len(denied) >= ctx.accept_min_denied:
+        times = denied.get((ok.get("UserPrincipalName"), ok.get("IPAddress")))
+        if not times:
+            continue
+        t_ok = _secs(ok)
+        # denied prompts with 0 < t_ok - t <= window, i.e. t in [t_ok - window, t_ok)
+        n = bisect_left(times, t_ok) - bisect_left(times, t_ok - ctx.accept_window_s)
+        if n >= ctx.accept_min_denied:
             fired.add(ok.key)
     return fired
 
 
 def _quishing_mobile(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     """A managed-device user's first successful sign-in from an unmanaged iOS/Android browser."""
-    signins = sorted(_table(records, "SigninLogs"), key=lambda r: _ts(r.get("TimeGenerated")))
+    signins = sorted(_table(records, "SigninLogs"), key=_secs)
     seen_managed: set[Any] = set()
     seen_mobile: set[Any] = set()
     fired = set()
