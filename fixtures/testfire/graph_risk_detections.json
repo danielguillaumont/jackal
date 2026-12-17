@@ -1,0 +1,12 @@
+{
+ "value": [
+  {
+   "id": "risk-0",
+   "detectedDateTime": "2026-11-29T18:09:00Z",
+   "riskEventType": "anomalousToken",
+   "riskLevel": "high",
+   "userPrincipalName": "marguerite.vasseur@greyholdings.example",
+   "ipAddress": "198.51.100.77"
+  }
+ ]
+}

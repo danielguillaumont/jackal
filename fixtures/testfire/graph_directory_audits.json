@@ -1,0 +1,120 @@
+{
+ "value": [
+  {
+   "id": "Directory_00000000",
+   "activityDateTime": "2026-11-29T16:20:00Z",
+   "activityDisplayName": "Consent to application",
+   "category": "UserManagement",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "priya.anand@greyholdings.example"
+    }
+   },
+   "targetResources": [
+    {
+     "displayName": "Grey Docs Sync (unverified)",
+     "modifiedProperties": "Mail.Read offline_access Files.ReadWrite.All"
+    }
+   ]
+  },
+  {
+   "id": "Directory_00000001",
+   "activityDateTime": "2026-11-28T11:00:00Z",
+   "activityDisplayName": "Add service principal",
+   "category": "UserManagement",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "it.admin@greyholdings.example"
+    }
+   },
+   "targetResources": [
+    {
+     "displayName": "Approved HR App",
+     "modifiedProperties": "User.Read"
+    }
+   ]
+  },
+  {
+   "id": "Directory_00000002",
+   "activityDateTime": "2026-11-29T14:02:00Z",
+   "activityDisplayName": "Reset user password",
+   "category": "UserManagement",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "servicedesk.agent@greyholdings.example",
+     "ipAddress": "203.0.113.10"
+    }
+   },
+   "targetResources": [
+    {
+     "userPrincipalName": "theo.marchetti@greyholdings.example",
+     "displayName": "Theo Marchetti",
+     "modifiedProperties": "PasswordProfile"
+    }
+   ]
+  },
+  {
+   "id": "Directory_00000003",
+   "activityDateTime": "2026-11-29T14:09:00Z",
+   "activityDisplayName": "User registered security info",
+   "category": "UserManagement",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "theo.marchetti@greyholdings.example",
+     "ipAddress": "198.51.100.90"
+    }
+   },
+   "targetResources": [
+    {
+     "userPrincipalName": "theo.marchetti@greyholdings.example",
+     "displayName": "Authenticator app",
+     "modifiedProperties": "Microsoft Authenticator (new device)"
+    }
+   ]
+  },
+  {
+   "id": "Directory_00000004",
+   "activityDateTime": "2026-11-28T10:15:00Z",
+   "activityDisplayName": "User registered security info",
+   "category": "UserManagement",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "callum.reeve@greyholdings.example",
+     "ipAddress": "203.0.113.42"
+    }
+   },
+   "targetResources": [
+    {
+     "userPrincipalName": "callum.reeve@greyholdings.example",
+     "displayName": "Authenticator app",
+     "modifiedProperties": "Microsoft Authenticator (routine enrolment)"
+    }
+   ]
+  },
+  {
+   "id": "Directory_00000005",
+   "activityDateTime": "2026-11-30T09:02:00Z",
+   "activityDisplayName": "User registered security info",
+   "category": "UserManagement",
+   "result": "success",
+   "initiatedBy": {
+    "user": {
+     "userPrincipalName": "priya.deshmukh@greyholdings.example",
+     "ipAddress": "203.0.113.77"
+    }
+   },
+   "targetResources": [
+    {
+     "userPrincipalName": "priya.deshmukh@greyholdings.example",
+     "displayName": "Phone (SMS)",
+     "modifiedProperties": "Text message +1 555 0199 (new number)"
+    }
+   ]
+  }
+ ]
+}

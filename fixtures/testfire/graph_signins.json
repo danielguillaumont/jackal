@@ -1,0 +1,711 @@
+{
+ "value": [
+  {
+   "id": "00000000-0000-4000-8000-000000000000",
+   "createdDateTime": "2026-11-29T17:40:00Z",
+   "userPrincipalName": "hugo.delacroix@greyholdings.example",
+   "appDisplayName": "Microsoft Office",
+   "ipAddress": "198.51.100.33",
+   "isInteractive": true,
+   "authenticationProtocol": "deviceCode",
+   "correlationId": "corr-0",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "createdDateTime": "2026-11-29T08:30:00Z",
+   "userPrincipalName": "callum.reeve@greyholdings.example",
+   "appDisplayName": "Microsoft Teams",
+   "ipAddress": "203.0.113.42",
+   "isInteractive": true,
+   "authenticationProtocol": "ropc_or_browser",
+   "correlationId": "corr-1",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "createdDateTime": "2026-11-29T08:05:00Z",
+   "userPrincipalName": "theo.marchetti@greyholdings.example",
+   "appDisplayName": "Microsoft Teams",
+   "ipAddress": "203.0.113.55",
+   "isInteractive": true,
+   "authenticationProtocol": "ropc_or_browser",
+   "correlationId": "corr-2",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000003",
+   "createdDateTime": "2026-11-29T14:12:00Z",
+   "userPrincipalName": "theo.marchetti@greyholdings.example",
+   "appDisplayName": "Microsoft Office",
+   "ipAddress": "198.51.100.90",
+   "isInteractive": true,
+   "authenticationProtocol": "ropc_or_browser",
+   "correlationId": "corr-3",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000004",
+   "createdDateTime": "2026-12-01T09:00:30Z",
+   "userPrincipalName": "ava.lindqvist@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-4",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000005",
+   "createdDateTime": "2026-12-01T09:01:30Z",
+   "userPrincipalName": "ben.okoro@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-5",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000006",
+   "createdDateTime": "2026-12-01T09:02:30Z",
+   "userPrincipalName": "clara.mendes@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-6",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000007",
+   "createdDateTime": "2026-12-01T09:03:30Z",
+   "userPrincipalName": "dev.patel@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-7",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000008",
+   "createdDateTime": "2026-12-01T09:04:30Z",
+   "userPrincipalName": "elif.sahin@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-8",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000009",
+   "createdDateTime": "2026-12-01T09:05:30Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-9",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000010",
+   "createdDateTime": "2026-12-01T08:40:00Z",
+   "userPrincipalName": "callum.reeve@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "203.0.113.55",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-10",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000011",
+   "createdDateTime": "2026-12-01T08:41:00Z",
+   "userPrincipalName": "callum.reeve@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "203.0.113.55",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-11",
+   "status": {
+    "errorCode": 50126
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000012",
+   "createdDateTime": "2026-12-01T09:20:10Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-12",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000013",
+   "createdDateTime": "2026-12-01T09:21:10Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-13",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000014",
+   "createdDateTime": "2026-12-01T09:22:10Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-14",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000015",
+   "createdDateTime": "2026-12-01T09:23:10Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-15",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000016",
+   "createdDateTime": "2026-12-01T09:24:10Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-16",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000017",
+   "createdDateTime": "2026-12-01T09:25:10Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-17",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000018",
+   "createdDateTime": "2026-12-01T09:28:40Z",
+   "userPrincipalName": "nadia.okafor@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.140",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-18",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": "Windows",
+    "browser": null,
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000019",
+   "createdDateTime": "2026-12-01T07:55:00Z",
+   "userPrincipalName": "hugo.delacroix@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "203.0.113.80",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-19",
+   "status": {
+    "errorCode": 500121
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000020",
+   "createdDateTime": "2026-12-01T07:57:00Z",
+   "userPrincipalName": "hugo.delacroix@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "203.0.113.80",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-20",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": null,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000021",
+   "createdDateTime": "2026-12-01T08:10:00Z",
+   "userPrincipalName": "lena.virtanen@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "203.0.113.55",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-21",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "5b1c-managed-laptop",
+    "operatingSystem": "Windows",
+    "browser": null,
+    "isManaged": true,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000022",
+   "createdDateTime": "2026-12-01T10:05:00Z",
+   "userPrincipalName": "lena.virtanen@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "198.51.100.77",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-22",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": "iOS",
+    "browser": "Mobile Safari",
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000023",
+   "createdDateTime": "2026-12-01T08:20:00Z",
+   "userPrincipalName": "ines.moreau@greyholdings.example",
+   "appDisplayName": "OfficeHome",
+   "ipAddress": "203.0.113.90",
+   "isInteractive": true,
+   "authenticationProtocol": "none",
+   "correlationId": "corr-23",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": "Android",
+    "browser": null,
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000024",
+   "createdDateTime": "2026-11-30T09:06:00Z",
+   "userPrincipalName": "priya.deshmukh@greyholdings.example",
+   "appDisplayName": "Microsoft Office",
+   "ipAddress": "203.0.113.77",
+   "isInteractive": true,
+   "authenticationProtocol": "ropc_or_browser",
+   "correlationId": "corr-24",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": null,
+    "city": null
+   },
+   "mfaDetail": {
+    "authMethod": "OneWaySMS"
+   }
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000025",
+   "createdDateTime": "2026-11-29T18:02:00Z",
+   "userPrincipalName": "marguerite.vasseur@greyholdings.example",
+   "appDisplayName": "Office 365 Exchange Online",
+   "ipAddress": "203.0.113.20",
+   "isInteractive": false,
+   "authenticationProtocol": null,
+   "correlationId": "c-aitm-0001",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "mgmt-dev-55",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": true,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": "CA",
+    "city": null
+   },
+   "sessionId": "s-aitm-0001",
+   "autonomousSystemNumber": 64500
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000026",
+   "createdDateTime": "2026-11-29T18:07:00Z",
+   "userPrincipalName": "marguerite.vasseur@greyholdings.example",
+   "appDisplayName": "Office 365 Exchange Online",
+   "ipAddress": "198.51.100.77",
+   "isInteractive": false,
+   "authenticationProtocol": null,
+   "correlationId": "c-aitm-0001",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": "NL",
+    "city": null
+   },
+   "sessionId": "s-aitm-0001",
+   "autonomousSystemNumber": 65001
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000027",
+   "createdDateTime": "2026-11-29T18:08:00Z",
+   "userPrincipalName": "marguerite.vasseur@greyholdings.example",
+   "appDisplayName": "Microsoft Graph",
+   "ipAddress": "198.51.100.77",
+   "isInteractive": false,
+   "authenticationProtocol": null,
+   "correlationId": "c-aitm-0001",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": false,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": "NL",
+    "city": null
+   },
+   "sessionId": "s-aitm-0001",
+   "autonomousSystemNumber": 65001
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000028",
+   "createdDateTime": "2026-11-29T09:00:00Z",
+   "userPrincipalName": "callum.reeve@greyholdings.example",
+   "appDisplayName": "Office 365 Exchange Online",
+   "ipAddress": "203.0.113.42",
+   "isInteractive": false,
+   "authenticationProtocol": null,
+   "correlationId": "c-benign-1001",
+   "status": {
+    "errorCode": 0
+   },
+   "deviceDetail": {
+    "deviceId": "mgmt-dev-12",
+    "operatingSystem": null,
+    "browser": null,
+    "isManaged": true,
+    "isCompliant": null
+   },
+   "location": {
+    "countryOrRegion": "CA",
+    "city": null
+   },
+   "sessionId": "s-benign-1001",
+   "autonomousSystemNumber": 64500
+  }
+ ]
+}

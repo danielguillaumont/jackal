@@ -1119,6 +1119,106 @@ export interface DebriefAiHarness {
 
 // --- endpoints -------------------------------------------------------------
 
+
+// --- The Test Fire: the detections on the client's real exported logs ---------------------
+
+export type Readiness = "ready" | "degraded" | "blind";
+
+export interface TestFireEvidence {
+  key: string;
+  table: string;
+  time: string | null;
+  user: string | null;
+  ip: string | null;
+  detail: string;
+}
+
+export interface TestFireDetection {
+  id: string;
+  name: string;
+  attack_ids: string[];
+  readiness: Readiness;
+  missing: string[];
+  partial: string[];
+  fired_rows: number;
+  suppressed_rows: number;
+  users: string[];
+  ips: string[];
+  first_seen: string | null;
+  last_seen: string | null;
+  false_positives_per_day: number | null;
+  evidence: TestFireEvidence[];
+  response: string;
+}
+
+export interface TestFireTuning {
+  spray_users: number;
+  spray_window_minutes: number;
+  fatigue_prompts: number;
+  fatigue_window_minutes: number;
+  hosting_asns: number[];
+  trusted_networks: string[];
+}
+
+export interface TestFireReport {
+  input_sha256: string;
+  input_bytes: number;
+  formats: string[];
+  baseline: boolean;
+  tables: { table: string; rows: number; first_seen: string | null; last_seen: string | null }[];
+  events: number;
+  skipped_rows: number;
+  span_days: number | null;
+  tuning: TestFireTuning;
+  summary: { ready: number; degraded: number; blind: number; firing: number };
+  detections: TestFireDetection[];
+}
+
+export interface TestFireRun {
+  id: number;
+  engagement_id: number;
+  label: string;
+  input_sha256: string;
+  input_bytes: number;
+  events: number;
+  span_start: string | null;
+  span_end: string | null;
+  baseline: boolean;
+  formats: string[];
+  summary: { ready: number; degraded: number; blind: number; firing: number };
+  results: {
+    id: string;
+    attack_ids: string[];
+    readiness: Readiness;
+    fired_rows: number;
+  }[];
+  created_at: string;
+}
+
+export interface TestFireResponse {
+  run: TestFireRun;
+  report: TestFireReport;
+}
+
+export interface TestFireOptions {
+  baseline?: boolean;
+  label?: string;
+  spray_users?: number;
+  fatigue_prompts?: number;
+  hosting_asns?: string;
+  trusted_networks?: string;
+}
+
+function testFireQuery(o: TestFireOptions): string {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) {
+    if (v === undefined || v === "" || v === false) continue;
+    q.set(k, String(v));
+  }
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
 export const api = {
   health: () => get<{ status: string }>("/health"),
   login: (email: string, password: string) =>
@@ -1197,6 +1297,15 @@ export const api = {
     ),
   mirror: (cid: number) => get<Mirror>(`/bianca/campaigns/${cid}/mirror`),
   coverage: (eid: number) => get<Coverage>(`/bianca/engagements/${eid}/coverage`),
+  testFire: (eid: number, body: string, opts: TestFireOptions = {}) =>
+    request<TestFireResponse>(`/bianca/engagements/${eid}/test-fire${testFireQuery(opts)}`, {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "application/octet-stream" },
+    }),
+  testFireSample: (eid: number, sample: "graph-full" | "portal-signins-only") =>
+    post<TestFireResponse>(`/bianca/engagements/${eid}/test-fire/sample?sample=${sample}`),
+  testFireRuns: (eid: number) => get<TestFireRun[]>(`/bianca/engagements/${eid}/test-fire`),
   weathervane: (eid: number) => get<Weathervane>(`/bianca/engagements/${eid}/weathervane`),
   detectionStrategies: () => get<DetectionStrategy[]>("/bianca/detection-strategies"),
   trainerSamples: () => get<TrainerSampleSummary[]>("/bianca/trainer/samples"),

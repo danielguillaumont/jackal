@@ -73,6 +73,11 @@ class Settings:
     max_request_bytes: int = field(
         default_factory=lambda: int(_env("JACKAL_MAX_REQUEST_BYTES", str(1024 * 1024)))
     )
+    # Log-upload routes (The Test Fire, The Courier) take real exports, so they get their own,
+    # larger cap. Default 25 MiB; the routes also cap the number of parsed events.
+    max_upload_bytes: int = field(
+        default_factory=lambda: int(_env("JACKAL_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+    )
     # Hard cap on rows any list endpoint returns in one page (DoS guard).
     max_page_size: int = field(default_factory=lambda: int(_env("JACKAL_MAX_PAGE_SIZE", "500")))
     cors_origins: list[str] = field(

@@ -153,7 +153,20 @@ class LogRecord:
 
 @dataclass(frozen=True)
 class EvalContext:
+    """What the evaluators need besides the events: the hosting-ASN watchlist and the tunable
+    thresholds. The defaults are the values the detections ship with; a real tenant tunes them
+    (The Test Fire takes them per run), e.g. a larger org raises the spray threshold."""
+
     hosting_asns: frozenset[int]
+    spray_users: int = 5
+    spray_window_s: int = 15 * 60
+    fatigue_prompts: int = 5
+    fatigue_window_s: int = 10 * 60
+    accept_min_denied: int = 3
+    accept_window_s: int = 15 * 60
+    reset_window_s: int = 60 * 60
+    signin_window_s: int = 2 * 60 * 60
+    replay_window_s: int = 30 * 60
 
     @classmethod
     def from_settings(cls) -> EvalContext:
@@ -180,7 +193,7 @@ def _token_replay(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     for rows in groups.values():
         countries = {r.get("LocationDetails", "countryOrRegion") for r in rows}
         times = [_ts(r.get("TimeGenerated")) for r in rows]
-        if len(countries) > 1 and (max(times) - min(times)).total_seconds() < 30 * 60:
+        if len(countries) > 1 and (max(times) - min(times)).total_seconds() < ctx.replay_window_s:
             fired |= {r.key for r in rows}
     return fired
 
@@ -241,11 +254,11 @@ def _consent(records: list[LogRecord], ctx: EvalContext) -> set[str]:
 
 _RESET_OPS = {"Reset user password", "Reset password (by admin)"}
 _REGISTER_OP = "User registered security info"
-_RESET_WINDOW_S = 60 * 60
-_SIGNIN_WINDOW_S = 2 * 60 * 60
 
 
-def _reset_then_register(records: list[LogRecord]) -> list[tuple[LogRecord, LogRecord]]:
+def _reset_then_register(
+    records: list[LogRecord], ctx: EvalContext
+) -> list[tuple[LogRecord, LogRecord]]:
     """(reset, registration) pairs: a user registers a new method within an hour of a reset."""
     audit = _table(records, "AuditLogs")
     resets = [r for r in audit if r.get("OperationName") in _RESET_OPS]
@@ -256,13 +269,15 @@ def _reset_then_register(records: list[LogRecord]) -> list[tuple[LogRecord, LogR
         for reset in resets:
             targets = {t.get("userPrincipalName") for t in reset.get("TargetResources") or []}
             delta = (t_reg - _ts(reset.get("TimeGenerated"))).total_seconds()
-            if user in targets and 0 <= delta <= _RESET_WINDOW_S:
+            if user in targets and 0 <= delta <= ctx.reset_window_s:
                 pairs.append((reset, reg))
     return pairs
 
 
 def _mfa_reset_register(records: list[LogRecord], ctx: EvalContext) -> set[str]:
-    return {key for pair in _reset_then_register(records) for key in (pair[0].key, pair[1].key)}
+    return {
+        key for pair in _reset_then_register(records, ctx) for key in (pair[0].key, pair[1].key)
+    }
 
 
 _PHONE_METHOD_HINTS = ("phone", "sms", "text message")
@@ -295,7 +310,7 @@ def _sim_swap(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             method = str((s.get("MfaDetail") or {}).get("authMethod") or "").lower()
             delta = (_ts(s.get("TimeGenerated")) - t_reg).total_seconds()
             if (
-                0 <= delta <= _SIGNIN_WINDOW_S
+                0 <= delta <= ctx.signin_window_s
                 and s.get("ResultType") in (0, None)
                 and "sms" in method
                 and s.get("IPAddress") not in known
@@ -309,7 +324,7 @@ def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     """A successful sign-in from a never-seen IP within two hours of a reset-and-register."""
     signins = _table(records, "SigninLogs")
     fired = set()
-    for reset, reg in _reset_then_register(records):
+    for reset, reg in _reset_then_register(records, ctx):
         user = reg.get("InitiatedBy", "user", "userPrincipalName")
         t_reset, t_reg = _ts(reset.get("TimeGenerated")), _ts(reg.get("TimeGenerated"))
         mine = [s for s in signins if s.get("UserPrincipalName") == user]
@@ -317,7 +332,7 @@ def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
         for s in mine:
             delta = (_ts(s.get("TimeGenerated")) - t_reg).total_seconds()
             if (
-                0 <= delta <= _SIGNIN_WINDOW_S
+                0 <= delta <= ctx.signin_window_s
                 and s.get("ResultType") in (0, None)
                 and s.get("IPAddress") not in known
             ):
@@ -327,9 +342,6 @@ def _signin_after_reset(records: list[LogRecord], ctx: EvalContext) -> set[str]:
 
 _WRONG_PASSWORD = 50126
 _MFA_DENIED = 500121
-_SPRAY_USERS, _SPRAY_WINDOW_S = 5, 15 * 60
-_FATIGUE_PROMPTS, _FATIGUE_WINDOW_S = 5, 10 * 60
-_ACCEPT_MIN_DENIED, _ACCEPT_WINDOW_S = 3, 15 * 60
 _MOBILE_OS = {"iOS", "Android"}
 
 
@@ -351,8 +363,8 @@ def _password_spray(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             by_ip[r.get("IPAddress")].append(r)
     fired: set[str] = set()
     for rows in by_ip.values():
-        for burst in _bursts(rows, _SPRAY_WINDOW_S):
-            if len({r.get("UserPrincipalName") for r in burst}) >= _SPRAY_USERS:
+        for burst in _bursts(rows, ctx.spray_window_s):
+            if len({r.get("UserPrincipalName") for r in burst}) >= ctx.spray_users:
                 fired |= {r.key for r in burst}
     return fired
 
@@ -365,8 +377,8 @@ def _mfa_fatigue(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             by_user[r.get("UserPrincipalName")].append(r)
     fired: set[str] = set()
     for rows in by_user.values():
-        for burst in _bursts(rows, _FATIGUE_WINDOW_S):
-            if len(burst) >= _FATIGUE_PROMPTS:
+        for burst in _bursts(rows, ctx.fatigue_window_s):
+            if len(burst) >= ctx.fatigue_prompts:
                 fired |= {r.key for r in burst}
     return fired
 
@@ -383,9 +395,9 @@ def _mfa_fatigue_accept(records: list[LogRecord], ctx: EvalContext) -> set[str]:
             if r.get("ResultType") == _MFA_DENIED
             and r.get("UserPrincipalName") == ok.get("UserPrincipalName")
             and r.get("IPAddress") == ok.get("IPAddress")
-            and 0 < (t_ok - _ts(r.get("TimeGenerated"))).total_seconds() <= _ACCEPT_WINDOW_S
+            and 0 < (t_ok - _ts(r.get("TimeGenerated"))).total_seconds() <= ctx.accept_window_s
         ]
-        if len(denied) >= _ACCEPT_MIN_DENIED:
+        if len(denied) >= ctx.accept_min_denied:
             fired.add(ok.key)
     return fired
 

@@ -24,6 +24,7 @@ import {
 import AuditLog from "../components/AuditLog";
 import CallbackDrill from "../components/CallbackDrill";
 import QueryTabs from "../components/QueryTabs";
+import TestFire from "../components/TestFire";
 import { AiCoverage } from "./Mirage";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls } from "../components/ui";
 import { useSession } from "../session";
@@ -756,6 +757,7 @@ export default function Bianca() {
       <WeathervanePanel engagementId={engagement.id} />
       <DetectionStrategies />
       {identity && <IdentityCard panel={identity} />}
+      <TestFire engagementId={engagement.id} onRun={changed} />
       {aiRun && (
         <Card
           title="AI-agent coverage (MITRE ATLAS · OWASP LLM Top 10)"

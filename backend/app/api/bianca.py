@@ -7,7 +7,7 @@ serves JSON transcripts only — there is no audio route and no media generation
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
@@ -21,6 +21,7 @@ from app.modules.bianca import (
     detection_strategy,
     ledger,
     service,
+    testfire,
     trainer,
     weathervane,
 )
@@ -135,6 +136,89 @@ def scorecard(
     session: Session = Depends(get_session),
 ) -> ledger.Scorecard:
     return ledger.scorecard(session, engagement_id)
+
+
+# --- The Test Fire: the detections on the client's real exported logs ------
+
+
+def _csv_list(raw: str) -> list[str]:
+    return [x.strip() for x in raw.split(",") if x.strip()]
+
+
+@router.post(
+    "/engagements/{engagement_id}/test-fire",
+    response_model=testfire.TestFireResponse,
+    status_code=201,
+)
+async def test_fire(
+    request: Request,
+    table: str | None = Query(default=None, description="force the log table for every row"),
+    baseline: bool = Query(default=False, description="the window is known clean: fires are FPs"),
+    label: str = Query(default="", max_length=120),
+    spray_users: int = Query(default=5, ge=2, le=10_000),
+    spray_window_minutes: int = Query(default=15, ge=1, le=1440),
+    fatigue_prompts: int = Query(default=5, ge=2, le=1000),
+    fatigue_window_minutes: int = Query(default=10, ge=1, le=1440),
+    hosting_asns: str = Query(default="", max_length=8000, description="comma-separated ASNs"),
+    trusted_networks: str = Query(default="", max_length=8000, description="comma-separated CIDRs"),
+    user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> testfire.TestFireResponse:
+    """Run every identity detection on an uploaded log export (the raw request body: Graph JSON,
+    Log Analytics / Sentinel JSON, NDJSON or CSV, or the Entra sign-in CSV download).
+
+    Defensive: it reads logs the client exported and touches no target, so it is RBAC-gated and
+    audited rather than passing the target gate. The raw logs are not stored."""
+    try:
+        asns = [int(x) for x in _csv_list(hosting_asns)]
+    except ValueError:
+        raise HTTPException(status_code=422, detail="hosting_asns must be integers") from None
+    tuning = testfire.Tuning(
+        spray_users=spray_users,
+        spray_window_minutes=spray_window_minutes,
+        fatigue_prompts=fatigue_prompts,
+        fatigue_window_minutes=fatigue_window_minutes,
+        hosting_asns=asns,
+        trusted_networks=_csv_list(trusted_networks),
+    )
+    data = await request.body()
+    try:
+        report = testfire.run(data, table_hint=table, baseline=baseline, tuning=tuning)
+    except testfire.TestFireError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    row = testfire.record_run(session, user, engagement_id, report, label=label)
+    return testfire.TestFireResponse(run=testfire.to_read(row), report=report)
+
+
+@router.post(
+    "/engagements/{engagement_id}/test-fire/sample",
+    response_model=testfire.TestFireResponse,
+    status_code=201,
+)
+def test_fire_sample(
+    sample: str = Query(default="graph-full", pattern=r"^[a-z-]{1,40}$"),
+    user: User = Depends(writer),
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> testfire.TestFireResponse:
+    """Run the Test Fire on a bundled sample export of the fictional Grey Holdings tenant."""
+    try:
+        data = testfire.sample_bundle(sample)
+        report = testfire.run(data, tuning=testfire.Tuning(hosting_asns=[65001]))
+    except testfire.TestFireError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    row = testfire.record_run(session, user, engagement_id, report, label=f"sample: {sample}")
+    return testfire.TestFireResponse(run=testfire.to_read(row), report=report)
+
+
+@router.get("/engagements/{engagement_id}/test-fire", response_model=list[testfire.TestFireRunRead])
+def test_fire_runs(
+    engagement_id: int = Depends(access.require_engagement_access),
+    session: Session = Depends(get_session),
+) -> list[testfire.TestFireRunRead]:
+    """The kept summaries of past Test Fire runs (counts only; raw logs are never stored)."""
+    return [testfire.to_read(r) for r in testfire.runs(session, engagement_id)]
 
 
 # --- detection strategies (ATT&CK v18 projection) --------------------------

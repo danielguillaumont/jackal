@@ -12,6 +12,7 @@ from app.models.membership import EngagementMembership
 from app.models.mirage import MirageRun
 from app.models.persona import Persona
 from app.models.tabletop import TabletopSession
+from app.models.testfire import TestFireRun
 from app.models.user import User
 
 __all__ = [
@@ -34,6 +35,7 @@ __all__ = [
     "SyntheticLogEvent",
     "TabletopSession",
     "Target",
+    "TestFireRun",
     "TrainerAttempt",
     "User",
 ]

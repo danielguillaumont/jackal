@@ -1,0 +1,266 @@
+"""The Test Fire: Jackal's identity detections on real exported log formats."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, select
+
+from app.models.audit import AuditEvent
+from app.models.testfire import TestFireRun
+from app.modules.bianca import testfire
+from tests.conftest import Users, World
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "fixtures"
+SAMPLES = FIXTURES / "testfire"
+NATIVE = (FIXTURES / "synthetic_signin_events.json").read_bytes()
+
+
+def _fired(report: testfire.TestFireReport) -> dict[str, int]:
+    return {d.id: d.fired_rows for d in report.detections}
+
+
+def _graph_bundle() -> bytes:
+    names = ("graph_signins.json", "graph_directory_audits.json", "graph_risk_detections.json")
+    return json.dumps({"exports": [json.loads((SAMPLES / n).read_text()) for n in names]}).encode()
+
+
+@pytest.fixture(scope="module")
+def native() -> testfire.TestFireReport:
+    return testfire.run(NATIVE)
+
+
+def test_every_log_detection_fires_on_the_native_fixture(native: testfire.TestFireReport) -> None:
+    assert native.formats == ["sentinel"]
+    assert native.skipped_rows == 0
+    assert set(_fired(native)) == set(testfire.REQUIREMENTS)  # only detections with evaluators
+    assert all(n > 0 for n in _fired(native).values())
+
+
+def test_graph_exports_reproduce_the_native_results(native: testfire.TestFireReport) -> None:
+    report = testfire.run(_graph_bundle())
+    assert report.formats == ["graph:directoryAudits", "graph:riskDetections", "graph:signIns"]
+    assert _fired(report) == _fired(native)
+    # Non-interactive Graph sign-ins land in the non-interactive table.
+    rows = {t.table: t.rows for t in report.tables}
+    assert rows["AADNonInteractiveUserSignInLogs"] == 4
+    assert rows["SigninLogs"] == 25
+
+
+@pytest.mark.parametrize("name", ["loganalytics_signinlogs.csv", "entra_portal_signins.csv"])
+def test_signin_only_csv_exports_match_and_report_blind_spots(
+    name: str, native: testfire.TestFireReport
+) -> None:
+    report = testfire.run((SAMPLES / name).read_bytes())
+    by_id = {d.id: d for d in report.detections}
+    blind = {d.id for d in report.detections if d.readiness == "blind"}
+    # Only sign-ins were exported: everything that needs audit, risk or non-interactive logs is
+    # blind, and says which table is missing.
+    assert blind == {
+        "det-token-replay",
+        "det-hosting-asn",
+        "det-missing-deviceid",
+        "det-anomalous-token",
+        "det-consent",
+        "det-mfa-reset-register",
+        "det-signin-after-reset",
+        "det-sim-swap",
+    }
+    assert "AuditLogs (table not in the export)" in by_id["det-consent"].missing
+    # Every detection that can see the data finds exactly what it finds on the native fixture.
+    for d in report.detections:
+        if d.readiness != "blind":
+            assert d.fired_rows == _fired(native)[d.id], d.id
+    assert report.summary["blind"] == 8
+
+
+def test_missing_field_degrades_a_detection() -> None:
+    src = json.loads(NATIVE)
+    for row in src["SigninLogs"]:
+        row.pop("AuthenticationProtocol", None)
+    report = testfire.run(json.dumps(src).encode())
+    d = next(x for x in report.detections if x.id == "det-devicecode")
+    assert d.readiness == "degraded"
+    assert d.missing == ["SigninLogs.AuthenticationProtocol (in no row)"]
+    assert d.fired_rows == 0
+
+
+def test_hosting_asn_needs_a_watchlist() -> None:
+    unset = testfire.run(NATIVE)
+    d = next(x for x in unset.detections if x.id == "det-hosting-asn")
+    assert d.readiness == "degraded"
+    tuned = testfire.run(NATIVE, tuning=testfire.Tuning(hosting_asns=[65001]))
+    d = next(x for x in tuned.detections if x.id == "det-hosting-asn")
+    assert d.readiness == "ready" and d.fired_rows == 2
+
+
+def test_tuning_thresholds_change_what_fires() -> None:
+    strict = testfire.run(NATIVE, tuning=testfire.Tuning(spray_users=50, fatigue_prompts=50))
+    fired = _fired(strict)
+    assert fired["det-password-spray"] == 0
+    assert fired["det-mfa-fatigue"] == 0
+    assert strict.tuning.spray_users == 50
+
+
+def test_trusted_networks_suppress_findings(native: testfire.TestFireReport) -> None:
+    spray = next(d for d in native.detections if d.id == "det-password-spray")
+    assert spray.ips
+    report = testfire.run(NATIVE, tuning=testfire.Tuning(trusted_networks=[f"{spray.ips[0]}/32"]))
+    after = next(d for d in report.detections if d.id == "det-password-spray")
+    assert after.fired_rows == 0
+    assert after.suppressed_rows == spray.fired_rows
+
+
+def test_baseline_reports_false_positives_per_day() -> None:
+    report = testfire.run(NATIVE, baseline=True)
+    assert report.baseline is True
+    assert report.span_days and report.span_days > 0
+    spray = next(d for d in report.detections if d.id == "det-password-spray")
+    assert spray.false_positives_per_day == round(spray.fired_rows / report.span_days, 2)
+    assert next(d for d in testfire.run(NATIVE).detections).false_positives_per_day is None
+
+
+def test_ndjson_and_table_hint() -> None:
+    src = json.loads(NATIVE)
+    lines = "\n".join(json.dumps(r) for r in src["SigninLogs"])
+    report = testfire.run(lines.encode(), table_hint="SigninLogs")
+    assert "ndjson" in report.formats
+    assert {t.table: t.rows for t in report.tables}["SigninLogs"] == 25
+
+
+@pytest.mark.parametrize(
+    ("data", "hint", "message"),
+    [
+        (b"", None, "empty"),
+        (b"just some words", None, "CSV with a header"),
+        (b'{"nothing": "here"}', None, "no sign-in"),
+        (b"{not json\n{also not}", None, "NDJSON"),
+        (b"[]", "NotATable", "table must be"),
+    ],
+)
+def test_unreadable_input_is_refused(data: bytes, hint: str | None, message: str) -> None:
+    with pytest.raises(testfire.TestFireError, match=message):
+        testfire.run(data, table_hint=hint)
+
+
+def test_bad_trusted_network_is_refused() -> None:
+    with pytest.raises(testfire.TestFireError, match="not an IP or CIDR"):
+        testfire.run(NATIVE, tuning=testfire.Tuning(trusted_networks=["nope"]))
+
+
+# --- API -----------------------------------------------------------------------------
+
+
+def _post(client: TestClient, users: Users, eid: int, data: bytes, who: str = "operator", **q):  # type: ignore[no-untyped-def]
+    return client.post(
+        f"/bianca/engagements/{eid}/test-fire",
+        content=data,
+        params=q,
+        headers={**users.headers(who), "Content-Type": "application/octet-stream"},
+    )
+
+
+def test_api_runs_audits_and_keeps_only_a_summary(
+    client: TestClient, users: Users, world: World, session: Session
+) -> None:
+    eid = world.engagement_id
+    r = _post(client, users, eid, _graph_bundle(), label="Nov window", hosting_asns="65001")
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["report"]["summary"] == {"ready": 13, "degraded": 0, "blind": 0, "firing": 13}
+    assert body["report"]["detections"][0]["evidence"]  # the caller gets the evidence rows
+    run = body["run"]
+    assert run["label"] == "Nov window" and run["events"] == 36
+
+    # Data minimisation: the kept row has hashes and counts, never a user name or an IP.
+    row = session.exec(select(TestFireRun)).one()
+    kept = json.dumps(row.model_dump(mode="json"))
+    assert "@greyholdings.example" not in kept
+    assert "203.0.113." not in kept and "198.51.100." not in kept
+    assert row.input_sha256 == body["report"]["input_sha256"]
+
+    ev = session.exec(select(AuditEvent).where(AuditEvent.action == "testfire.run")).one()
+    assert ev.engagement_id == eid and ev.module == "bianca"
+
+    listed = client.get(f"/bianca/engagements/{eid}/test-fire", headers=users.headers("observer"))
+    assert listed.status_code == 200 and [x["id"] for x in listed.json()] == [run["id"]]
+
+
+def test_api_refuses_bad_input_and_observers(
+    client: TestClient, users: Users, world: World
+) -> None:
+    eid = world.engagement_id
+    assert _post(client, users, eid, b"").status_code == 422
+    assert _post(client, users, eid, NATIVE, hosting_asns="x").status_code == 422
+    assert _post(client, users, eid, NATIVE, who="observer").status_code == 403
+
+
+def test_api_refuses_non_members(client: TestClient, users: Users, world: World) -> None:
+    lead = users.headers("lead")
+    other = client.post(
+        "/engagements", json={"name": "Op Foreign", "client_name": "Other"}, headers=lead
+    ).json()
+    r = _post(client, users, other["id"], NATIVE)
+    assert r.status_code == 403
+    assert r.json()["detail"]["reason"] == "not_a_member"
+
+
+def test_upload_route_takes_more_than_the_default_body_cap(
+    client: TestClient, users: Users, world: World
+) -> None:
+    src = json.loads(NATIVE)
+    # Pad past the 1 MiB default with benign, valid sign-ins: allowed on the upload route only.
+    base = src["SigninLogs"][1]
+    src["SigninLogs"] += [dict(base) for _ in range(9000)]
+    data = json.dumps(src).encode()
+    assert len(data) > 1024 * 1024
+    assert _post(client, users, world.engagement_id, data).status_code == 201
+    r = client.post(
+        f"/bianca/engagements/{world.engagement_id}/ledger",
+        content=data,
+        headers={**users.headers("operator"), "Content-Type": "application/json"},
+    )
+    assert r.status_code == 413
+
+
+def test_cli_reads_several_exports_and_fails_on_blind(capsys: pytest.CaptureFixture[str]) -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "test_fire_cli", ROOT / "scripts" / "test_fire.py"
+    )
+    assert spec and spec.loader
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    graph = [str(SAMPLES / n) for n in ("graph_signins.json", "graph_directory_audits.json")]
+    assert (
+        cli.main([*graph, str(SAMPLES / "graph_risk_detections.json"), "--hosting-asns", "65001"])
+        == 0
+    )
+    assert "firing 13" in capsys.readouterr().out
+    assert cli.main([str(SAMPLES / "entra_portal_signins.csv"), "--fail-on", "blind"]) == 1
+    assert "BLIND" in capsys.readouterr().out
+    assert cli.main([str(SAMPLES / "entra_portal_signins.csv"), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["summary"]["blind"] == 8
+    assert cli.main([str(ROOT / "LICENSE")]) == 2
+
+
+def test_sample_route_runs_the_bundled_exports(
+    client: TestClient, users: Users, world: World
+) -> None:
+    eid = world.engagement_id
+    url = f"/bianca/engagements/{eid}/test-fire/sample"
+    full = client.post(url, params={"sample": "graph-full"}, headers=users.headers("operator"))
+    assert full.status_code == 201, full.text
+    assert full.json()["report"]["summary"]["blind"] == 0
+    partial = client.post(
+        url, params={"sample": "portal-signins-only"}, headers=users.headers("operator")
+    )
+    assert partial.json()["report"]["summary"]["blind"] == 8
+    assert partial.json()["run"]["label"] == "sample: portal-signins-only"
+    bad = client.post(url, params={"sample": "nope"}, headers=users.headers("operator"))
+    assert bad.status_code == 422
