@@ -23,7 +23,8 @@ class UserRead(BaseModel):
 
 
 class TokenResponse(BaseModel):
-    access_token: str
+    # None for a cookie session: the token is in an HttpOnly cookie, not the body.
+    access_token: str | None
     token_type: str = "bearer"
     user: UserRead
 

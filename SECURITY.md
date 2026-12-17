@@ -30,7 +30,8 @@ Jackal defaults are tuned for a fully **offline demo**. Before any non-demo use:
    boot guard refuses a production deployment that has SSO but leaves `/auth/login` open.
    Enforce MFA in the IdP, and optionally in Jackal with `JACKAL_OIDC_REQUIRE_MFA=on`.
 4. **Terminate TLS** at a reverse proxy and restrict `JACKAL_CORS_ORIGINS` to the exact UI origin
-   — never `*`.
+   — never `*`. Serve the UI and API from one origin: the UI's session is a `__Host-` cookie,
+   `Secure` and `SameSite=Strict` in production (`JACKAL_COOKIE_SECURE` overrides).
 5. **Use a hardened RDBMS** (not the demo SQLite) with least-privilege DB credentials and encrypted,
    access-controlled backups. The database is a sensitive asset (it holds dossiers and the keys'
    blast radius).

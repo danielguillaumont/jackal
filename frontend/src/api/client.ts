@@ -1,27 +1,32 @@
 // Typed REST client for the Jackal API. All calls go through /api (proxied to the backend).
 
 export const API_BASE = "/api";
-const TOKEN_KEY = "jackal.token";
 
-let token: string | null = null;
+// The session lives in an HttpOnly cookie that this code cannot read (so neither can injected
+// script). Unsafe requests echo the CSRF token from the readable companion cookie.
+// Older builds kept a bearer token in localStorage: drop it.
 try {
-  token = localStorage.getItem(TOKEN_KEY);
+  localStorage.removeItem("jackal.token");
 } catch {
-  token = null;
+  /* storage unavailable */
 }
 
-export function setToken(value: string | null): void {
-  token = value;
-  try {
-    if (value) localStorage.setItem(TOKEN_KEY, value);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* storage unavailable: keep the token in memory only */
+/** Sign-in requests ask for a cookie session rather than a token in the response body. */
+export const COOKIE_SESSION = { "X-Jackal-Session": "cookie" };
+
+function csrfToken(): string | null {
+  for (const part of document.cookie.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === "__Host-jackal_csrf" || name === "jackal_csrf") return rest.join("=");
   }
+  return null;
 }
 
-export function getToken(): string | null {
-  return token;
+function authHeaders(headers: Headers, method: string): void {
+  if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+    const csrf = csrfToken();
+    if (csrf) headers.set("X-CSRF-Token", csrf);
+  }
 }
 
 /** The machine-readable refusal the authorization gate returns with a 403. */
@@ -72,8 +77,12 @@ export class ApiError extends Error {
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  authHeaders(headers, init.method ?? "GET");
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    credentials: "same-origin",
+  });
   const text = await res.text();
   let data: unknown = null;
   try {
@@ -81,8 +90,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   } catch {
     data = text;
   }
-  if (res.status === 401 && token) {
-    setToken(null);
+  if (res.status === 401 && !path.startsWith("/auth/")) {
     window.dispatchEvent(new Event("jackal:logout"));
   }
   if (!res.ok) {
@@ -170,8 +178,8 @@ export async function download(
   method: "GET" | "POST" = "GET",
 ): Promise<void> {
   const headers = new Headers();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${API_BASE}${path}`, { method, headers });
+  authHeaders(headers, method);
+  const res = await fetch(`${API_BASE}${path}`, { method, headers, credentials: "same-origin" });
   if (!res.ok) throw new ApiError(res.status, await res.text());
   const disposition = res.headers.get("Content-Disposition") ?? "";
   const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
@@ -1278,16 +1286,24 @@ export interface AuthConfig {
   } | null;
 }
 
+/** Sign in with a cookie session: the response carries the user, never the token. */
+const signIn = (path: string, body: unknown) =>
+  request<{ access_token: null; user: User }>(path, {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: COOKIE_SESSION,
+  });
+
 export const api = {
   health: () => get<{ status: string }>("/health"),
   login: (email: string, password: string) =>
-    post<{ access_token: string; user: User }>("/auth/login", { email, password }),
+    signIn("/auth/login", { email, password }),
+  logout: () => post<{ revoked: boolean }>("/auth/logout"),
   me: () => get<User>("/auth/me"),
   authConfig: () => get<AuthConfig>("/auth/config"),
-  ssoSignIn: (id_token: string, nonce: string) =>
-    post<{ access_token: string; user: User }>("/auth/oidc", { id_token, nonce }),
+  ssoSignIn: (id_token: string, nonce: string) => signIn("/auth/oidc", { id_token, nonce }),
   ssoCodeSignIn: (code: string, code_verifier: string, redirect_uri: string, nonce: string) =>
-    post<{ access_token: string; user: User }>("/auth/oidc/code", {
+    signIn("/auth/oidc/code", {
       code,
       code_verifier,
       redirect_uri,

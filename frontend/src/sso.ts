@@ -62,7 +62,7 @@ export async function startSso(sso: Sso): Promise<void> {
 
 /** On return from the IdP: check state, redeem the code, and return Jackal's session.
  *  Returns null when this page load is not an SSO callback. */
-export async function finishSso(sso: Sso): Promise<{ access_token: string; user: User } | null> {
+export async function finishSso(sso: Sso): Promise<{ user: User } | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
   const error = params.get("error");

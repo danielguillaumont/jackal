@@ -99,7 +99,14 @@ Phase 2 adds an **offline, key-anchored** control (sealed checkpoints) that surv
 - *Threat:* operator → lead; stale token keeps access after demotion/disable.
 - *Controls:* role re-read from DB per request; **`is_active` + `token_version` + `jti`** give
   instant revocation and account disable, and shorter token TTL shrinks the stolen-token window
-  (**built**). *Roadmap:* step-up auth for destructive actions (kill-switch, revoke, delete).
+  (**built**). Step-up auth for revoke and account-disable (**built**).
+- *Threat:* script injected into the UI (XSS, a compromised dependency) reads the session token
+  and replays it from elsewhere.
+- *Controls:* the web UI's session is an **HttpOnly, SameSite=Strict cookie** (`Secure` and
+  `__Host-` prefixed in production) that page script cannot read; sign-in responses for the UI
+  carry no token. Cookie-authenticated unsafe requests need a **signed double-submit CSRF token**
+  (HMAC of the session's `jti`), so another site can't ride the cookie. API clients keep bearer
+  tokens, which can't be sent cross-site (**built**, `app/core/session_cookie.py`).
 
 ---
 

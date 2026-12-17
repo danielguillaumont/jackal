@@ -1,13 +1,13 @@
 // Session context: the signed-in user and the engagement currently being worked.
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, getToken, setToken, type Commission, type Engagement, type User } from "./api/client";
+import { api, type Commission, type Engagement, type User } from "./api/client";
 
 interface SessionState {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  adoptSession: (res: { access_token: string; user: User }) => void;
+  adoptSession: (res: { user: User }) => void;
   logout: () => void;
   engagements: Engagement[];
   engagement: Engagement | null;
@@ -40,14 +40,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [commission, setCommission] = useState<Commission | null>(null);
 
   useEffect(() => {
-    if (!getToken()) {
-      setReady(true);
-      return;
-    }
+    // The session cookie is HttpOnly, so ask the server whether we have one.
     api
       .me()
       .then(setUser)
-      .catch(() => setToken(null))
+      .catch(() => setUser(null))
       .finally(() => setReady(true));
   }, []);
 
@@ -82,19 +79,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const res = await api.login(email, password);
-    setToken(res.access_token);
     setUser(res.user);
   };
 
   // Single sign-on finishes outside this provider (see sso.ts) and hands the session over.
-  const adoptSession = (res: { access_token: string; user: User }) => {
-    setToken(res.access_token);
+  const adoptSession = (res: { user: User }) => {
     setUser(res.user);
   };
 
+  // Server-side logout: revokes every token for the user and clears the cookies.
   const logout = () => {
-    setToken(null);
-    setUser(null);
+    api
+      .logout()
+      .catch(() => undefined)
+      .finally(() => setUser(null));
   };
 
   const selectEngagement = (id: number) => {

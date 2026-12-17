@@ -148,6 +148,17 @@ class Settings:
     # Local email + password sign-in. A production deployment with SSO must turn this off.
     local_login: bool = field(default_factory=lambda: _flag("JACKAL_LOCAL_LOGIN", True))
 
+    # Browser session cookies are `Secure` + `__Host-` prefixed. Defaults on in staging/prod.
+    cookie_secure_override: str = field(
+        default_factory=lambda: _env("JACKAL_COOKIE_SECURE", "").strip().lower()
+    )
+
+    @property
+    def cookie_secure(self) -> bool:
+        if self.cookie_secure_override:
+            return self.cookie_secure_override in {"1", "true", "yes", "on"}
+        return self.is_production()
+
     def oidc_enabled(self) -> bool:
         return bool(self.oidc_issuer)
 

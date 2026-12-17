@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
@@ -7,7 +7,8 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.ratelimit import LoginThrottle
 from app.core.rbac import get_current_user, lead_only, require_recent_auth
-from app.core.security import create_access_token
+from app.core.security import create_access_token, decode_access_token
+from app.core.session_cookie import clear_session_cookies, set_session_cookies, wants_cookie
 from app.models.user import User
 from app.modules.commission import service
 from app.modules.commission.schemas import LoginRequest, TokenResponse, UserRead
@@ -70,9 +71,28 @@ def to_user_read(u: User) -> UserRead:
     return UserRead(id=u.id, email=u.email, display_name=u.display_name, role=u.role)
 
 
+def issue_session(user: User, request: Request, response: Response) -> TokenResponse:
+    """Mint a session for a signed-in user.
+
+    API clients get the token in the body. The web UI asks for a cookie session
+    (`X-Jackal-Session: cookie`): the token goes into an HttpOnly cookie, a CSRF token into a
+    readable one, and the body carries no token at all, so page script never holds it."""
+    assert user.id is not None
+    token = create_access_token(user.id, user.role.value, user.token_version)
+    if wants_cookie(request):
+        settings = get_settings()
+        jti = str(decode_access_token(token)["jti"])
+        set_session_cookies(response, token, jti, settings)
+        return TokenResponse(access_token=None, token_type="cookie", user=to_user_read(user))
+    return TokenResponse(access_token=token, user=to_user_read(user))
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(
-    body: LoginRequest, request: Request, session: Session = Depends(get_session)
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
 ) -> TokenResponse:
     """Operator sign-in to Jackal itself — the ONLY route that ever receives a password.
 
@@ -101,10 +121,7 @@ def login(
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="account_disabled")
     throttle.record_success(key)
-    return TokenResponse(
-        access_token=create_access_token(user.id, user.role.value, user.token_version),
-        user=to_user_read(user),
-    )
+    return issue_session(user, request, response)
 
 
 @router.get("/config", response_model=AuthConfig)
@@ -128,18 +145,24 @@ def auth_config() -> AuthConfig:
 
 @router.post("/oidc", response_model=TokenResponse)
 def sso_sign_in(
-    body: SsoSignIn, request: Request, session: Session = Depends(get_session)
+    body: SsoSignIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
 ) -> TokenResponse:
     """Exchange a verified IdP ID token for a Jackal session. No password ever reaches Jackal.
 
     Refusals are 401/403 with a machine-readable reason (`wrong_audience`, `nonce_mismatch`,
     `token_replayed`, `not_provisioned`, `no_role_assigned`, `mfa_required`, ...)."""
-    return _complete_sso(body.id_token, body.nonce, request, session)
+    return _complete_sso(body.id_token, body.nonce, request, response, session)
 
 
 @router.post("/oidc/code", response_model=TokenResponse)
 def sso_code_sign_in(
-    body: SsoCode, request: Request, session: Session = Depends(get_session)
+    body: SsoCode,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
 ) -> TokenResponse:
     """Confidential-client sign-in (Google Workspace, or any IdP with a client secret): Jackal
     redeems the authorization code itself, then verifies the ID token exactly as `/auth/oidc`
@@ -155,10 +178,12 @@ def sso_code_sign_in(
         )
     except oidc.OidcError as exc:
         raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
-    return _complete_sso(id_token, body.nonce, request, session)
+    return _complete_sso(id_token, body.nonce, request, response, session)
 
 
-def _complete_sso(id_token: str, nonce: str, request: Request, session: Session) -> TokenResponse:
+def _complete_sso(
+    id_token: str, nonce: str, request: Request, response: Response, session: Session
+) -> TokenResponse:
     settings = get_settings()
     try:
         identity = oidc.verify_id_token(
@@ -171,11 +196,7 @@ def _complete_sso(id_token: str, nonce: str, request: Request, session: Session)
         user = oidc.resolve_user(session, identity, settings)
     except oidc.OidcError as exc:
         raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
-    assert user.id is not None
-    return TokenResponse(
-        access_token=create_access_token(user.id, user.role.value, user.token_version),
-        user=to_user_read(user),
-    )
+    return issue_session(user, request, response)
 
 
 @router.get("/me", response_model=UserRead)
@@ -185,7 +206,9 @@ def me(user: User = Depends(get_current_user)) -> UserRead:
 
 @router.post("/logout", response_model=LogoutResponse)
 def logout(
-    user: User = Depends(get_current_user), session: Session = Depends(get_session)
+    response: Response,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
 ) -> LogoutResponse:
     """Revoke every outstanding token for the caller by bumping their token_version.
 
@@ -193,6 +216,7 @@ def logout(
     one monotonic counter per user, checked on every request.
     """
     service.bump_token_version(session, user)
+    clear_session_cookies(response, get_settings())
     return LogoutResponse(revoked=True)
 
 
