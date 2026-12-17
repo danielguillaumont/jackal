@@ -43,7 +43,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.modules.bianca import identity
+from app.modules.bianca import identity, testfire_idp
 from app.modules.bianca.identity import EvalContext, LogRecord
 from app.modules.killchain.logstore import LOG_TABLES
 
@@ -81,7 +81,9 @@ REQUIREMENTS: dict[str, tuple[Requirement, ...]] = {
     "det-hosting-asn": (
         Requirement("AADNonInteractiveUserSignInLogs", ("AutonomousSystemNumber",)),
     ),
-    "det-missing-deviceid": (Requirement("AADNonInteractiveUserSignInLogs", ("DeviceDetail",)),),
+    "det-missing-deviceid": (
+        Requirement("AADNonInteractiveUserSignInLogs", ("DeviceDetail.deviceId",)),
+    ),
     "det-anomalous-token": (Requirement("AADUserRiskEvents", ("RiskEventType",)),),
     "det-devicecode": (Requirement("SigninLogs", ("AuthenticationProtocol",)),),
     "det-consent": (Requirement("AuditLogs", ("OperationName", "TargetResources")),),
@@ -195,6 +197,7 @@ class TestFireReport(BaseModel):
     tables: list[TableStat]
     events: int
     skipped_rows: int
+    ignored_events: int = 0  # recognised provider events no detection uses
     span_days: float | None
     tuning: Tuning
     summary: dict[str, int]  # ready / degraded / blind / firing
@@ -209,6 +212,7 @@ class Parsed:
     records: list[LogRecord] = field(default_factory=list)
     formats: set[str] = field(default_factory=set)
     skipped: int = 0
+    ignored: int = 0
 
 
 def _maybe_json(value: Any) -> Any:
@@ -405,8 +409,24 @@ def _classify_sentinel(body: dict[str, Any], hint: str | None) -> str | None:
 
 def _classify_item(
     item: dict[str, Any], hint: str | None, parsed: Parsed
+) -> list[tuple[str, dict[str, Any]]] | None:
+    """One exported row → its (table, Sentinel-shaped body) records, or None if unrecognised.
+
+    A row maps to one record, except a Google Workspace activity, which can hold several events,
+    and an Okta / Google event the detections have no use for, which maps to none."""
+    if testfire_idp.is_okta(item):
+        parsed.formats.add("okta:systemlog")
+        return testfire_idp.okta_rows(item)
+    if testfire_idp.is_google(item):
+        parsed.formats.add(f"google:{item['id'].get('applicationName')}")
+        return testfire_idp.google_rows(item)
+    one = _classify_one(item, hint, parsed)
+    return [one] if one else None
+
+
+def _classify_one(
+    item: dict[str, Any], hint: str | None, parsed: Parsed
 ) -> tuple[str, dict[str, Any]] | None:
-    """One exported row → (table, Sentinel-shaped body), or None if unrecognised."""
     if "createdDateTime" in item and ("userPrincipalName" in item or "ipAddress" in item):
         parsed.formats.add("graph:signIns")
         table, body = _graph_signin(item)
@@ -453,8 +473,10 @@ def _rows_from_doc(doc: Any, parsed: Parsed, depth: int = 0) -> list[Any]:
             else:
                 rows.extend(_rows_from_doc(item, parsed, depth + 1))
         return rows
-    if isinstance(doc.get("value"), list):
+    if isinstance(doc.get("value"), list):  # Microsoft Graph page
         return list(doc["value"])
+    if isinstance(doc.get("items"), list):  # Google Admin SDK Reports page
+        return list(doc["items"])
     tables = [t for t in LOG_TABLES if isinstance(doc.get(t), list)]
     if tables:  # {"SigninLogs": [...], "AuditLogs": [...]} — Jackal's own shape
         return [{**row, "Type": t} for t in tables for row in doc[t]]
@@ -507,24 +529,29 @@ def parse_logs(data: bytes, table_hint: str | None = None) -> Parsed:
         if not isinstance(row, dict):
             parsed.skipped += 1
             continue
-        hit = _classify_item(row, table_hint, parsed)
-        if hit is None or not hit[1].get("TimeGenerated"):
+        hits = _classify_item(row, table_hint, parsed)
+        if hits is None:
             parsed.skipped += 1
             continue
-        table, body = hit
-        try:
-            identity._ts(body["TimeGenerated"])
-        except ValueError:
-            parsed.skipped += 1
+        if not hits:
+            parsed.ignored += 1  # a recognised event the detections have no use for
             continue
-        parsed.records.append(LogRecord(key=f"{table}#{counters[table]}", table=table, body=body))
-        counters[table] += 1
+        for table, body in hits:
+            try:
+                identity._ts(body.get("TimeGenerated"))
+            except (TypeError, ValueError):
+                parsed.skipped += 1
+                continue
+            key = f"{table}#{counters[table]}"
+            parsed.records.append(LogRecord(key=key, table=table, body=body))
+            counters[table] += 1
         if len(parsed.records) > MAX_EVENTS:
             raise TestFireError(f"more than {MAX_EVENTS} events; split the export")
     if not parsed.records:
         raise TestFireError(
             "no sign-in, audit or risk events recognised — export from Graph, Log Analytics / "
-            "Sentinel, or the Entra sign-in log download"
+            "Sentinel, the Entra sign-in log download, the Okta System Log or Google Workspace "
+            "Reports"
         )
     return parsed
 
@@ -564,8 +591,15 @@ def readiness(
             blind = True
             continue
         for f in req.fields:
-            if f == "DeviceDetail":  # the evaluator reads deviceId; the column must exist
-                share = sum(1 for r in rows if isinstance(r.body.get("DeviceDetail"), dict))
+            if f == "DeviceDetail.deviceId":
+                # The evaluator fires on an EMPTY deviceId, so the key must be logged at all:
+                # Entra logs it (empty for unregistered devices); Okta only with FastPass.
+                share = sum(
+                    1
+                    for r in rows
+                    if isinstance(r.body.get("DeviceDetail"), dict)
+                    and "deviceId" in r.body["DeviceDetail"]
+                )
             else:
                 share = sum(1 for r in rows if _present(_path_value(r.body, f)))
             ratio = share / len(rows)
@@ -669,6 +703,10 @@ def run(
         state, missing, partial = readiness(
             det.id, by_table, hosting_asns_set=bool(tuning.hosting_asns)
         )
+        if any(m.endswith("(in no row)") for m in missing):
+            # A field the logic reads is absent from every row: its "hits" would be artefacts
+            # of the missing field (e.g. every row "lacks" a device id), not findings.
+            fired_keys = set()
         fired = [by_key[k] for k in sorted(fired_keys or ())]
         kept = [r for r in fired if not _trusted(r, nets)]
         kept.sort(key=lambda r: identity._ts(r.body["TimeGenerated"]))
@@ -726,6 +764,7 @@ def run(
         tables=tables,
         events=len(records),
         skipped_rows=parsed.skipped,
+        ignored_events=parsed.ignored,
         span_days=span_days,
         tuning=tuning,
         summary={
@@ -749,6 +788,9 @@ SAMPLE_SETS: dict[str, tuple[str, ...]] = {
     ),
     # What most teams hand over first: only the interactive sign-in CSV from the portal.
     "portal-signins-only": ("entra_portal_signins.csv",),
+    # The same story from other identity providers.
+    "okta": ("okta_system_log.json",),
+    "google-workspace": ("google_workspace_reports.json",),
 }
 
 

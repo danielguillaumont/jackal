@@ -1,0 +1,832 @@
+{
+ "kind": "admin#reports#activities",
+ "items": [
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T10:05:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "lena.virtanen@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.77"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:28:40Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:25:10Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:24:10Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:23:10Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:22:10Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:21:10Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:20:10Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:05:30Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "nadia.okafor@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:04:30Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "elif.sahin@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:03:30Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "dev.patel@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:02:30Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "clara.mendes@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:01:30Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "ben.okoro@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T09:00:30Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "ava.lindqvist@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.140"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T08:41:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "callum.reeve@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.55"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T08:40:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "callum.reeve@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_failure",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_failure_type",
+       "value": "login_failure_invalid_password"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.55"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T08:20:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "ines.moreau@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.90"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T08:10:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "lena.virtanen@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.55"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T07:57:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "hugo.delacroix@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.80"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-12-01T07:55:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "hugo.delacroix@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_challenge",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_status",
+       "value": "Challenge Failed"
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.80"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-30T09:06:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "priya.deshmukh@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "idv_preregistered_phone"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.77"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-30T09:02:00Z",
+    "applicationName": "user_accounts",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "priya.deshmukh@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "2sv_change",
+     "name": "recovery_phone_edit",
+     "parameters": []
+    }
+   ]
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T17:40:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "hugo.delacroix@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.33"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T16:20:00Z",
+    "applicationName": "token",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "priya.anand@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "auth",
+     "name": "authorize",
+     "parameters": [
+      {
+       "name": "app_name",
+       "value": "Grey Docs Sync (unverified)"
+      },
+      {
+       "name": "scope",
+       "multiValue": [
+        "https://mail.google.com/",
+        "https://www.googleapis.com/auth/drive"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T14:12:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "theo.marchetti@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "198.51.100.90"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T14:09:00Z",
+    "applicationName": "user_accounts",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "theo.marchetti@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "2sv_change",
+     "name": "2sv_enroll",
+     "parameters": []
+    }
+   ]
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T14:02:00Z",
+    "applicationName": "admin",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "servicedesk.agent@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "USER_SETTINGS",
+     "name": "CHANGE_PASSWORD",
+     "parameters": [
+      {
+       "name": "USER_EMAIL",
+       "value": "theo.marchetti@greyholdings.example"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T08:30:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "callum.reeve@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.42"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-29T08:05:00Z",
+    "applicationName": "login",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "theo.marchetti@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "login",
+     "name": "login_success",
+     "parameters": [
+      {
+       "name": "login_type",
+       "value": "google_password"
+      },
+      {
+       "name": "login_challenge_method",
+       "multiValue": [
+        "password"
+       ]
+      }
+     ]
+    }
+   ],
+   "ipAddress": "203.0.113.55"
+  },
+  {
+   "kind": "admin#reports#activity",
+   "id": {
+    "time": "2026-11-28T10:15:00Z",
+    "applicationName": "user_accounts",
+    "uniqueQualifier": "0"
+   },
+   "actor": {
+    "email": "callum.reeve@greyholdings.example"
+   },
+   "events": [
+    {
+     "type": "2sv_change",
+     "name": "2sv_enroll",
+     "parameters": []
+    }
+   ]
+  }
+ ]
+}

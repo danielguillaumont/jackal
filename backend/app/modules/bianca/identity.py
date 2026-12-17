@@ -236,7 +236,16 @@ _CONSENT_OPS = {
     "Add delegated permission grant",
     "Add OAuth2PermissionGrant",
 }
-_SENSITIVE_SCOPES = ("Mail.Read", "Mail.ReadWrite", "offline_access", "Files.ReadWrite.All")
+_SENSITIVE_SCOPES = (
+    "Mail.Read",
+    "Mail.ReadWrite",
+    "offline_access",
+    "Files.ReadWrite.All",
+    # Google Workspace OAuth scopes (as the Reports API logs them on token/authorize).
+    "mail.google.com",
+    "auth/gmail.",
+    "auth/drive",
+)
 
 
 def _consent(records: list[LogRecord], ctx: EvalContext) -> set[str]:
@@ -252,7 +261,9 @@ def _consent(records: list[LogRecord], ctx: EvalContext) -> set[str]:
     return fired
 
 
-_RESET_OPS = {"Reset user password", "Reset password (by admin)"}
+# Entra's names, plus "Reset user MFA methods", the Test Fire's name for an admin wiping a user's
+# MFA factors in Okta or Google Workspace (the help-desk step in a Scattered Spider takeover).
+_RESET_OPS = {"Reset user password", "Reset password (by admin)", "Reset user MFA methods"}
 _REGISTER_OP = "User registered security info"
 
 

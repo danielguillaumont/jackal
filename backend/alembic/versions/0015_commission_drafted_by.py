@@ -18,9 +18,7 @@ depends_on = None
 def upgrade() -> None:
     with op.batch_alter_table("commission") as batch:
         batch.add_column(sa.Column("drafted_by", sa.Integer(), nullable=True))
-        batch.create_foreign_key(
-            "fk_commission_drafted_by_user", "user", ["drafted_by"], ["id"]
-        )
+        batch.create_foreign_key("fk_commission_drafted_by_user", "user", ["drafted_by"], ["id"])
 
 
 def downgrade() -> None:

@@ -1191,6 +1191,7 @@ export interface TestFireReport {
   tables: { table: string; rows: number; first_seen: string | null; last_seen: string | null }[];
   events: number;
   skipped_rows: number;
+  ignored_events: number;
   span_days: number | null;
   tuning: TestFireTuning;
   summary: { ready: number; degraded: number; blind: number; firing: number };
@@ -1222,6 +1223,8 @@ export interface TestFireResponse {
   run: TestFireRun;
   report: TestFireReport;
 }
+
+export type TestFireSample = "graph-full" | "portal-signins-only" | "okta" | "google-workspace";
 
 export interface TestFireOptions {
   baseline?: boolean;
@@ -1348,7 +1351,7 @@ export const api = {
       body,
       headers: { "Content-Type": "application/octet-stream" },
     }),
-  testFireSample: (eid: number, sample: "graph-full" | "portal-signins-only") =>
+  testFireSample: (eid: number, sample: TestFireSample) =>
     post<TestFireResponse>(`/bianca/engagements/${eid}/test-fire/sample?sample=${sample}`),
   testFireToLedger: (eid: number, runId: number) =>
     post<LedgerEntry[]>(`/bianca/engagements/${eid}/test-fire/${runId}/ledger`),

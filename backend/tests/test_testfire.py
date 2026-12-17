@@ -353,3 +353,90 @@ def test_debrief_reports_the_telemetry_proof(
     titles = {f["title"] for f in full["report"]["findings"]}
     assert "The client's telemetry supports every identity detection" in titles
     assert "Identity detections are blind in the client's own logs" not in titles
+
+
+# --- other identity providers: Okta and Google Workspace -------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "fmt", "blind", "degraded"),
+    [
+        ("okta_system_log.json", ["okta:systemlog"], {"det-anomalous-token"}, set()),
+        (
+            "google_workspace_reports.json",
+            ["google:admin", "google:login", "google:token", "google:user_accounts"],
+            {"det-token-replay", "det-hosting-asn", "det-missing-deviceid", "det-anomalous-token"},
+            {"det-devicecode", "det-quishing-mobile"},
+        ),
+    ],
+)
+def test_idp_exports_run_the_same_detections(
+    name: str,
+    fmt: list[str],
+    blind: set[str],
+    degraded: set[str],
+    native: testfire.TestFireReport,
+) -> None:
+    report = testfire.run(
+        (SAMPLES / name).read_bytes(), tuning=testfire.Tuning(hosting_asns=[65001])
+    )
+    assert report.formats == fmt
+    assert {d.id for d in report.detections if d.readiness == "blind"} == blind
+    assert {d.id for d in report.detections if d.readiness == "degraded"} == degraded
+    # Whatever the provider's logs can see, the detections find exactly what they find on Entra.
+    for d in report.detections:
+        if d.readiness == "ready":
+            assert d.fired_rows == _fired(native)[d.id], d.id
+        else:
+            assert d.fired_rows == 0, d.id
+
+
+def test_okta_mapping_details() -> None:
+    def ev(event_type: str, **extra: object) -> dict:  # type: ignore[type-arg]
+        base = {
+            "published": "2026-12-01T10:00:00.000Z",
+            "eventType": event_type,
+            "outcome": {"result": "SUCCESS"},
+            "actor": {"alternateId": "admin@corp.example"},
+            "client": {"ipAddress": "192.0.2.9"},
+        }
+        return {**base, **extra}
+
+    rows = [
+        ev("user.mfa.factor.reset_all", target=[{"type": "User", "alternateId": "v@corp.example"}]),
+        ev("user.session.start", outcome={"result": "FAILURE", "reason": "INVALID_CREDENTIALS"}),
+        ev("system.push.send_factor_verify_push"),
+        ev("user.lifecycle.create"),  # recognised, but no detection uses it
+    ]
+    parsed = testfire.parse_logs(json.dumps(rows).encode())
+    assert parsed.ignored == 1
+    audit = [r for r in parsed.records if r.table == "AuditLogs"][0]
+    assert audit.body["OperationName"] == "Reset user MFA methods"
+    assert audit.body["TargetResources"] == [{"userPrincipalName": "v@corp.example"}]
+    codes = sorted(r.body["ResultType"] for r in parsed.records if r.table == "SigninLogs")
+    assert codes == [50126, 500121]
+
+
+def test_missing_field_suppresses_artefact_hits() -> None:
+    """Okta SSO events without a device object must not all 'lack a device id'."""
+    rows = [
+        {
+            "published": f"2026-12-01T10:0{i}:00Z",
+            "eventType": "user.authentication.sso",
+            "outcome": {"result": "SUCCESS"},
+            "actor": {"alternateId": "u@corp.example"},
+            "client": {"ipAddress": "192.0.2.9", "userAgent": {}},
+            "authenticationContext": {"externalSessionId": "s1"},
+        }
+        for i in range(3)
+    ]
+    report = testfire.run(json.dumps(rows).encode())
+    d = next(x for x in report.detections if x.id == "det-missing-deviceid")
+    assert d.readiness == "degraded"
+    assert d.fired_rows == 0
+
+
+def test_idp_sample_routes(client: TestClient, users: Users, world: World) -> None:
+    for name in ("okta", "google-workspace"):
+        body = _sample(client, users, world.engagement_id, name)
+        assert body["report"]["summary"]["firing"] >= 7

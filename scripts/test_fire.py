@@ -9,7 +9,8 @@ No server, no database, no network. Point it at one or more exports from your ow
     python scripts/test_fire.py export.json --fail-on blind   # CI: fail if a detection is blind
 
 Accepted: Microsoft Graph JSON (signIns, directoryAudits, riskDetections), Log Analytics / Sentinel
-JSON, NDJSON or CSV, and the Entra admin center sign-in CSV download.
+JSON, NDJSON or CSV, the Entra admin center sign-in CSV download, the Okta System Log
+(/api/v1/logs) and Google Workspace Admin SDK Reports (login, admin, user_accounts, token).
 
 Exit codes: 0 ok · 1 --fail-on condition met · 2 the input could not be read.
 """

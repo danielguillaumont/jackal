@@ -9,6 +9,7 @@ import {
   type TestFireDetection,
   type TestFireResponse,
   type TestFireRun,
+  type TestFireSample,
 } from "../api/client";
 import { Badge, Button, Card, Empty, ErrorNote, Field, fmtTime, inputCls, short } from "./ui";
 
@@ -150,7 +151,7 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
     }
   };
 
-  const sample = async (name: "graph-full" | "portal-signins-only") => {
+  const sample = async (name: TestFireSample) => {
     setBusy(true);
     setError(null);
     try {
@@ -166,7 +167,7 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
   return (
     <Card
       title="The Test Fire — your real logs"
-      subtitle="Run every identity detection on your own exported Entra logs: Graph JSON, Log Analytics / Sentinel JSON or CSV, or the sign-in CSV download. Find out what fires, and which detections are blind because a log isn't collected. Raw logs are processed in memory and never stored."
+      subtitle="Run every identity detection on your own exported identity logs: Entra (Graph JSON, Log Analytics / Sentinel JSON or CSV, the sign-in CSV download), the Okta System Log, or Google Workspace Reports. Find out what fires, and which detections are blind because a log isn't collected. Raw logs are processed in memory and never stored."
     >
       <div className="grid gap-3 md:grid-cols-3">
         <Field label="Exports (one or more files)">
@@ -222,6 +223,12 @@ export default function TestFire({ engagementId, onRun }: { engagementId: number
         </Button>
         <Button variant="ghost" onClick={() => sample("portal-signins-only")} disabled={busy}>
           Sign-in CSV only
+        </Button>
+        <Button variant="ghost" onClick={() => sample("okta")} disabled={busy}>
+          Okta System Log
+        </Button>
+        <Button variant="ghost" onClick={() => sample("google-workspace")} disabled={busy}>
+          Google Workspace
         </Button>
       </div>
       {error ? <ErrorNote error={error} /> : null}

@@ -1,0 +1,996 @@
+[
+ {
+  "uuid": "okta-000032",
+  "published": "2026-11-28T10:15:00Z",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "callum.reeve@greyholdings.example",
+   "type": "User"
+  },
+  "eventType": "user.mfa.factor.activate",
+  "target": [
+   {
+    "type": "AuthenticatorEnrollment",
+    "displayName": "Authenticator app"
+   }
+  ]
+ },
+ {
+  "uuid": "okta-000002",
+  "published": "2026-11-29T08:05:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "theo.marchetti@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.55",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-2"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000001",
+  "published": "2026-11-29T08:30:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "callum.reeve@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.42",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-1"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000028",
+  "published": "2026-11-29T09:00:00Z",
+  "eventType": "user.authentication.sso",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "callum.reeve@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.42",
+   "geographicalContext": {
+    "country": "CA"
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "s-benign-1001"
+  },
+  "securityContext": {
+   "asNumber": 64500
+  },
+  "target": [],
+  "device": {
+   "id": "mgmt-dev-12",
+   "managed": true
+  }
+ },
+ {
+  "uuid": "okta-000030",
+  "published": "2026-11-29T14:02:00Z",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "servicedesk.agent@greyholdings.example",
+   "type": "User"
+  },
+  "eventType": "user.mfa.factor.reset_all",
+  "target": [
+   {
+    "type": "User",
+    "alternateId": "theo.marchetti@greyholdings.example"
+   }
+  ]
+ },
+ {
+  "uuid": "okta-000031",
+  "published": "2026-11-29T14:09:00Z",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "theo.marchetti@greyholdings.example",
+   "type": "User"
+  },
+  "eventType": "user.mfa.factor.activate",
+  "target": [
+   {
+    "type": "AuthenticatorEnrollment",
+    "displayName": "Authenticator app"
+   }
+  ]
+ },
+ {
+  "uuid": "okta-000003",
+  "published": "2026-11-29T14:12:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "theo.marchetti@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.90",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-3"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ },
+ {
+  "uuid": "okta-000029",
+  "published": "2026-11-29T16:20:00Z",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "priya.anand@greyholdings.example",
+   "type": "User"
+  },
+  "eventType": "app.oauth2.as.consent.grant",
+  "target": [
+   {
+    "type": "AppInstance",
+    "displayName": "Grey Docs Sync (unverified)"
+   }
+  ],
+  "debugContext": {
+   "debugData": {
+    "grantedScopes": "Mail.Read offline_access Files.ReadWrite.All"
+   }
+  }
+ },
+ {
+  "uuid": "okta-000000",
+  "published": "2026-11-29T17:40:00Z",
+  "eventType": "app.oauth2.as.token.grant",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "hugo.delacroix@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.33",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-0"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [],
+  "debugContext": {
+   "debugData": {
+    "grantType": "urn:ietf:params:oauth:grant-type:device_code"
+   }
+  }
+ },
+ {
+  "uuid": "okta-000025",
+  "published": "2026-11-29T18:02:00Z",
+  "eventType": "user.authentication.sso",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "marguerite.vasseur@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.20",
+   "geographicalContext": {
+    "country": "CA"
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "s-aitm-0001"
+  },
+  "securityContext": {
+   "asNumber": 64500
+  },
+  "target": [],
+  "device": {
+   "id": "mgmt-dev-55",
+   "managed": true
+  }
+ },
+ {
+  "uuid": "okta-000026",
+  "published": "2026-11-29T18:07:00Z",
+  "eventType": "user.authentication.sso",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "marguerite.vasseur@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.77",
+   "geographicalContext": {
+    "country": "NL"
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "s-aitm-0001"
+  },
+  "securityContext": {
+   "asNumber": 65001
+  },
+  "target": [],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ },
+ {
+  "uuid": "okta-000027",
+  "published": "2026-11-29T18:08:00Z",
+  "eventType": "user.authentication.sso",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "marguerite.vasseur@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.77",
+   "geographicalContext": {
+    "country": "NL"
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "s-aitm-0001"
+  },
+  "securityContext": {
+   "asNumber": 65001
+  },
+  "target": [],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ },
+ {
+  "uuid": "okta-000033",
+  "published": "2026-11-30T09:02:00Z",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "priya.deshmukh@greyholdings.example",
+   "type": "User"
+  },
+  "eventType": "user.mfa.factor.activate",
+  "target": [
+   {
+    "type": "AuthenticatorEnrollment",
+    "displayName": "Phone (SMS)"
+   }
+  ]
+ },
+ {
+  "uuid": "okta-000024",
+  "published": "2026-11-30T09:06:00Z",
+  "eventType": "user.authentication.auth_via_mfa",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "priya.deshmukh@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.77",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-24"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [
+   {
+    "type": "AuthenticatorEnrollment",
+    "displayName": "SMS Authentication"
+   }
+  ],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ },
+ {
+  "uuid": "okta-000019",
+  "published": "2026-12-01T07:55:00Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "hugo.delacroix@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.80",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-19"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000020",
+  "published": "2026-12-01T07:57:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "hugo.delacroix@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.80",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-20"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000021",
+  "published": "2026-12-01T08:10:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "lena.virtanen@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.55",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": "Windows",
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-21"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [],
+  "device": {
+   "id": "5b1c-managed-laptop",
+   "managed": true
+  }
+ },
+ {
+  "uuid": "okta-000023",
+  "published": "2026-12-01T08:20:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "ines.moreau@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.90",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": "Android",
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-23"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ },
+ {
+  "uuid": "okta-000010",
+  "published": "2026-12-01T08:40:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "callum.reeve@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.55",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-10"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000011",
+  "published": "2026-12-01T08:41:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "callum.reeve@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "203.0.113.55",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-11"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000004",
+  "published": "2026-12-01T09:00:30Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "ava.lindqvist@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-4"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000005",
+  "published": "2026-12-01T09:01:30Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "ben.okoro@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-5"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000006",
+  "published": "2026-12-01T09:02:30Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "clara.mendes@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-6"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000007",
+  "published": "2026-12-01T09:03:30Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "dev.patel@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-7"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000008",
+  "published": "2026-12-01T09:04:30Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "elif.sahin@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-8"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000009",
+  "published": "2026-12-01T09:05:30Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "FAILURE",
+   "reason": "INVALID_CREDENTIALS"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-9"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000012",
+  "published": "2026-12-01T09:20:10Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-12"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000013",
+  "published": "2026-12-01T09:21:10Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-13"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000014",
+  "published": "2026-12-01T09:22:10Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-14"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000015",
+  "published": "2026-12-01T09:23:10Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-15"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000016",
+  "published": "2026-12-01T09:24:10Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-16"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000017",
+  "published": "2026-12-01T09:25:10Z",
+  "eventType": "user.mfa.okta_verify.deny_push",
+  "outcome": {
+   "result": "DENY"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": null,
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-17"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": []
+ },
+ {
+  "uuid": "okta-000018",
+  "published": "2026-12-01T09:28:40Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "nadia.okafor@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.140",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": "Windows",
+    "browser": null
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-18"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ },
+ {
+  "uuid": "okta-000022",
+  "published": "2026-12-01T10:05:00Z",
+  "eventType": "user.session.start",
+  "outcome": {
+   "result": "SUCCESS"
+  },
+  "actor": {
+   "alternateId": "lena.virtanen@greyholdings.example",
+   "type": "User"
+  },
+  "client": {
+   "ipAddress": "198.51.100.77",
+   "geographicalContext": {
+    "country": null
+   },
+   "userAgent": {
+    "os": "iOS",
+    "browser": "Mobile Safari"
+   }
+  },
+  "authenticationContext": {
+   "externalSessionId": "okta-sess-22"
+  },
+  "securityContext": {
+   "asNumber": null
+  },
+  "target": [],
+  "device": {
+   "id": null,
+   "managed": false
+  }
+ }
+]
