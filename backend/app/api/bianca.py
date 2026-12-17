@@ -8,7 +8,7 @@ serves JSON transcripts only — there is no audio route and no media generation
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict
 from sqlmodel import Session
 
@@ -21,6 +21,7 @@ from app.modules.bianca import (
     detection_strategy,
     ledger,
     service,
+    sigma_pack,
     testfire,
     trainer,
     weathervane,
@@ -251,6 +252,24 @@ def test_fire_runs(
 ) -> list[testfire.TestFireRunRead]:
     """The kept summaries of past Test Fire runs (counts only; raw logs are never stored)."""
     return [testfire.to_read(r) for r in testfire.runs(session, engagement_id)]
+
+
+# --- the Sigma pack: all detection content as detection-as-code -------------
+
+
+@router.get("/sigma-pack.zip")
+def sigma_pack_zip(_: User = Depends(any_user)) -> Response:
+    """Every Sigma rule, translation, production KQL and test event set as one deterministic zip
+    (static defensive content; nothing engagement-specific is included)."""
+    from datetime import date
+
+    data = sigma_pack.to_zip(sigma_pack.build())
+    name = f"jackal-detections-{date.today().isoformat()}.zip"
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
 
 
 # --- detection strategies (ATT&CK v18 projection) --------------------------

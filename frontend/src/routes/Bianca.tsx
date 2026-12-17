@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   api,
+  download,
   type Campaign,
   type Coverage,
   type DetectionStrategy,
@@ -752,6 +753,15 @@ export default function Bianca() {
           The <span className="text-sky-300">purple mirror</span>. For every red action, the telemetry a defender
           should expect, a Sigma rule, and the lesson for staff — sourced from the maintained detection catalog.
         </p>
+        <div className="mt-2 flex items-center gap-2">
+          <Button variant="ghost" onClick={() => download("/bianca/sigma-pack.zip", "jackal-detections.zip")}>
+            Download the detection pack
+          </Button>
+          <span className="text-xs text-paper-500">
+            Every Sigma rule, KQL / SPL / Lucene / ES|QL translation, production KQL and regression test set, as
+            detection-as-code.
+          </span>
+        </div>
       </div>
       {coverage && <Heatmap coverage={coverage} />}
       <WeathervanePanel engagementId={engagement.id} />
