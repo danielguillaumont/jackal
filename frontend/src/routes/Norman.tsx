@@ -16,6 +16,7 @@ import {
   type VishingStep,
 } from "../api/client";
 import AuditLog from "../components/AuditLog";
+import Courier from "../components/Courier";
 import { Badge, Button, Card, Empty, ErrorNote, Field, inputCls } from "../components/ui";
 import { useSession } from "../session";
 
@@ -415,6 +416,8 @@ function CampaignPanel({
       )}
 
       {campaign.has_vishing_script && <VishingStepper campaign={campaign} />}
+
+      {canWrite && <Courier campaign={campaign} onImported={onChange} />}
 
       <DetectabilityCard campaign={campaign} />
 

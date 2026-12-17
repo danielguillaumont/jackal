@@ -1219,6 +1219,22 @@ function testFireQuery(o: TestFireOptions): string {
   return s ? `?${s}` : "";
 }
 
+// --- The Courier: import a real delivery platform's results (GoPhish) --------------------
+
+export interface CourierReport {
+  campaign_id: number;
+  format: string;
+  input_sha256: string;
+  rows: number;
+  imported: Record<SimEventType, number>;
+  duplicates: number;
+  ignored: number;
+  submitted_as_clicked: number;
+  refused: Record<string, number>;
+  refused_emails: string[];
+  audit_event_id: number;
+}
+
 export const api = {
   health: () => get<{ status: string }>("/health"),
   login: (email: string, password: string) =>
@@ -1282,6 +1298,12 @@ export const api = {
   ) => post<Campaign>(`/norman/engagements/${eid}/campaigns`, body),
   previewCampaign: (cid: number, recipient_target_id?: number) =>
     post<RenderedPretext>(`/norman/campaigns/${cid}/preview`, { recipient_target_id }),
+  courierImport: (cid: number, body: string) =>
+    request<CourierReport>(`/norman/campaigns/${cid}/courier/import`, {
+      method: "POST",
+      body,
+      headers: { "Content-Type": "application/octet-stream" },
+    }),
   launchCampaign: (cid: number) =>
     post<{ campaign_id: number; sent: number }>(`/norman/campaigns/${cid}/launch`),
   advance: (cid: number, recipient_ref: string, event_type: SimEventType) =>

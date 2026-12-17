@@ -8,7 +8,7 @@ target-operational. There is deliberately no route that accepts a submitted cred
 
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlmodel import Session
 
 from app.core import access
@@ -17,7 +17,7 @@ from app.core.db import get_session
 from app.core.rbac import any_user, get_current_user, writer
 from app.middleware.gate import OPERATIONAL
 from app.models.user import User
-from app.modules.norman import detectability, service
+from app.modules.norman import courier, detectability, service
 from app.modules.norman.schemas import (
     AdvanceRequest,
     CampaignCreate,
@@ -100,6 +100,26 @@ def launch(
     """Launch the simulation. Every recipient target is gated on the campaign's channel first."""
     _campaign_member(campaign_id, user, session)
     return service.launch_gated(session, campaign_id, user, now)
+
+
+@router.post(
+    "/campaigns/{campaign_id}/courier/import",
+    response_model=courier.ImportReport,
+    status_code=201,
+)
+async def courier_import(
+    campaign_id: int,
+    request: Request,
+    user: User = Depends(writer),
+    session: Session = Depends(get_session),
+) -> courier.ImportReport:
+    """The Courier: import a real delivery platform's results (GoPhish JSON or CSV, the raw
+    request body) as engagement events. Every event is checked against the commission at the
+    time it happened; rows outside it are refused and counted in the audit entry. An export that
+    carries captured form data is refused whole (CLAUDE.md §2.1)."""
+    _campaign_member(campaign_id, user, session)
+    data = await request.body()
+    return courier.import_results(session, user, service.get_campaign(session, campaign_id), data)
 
 
 @router.post("/campaigns/{campaign_id}/advance", response_model=CampaignRead)
