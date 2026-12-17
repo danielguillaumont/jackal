@@ -1,0 +1,62 @@
+{{- $name := include "jackal.fullname" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-backend
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  replicas: {{ .Values.backend.replicas }}
+  selector:
+    matchLabels:
+      {{- include "jackal.selector" (dict "root" . "component" "backend") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "jackal.labels" . | nindent 8 }}
+        app.kubernetes.io/component: backend
+    spec:
+      {{- include "jackal.backendPod" . | nindent 6 }}
+      containers:
+        - name: api
+          image: {{ include "jackal.image" (dict "root" . "name" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Migrations run once per release as a hook (migrate-job.yaml), not on every start.
+          command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+          {{- include "jackal.env" . | nindent 10 }}
+          ports:
+            - name: http
+              containerPort: 8000
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            # Ready only when the database answers and is migrated to this image's schema.
+            httpGet: { path: /health/ready, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          startupProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          resources: {{ toYaml .Values.backend.resources | nindent 12 }}
+          securityContext: {{ toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-backend
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: backend
+spec:
+  selector:
+    {{- include "jackal.selector" (dict "root" . "component" "backend") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

@@ -1,0 +1,129 @@
+name: Release
+
+# Push a tag vX.Y.Z (matching app.__version__ and a CHANGELOG entry) to publish:
+#   - the API and UI images on GHCR, each with an SBOM and SLSA build provenance attached,
+#     signed keyless with Sigstore cosign (verifiable against this workflow's identity);
+#   - a GitHub release with the changelog section, the Helm chart, the detection pack,
+#     the API contract and the SBOMs.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Tag matches the version and the changelog
+        id: v
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(python -c "import re;print(re.search(r'__version__ = \"(.+)\"', open('backend/app/__init__.py').read()).group(1))")
+          test "$TAG" = "v$version" || { echo "tag $TAG does not match version $version"; exit 1; }
+          grep -q "^## \[$version\] - " CHANGELOG.md || { echo "no CHANGELOG entry for $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write       # keyless signing and provenance
+      attestations: write
+    strategy:
+      matrix:
+        component: [backend, frontend]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/jackal-${{ matrix.component }}
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.component }}/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+      - name: SBOM (SPDX)
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: jackal-${{ matrix.component }}-${{ env.VERSION }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.component }}
+          path: jackal-${{ matrix.component }}-${{ env.VERSION }}.spdx.json
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign the image (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+
+  release:
+    needs: [verify, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
+      - uses: azure/setup-helm@v4
+      - name: Install backend
+        run: pip install -e backend -c backend/constraints.txt
+      - name: Assets
+        run: |
+          mkdir -p dist
+          helm package deploy/helm/jackal --destination dist
+          python scripts/export_sigma.py "dist/jackal-detection-pack-$VERSION.zip" --zip
+          cp docs/openapi.json "dist/jackal-openapi-$VERSION.json"
+          python scripts/release_notes.py "$VERSION" > dist/notes.md
+      - uses: actions/download-artifact@v4
+        with: { pattern: sbom-*, path: dist, merge-multiple: true }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --title "Jackal $VERSION" --notes-file dist/notes.md \
+            dist/*.tgz dist/*.zip dist/*.json

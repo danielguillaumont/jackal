@@ -133,3 +133,20 @@ jobs:
 
       - name: Test on PostgreSQL
         run: make test-postgres PG_URL=postgresql+psycopg://jackal:jackal@127.0.0.1:5432
+
+  deploy-check:
+    # The Helm chart renders and every manifest validates against the Kubernetes schemas; the
+    # workflows themselves pass actionlint.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Install kubeconform and actionlint
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar -xz -C /usr/local/bin kubeconform
+          curl -sSfL https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz | tar -xz -C /usr/local/bin actionlint
+      - name: Lint and validate the chart
+        run: make chart-check
+      - name: Lint the workflows
+        run: actionlint

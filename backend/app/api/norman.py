@@ -116,7 +116,7 @@ async def courier_import(
     """The Courier: import a real delivery platform's results (GoPhish JSON or CSV, the raw
     request body) as engagement events. Every event is checked against the commission at the
     time it happened; rows outside it are refused and counted in the audit entry. An export that
-    carries captured form data is refused whole (CLAUDE.md §2.1)."""
+    carries captured form data is refused whole (safety invariant §2.1)."""
     _campaign_member(campaign_id, user, session)
     data = await request.body()
     return courier.import_results(session, user, service.get_campaign(session, campaign_id), data)

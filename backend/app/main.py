@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import __version__
 from app.api import (
     approach,
     armourer,
@@ -63,7 +64,7 @@ def create_app() -> FastAPI:
     enforce_boot(settings)
     app = FastAPI(
         title="Jackal API",
-        version="0.1.0",
+        version=__version__,
         description=(
             "Authorization-gated, purple-team-native social-engineering engagement platform. "
             "Authorized engagements only. No credential capture, no real-person cloning."

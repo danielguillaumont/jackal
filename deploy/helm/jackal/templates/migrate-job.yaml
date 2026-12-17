@@ -1,0 +1,34 @@
+{{- $name := include "jackal.fullname" . }}
+# Runs `alembic upgrade head` once before an install or upgrade rolls out. If it fails the release
+# fails, and the API pods of the previous release keep serving on the old schema.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        {{- include "jackal.labels" . | nindent 8 }}
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      {{- include "jackal.backendPod" . | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "jackal.image" (dict "root" . "name" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["alembic", "upgrade", "head"]
+          {{- include "jackal.env" . | nindent 10 }}
+          securityContext: {{ toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }

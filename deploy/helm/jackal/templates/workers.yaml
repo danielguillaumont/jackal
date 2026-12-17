@@ -1,0 +1,72 @@
+{{- $name := include "jackal.fullname" . }}
+{{- if .Values.stream.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-stream
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: stream
+spec:
+  # One worker: delivery is ordered per sink, so a second replica would only race the first.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      {{- include "jackal.selector" (dict "root" . "component" "stream") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "jackal.labels" . | nindent 8 }}
+        app.kubernetes.io/component: stream
+    spec:
+      {{- include "jackal.backendPod" . | nindent 6 }}
+      containers:
+        - name: stream
+          image: {{ include "jackal.image" (dict "root" . "name" .Values.image.backend) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "/srv/scripts/stream_audit.py", "--interval", {{ .Values.stream.intervalSeconds | quote }}]
+          {{- include "jackal.env" . | nindent 10 }}
+          resources: {{ toYaml .Values.stream.resources | nindent 12 }}
+          securityContext: {{ toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+{{- end }}
+{{- if .Values.disposal.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-dispose
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: dispose
+spec:
+  schedule: {{ .Values.disposal.schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            {{- include "jackal.labels" . | nindent 12 }}
+            app.kubernetes.io/component: dispose
+        spec:
+          restartPolicy: Never
+          {{- include "jackal.backendPod" . | nindent 10 }}
+          containers:
+            - name: dispose
+              image: {{ include "jackal.image" (dict "root" . "name" .Values.image.backend) }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - python
+                - /srv/scripts/dispose_due.py
+                - --actor
+                - {{ required "disposal.actorEmail (an active lead) is required" .Values.disposal.actorEmail | quote }}
+                - --apply
+              {{- include "jackal.env" . | nindent 14 }}
+              securityContext: {{ toYaml .Values.containerSecurityContext | nindent 16 }}
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+{{- end }}

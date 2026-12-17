@@ -1,0 +1,10 @@
+apiVersion: v2
+name: jackal
+description: Authorization-gated, purple-team-native social-engineering engagement platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/danielguillaumont/jackal
+sources:
+  - https://github.com/danielguillaumont/jackal
+keywords: [purple-team, red-team, detection-engineering, audit]

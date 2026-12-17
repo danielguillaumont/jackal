@@ -1,0 +1,20 @@
+{{- if .Values.metrics.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "jackal.fullname" . }}
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "jackal.selector" (dict "root" . "component" "backend") | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+      authorization:
+        credentials:
+          name: {{ .Values.existingSecret }}
+          key: JACKAL_METRICS_TOKEN
+{{- end }}

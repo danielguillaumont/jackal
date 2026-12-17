@@ -4,7 +4,7 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo demo-postgres up seed down reset logs test test-postgres e2e lint mirage-regress verify-receipt test-fire readiness detection-pack
+.PHONY: demo demo-postgres up seed down reset logs test test-postgres e2e lint mirage-regress verify-receipt test-fire readiness detection-pack openapi chart-check
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
@@ -65,3 +65,12 @@ verify-receipt:  ## Verify a sealed audit receipt or commission seal offline: ma
 
 lint:
 	cd backend && ruff check . && black --check . && mypy app
+
+openapi:  ## Regenerate the API contract (docs/openapi.json) after an intended API change
+	python scripts/export_openapi.py
+
+chart-check:  ## Lint the Helm chart and validate every rendered manifest (needs helm, kubeconform)
+	helm lint deploy/helm/jackal --strict --set disposal.enabled=true --set disposal.actorEmail=lead@example.com
+	helm template ci deploy/helm/jackal --set disposal.enabled=true --set disposal.actorEmail=lead@example.com \
+		--set ingress.enabled=true --set metrics.serviceMonitor.enabled=true \
+		| kubeconform -strict -summary -skip ServiceMonitor

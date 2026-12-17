@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlmodel import Session
 
+from app import __version__
 from app.core.boot import check_settings
 from app.core.config import get_settings
 from app.core.db import get_session
@@ -22,13 +23,14 @@ router = APIRouter(tags=["health"])
 class Health(BaseModel):
     status: str
     service: str
+    version: str
 
 
 @router.get("/health", response_model=Health)
 def health() -> Health:
     """Liveness: the process is up and serving. Touches nothing else, so a slow database never
     gets a healthy API restarted."""
-    return Health(status="ok", service="jackal-api")
+    return Health(status="ok", service="jackal-api", version=__version__)
 
 
 class ReadyCheck(BaseModel):

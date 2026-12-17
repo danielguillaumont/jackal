@@ -1,0 +1,15 @@
+Jackal {{ .Chart.AppVersion }} is deploying as "{{ .Release.Name }}".
+
+Migrations ran as a pre-{{ if .Release.IsInstall }}install{{ else }}upgrade{{ end }} hook. The API
+reports ready only when the database is at this release's schema:
+
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+{{- if .Values.ingress.enabled }}
+Open https://{{ .Values.ingress.host }}
+{{- else }}
+Port-forward the UI:  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "jackal.fullname" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+
+The API refuses to boot in prod with a default or weak secret: check the pod log for
+"boot" findings if it never becomes ready. See docs/DEPLOY.md.

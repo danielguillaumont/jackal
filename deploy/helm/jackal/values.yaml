@@ -1,0 +1,91 @@
+# Jackal on Kubernetes. Production shape: external PostgreSQL, secrets from a Secret you manage,
+# migrations as a Helm hook, the API behind the UI's nginx, probes on /health and /health/ready.
+
+image:
+  registry: ghcr.io
+  backend: danielguillaumont/jackal-backend
+  frontend: danielguillaumont/jackal-frontend
+  # Defaults to the chart's appVersion. Pin a digest in production: tag@sha256:...
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# A Secret you create (kubectl, External Secrets, Sealed Secrets...). Every key in it becomes an
+# environment variable of the API, the migration job and the workers. Required keys:
+#   JACKAL_DATABASE_URL   postgresql+psycopg://user:pass@host:5432/jackal
+#   JACKAL_JWT_SECRET     32+ random characters
+#   JACKAL_SIGNING_KEY    32+ random characters (audit seals, data-key wrapping)
+# Optional: JACKAL_SEAL_KEY, JACKAL_DOSSIER_KEY, JACKAL_METRICS_TOKEN, JACKAL_OIDC_CLIENT_SECRET.
+# The API refuses to boot in prod with a default or weak secret.
+existingSecret: jackal-secrets
+
+# Non-secret settings (see .env.example). JACKAL_ENV=prod turns on the fail-closed boot guard,
+# Secure cookies and JSON logs.
+env:
+  JACKAL_ENV: prod
+  JACKAL_LOCAL_LOGIN: "false"
+  JACKAL_OIDC_ISSUER: ""
+  JACKAL_OIDC_CLIENT_ID: ""
+  JACKAL_CORS_ORIGINS: ""
+
+backend:
+  # The login throttle and the SSO replay cache are per process: keep one replica unless your
+  # identity provider enforces lockout and single-use codes itself.
+  replicas: 1
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+frontend:
+  replicas: 2
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+# Streams audit chains to the SIEM sinks leads configure (docs/AUDIT_STREAMING.md).
+stream:
+  enabled: true
+  intervalSeconds: 15
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+# Disposes of engagements past their disposal date (docs/CLOSE_OUT.md). Runs under a named lead.
+disposal:
+  enabled: false
+  schedule: "17 3 * * *"
+  actorEmail: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: jackal.example.com
+  tls:
+    enabled: true
+    secretName: jackal-tls
+
+metrics:
+  # Creates a ServiceMonitor for the Prometheus Operator. Put JACKAL_METRICS_TOKEN in the
+  # Secret above; the monitor sends it as a bearer token.
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+  seccompProfile: { type: RuntimeDefault }
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
