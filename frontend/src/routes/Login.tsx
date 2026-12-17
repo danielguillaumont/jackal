@@ -11,7 +11,7 @@ const DEMO = [
 ];
 
 export default function Login() {
-  const { login, loginSso } = useSession();
+  const { login, adoptSession } = useSession();
   const [config, setConfig] = useState<AuthConfig | null>(null);
   const [email, setEmail] = useState("lead@jackal.local");
   const [password, setPassword] = useState("");
@@ -31,7 +31,7 @@ export default function Login() {
         setBusy(true);
         try {
           const done = await finishSso(cfg.sso);
-          if (done) await loginSso(done.idToken, done.nonce);
+          if (done) adoptSession(done);
         } finally {
           if (!cancelled) setBusy(false);
         }

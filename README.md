@@ -164,7 +164,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 709 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
+**Status:** all tests passing — 720 backend tests (`pytest`, including the safety-invariant suites), lint and type-check clean, frontend builds.
 
 ---
 
@@ -189,7 +189,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 - **Backend:** Python 3.12 · FastAPI · SQLModel/SQLite · Alembic
 - **Frontend:** React · Vite · TypeScript · Tailwind
 - **Delivery:** Docker + docker-compose
-- **Auth:** operator SSO over OpenID Connect (Entra ID, Okta; [docs/SSO.md](docs/SSO.md)) or, for the offline demo, local accounts hashed with Argon2id; JWT sessions with RBAC (`operator` / `lead` / `client_observer`)
+- **Auth:** operator SSO over OpenID Connect (Entra ID, Okta, Google Workspace; [docs/SSO.md](docs/SSO.md)) or, for the offline demo, local accounts hashed with Argon2id; JWT sessions with RBAC (`operator` / `lead` / `client_observer`)
 - **Standards:** MITRE ATT&CK throughout; MITRE ATLAS + OWASP LLM Top 10 for AI agents; Sigma + KQL/Sentinel detections; ATT&CK + ATLAS Navigator layer export
 
 Connectors for OSINT (SpiderFoot, BBOT, theHarvester), Nmap and Burp Suite sit behind interfaces, as do the AI-agent adapter and the operator-assist backend — each with a mock implementation, so the whole platform builds and demos with no external calls and no model.

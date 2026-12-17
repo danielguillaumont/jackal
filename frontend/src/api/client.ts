@@ -1273,6 +1273,8 @@ export interface AuthConfig {
     token_url: string;
     scopes: string;
     label: string;
+    exchange: "browser" | "server";
+    hosted_domain: string | null;
   } | null;
 }
 
@@ -1284,6 +1286,13 @@ export const api = {
   authConfig: () => get<AuthConfig>("/auth/config"),
   ssoSignIn: (id_token: string, nonce: string) =>
     post<{ access_token: string; user: User }>("/auth/oidc", { id_token, nonce }),
+  ssoCodeSignIn: (code: string, code_verifier: string, redirect_uri: string, nonce: string) =>
+    post<{ access_token: string; user: User }>("/auth/oidc/code", {
+      code,
+      code_verifier,
+      redirect_uri,
+      nonce,
+    }),
 
   engagements: () => get<Engagement[]>("/engagements"),
   createEngagement: (name: string, client_name: string) =>

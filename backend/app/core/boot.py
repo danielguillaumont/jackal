@@ -166,6 +166,32 @@ def _check_sso(settings: Settings) -> list[BootFinding]:
                 + "|".join(r.value for r in Role),
             )
         )
+    if settings.oidc_server_exchange() and not settings.oidc_token_url:
+        out.append(
+            BootFinding(
+                "error",
+                "oidc_token_url_unset",
+                "JACKAL_OIDC_CLIENT_SECRET is set, so JACKAL_OIDC_TOKEN_URL is required",
+            )
+        )
+    if settings.oidc_server_exchange() and _weak(settings.oidc_client_secret):
+        out.append(
+            BootFinding(
+                "error" if prod else "warning",
+                "oidc_client_secret_weak",
+                "JACKAL_OIDC_CLIENT_SECRET looks too short to be a real client secret",
+            )
+        )
+    if settings.oidc_issuer in ("https://accounts.google.com", "accounts.google.com") and (
+        not settings.oidc_hosted_domain
+    ):
+        out.append(
+            BootFinding(
+                "error" if prod else "warning",
+                "oidc_google_without_domain",
+                "Google sign-in without JACKAL_OIDC_HOSTED_DOMAIN accepts any Google account",
+            )
+        )
     if settings.oidc_jit and not settings.oidc_role_map.strip():
         out.append(
             BootFinding(

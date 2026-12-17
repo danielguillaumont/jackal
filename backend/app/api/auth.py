@@ -28,6 +28,10 @@ class SsoConfig(BaseModel):
     token_url: str
     scopes: str
     label: str
+    # "browser": the SPA redeems the code (public client). "server": the SPA hands the code to
+    # POST /auth/oidc/code and Jackal redeems it with the client secret.
+    exchange: str
+    hosted_domain: str | None = None
 
 
 class AuthConfig(BaseModel):
@@ -39,6 +43,16 @@ class SsoSignIn(BaseModel):
     """An ID token from the IdP, and the nonce the browser generated for this sign-in."""
 
     id_token: str = Field(min_length=16, max_length=16_384)
+    nonce: str = Field(min_length=16, max_length=256)
+
+
+class SsoCode(BaseModel):
+    """An authorization code for Jackal to redeem server-side, with the PKCE verifier, the
+    redirect it was issued to, and the nonce the browser generated."""
+
+    code: str = Field(min_length=8, max_length=4096)
+    code_verifier: str = Field(min_length=43, max_length=128)
+    redirect_uri: str = Field(min_length=8, max_length=2048)
     nonce: str = Field(min_length=16, max_length=256)
 
 
@@ -106,6 +120,8 @@ def auth_config() -> AuthConfig:
             token_url=settings.oidc_token_url,
             scopes=settings.oidc_scopes,
             label=settings.oidc_label,
+            exchange="server" if settings.oidc_server_exchange() else "browser",
+            hosted_domain=settings.oidc_hosted_domain or None,
         )
     return AuthConfig(local_login=settings.local_login, sso=sso)
 
@@ -118,11 +134,36 @@ def sso_sign_in(
 
     Refusals are 401/403 with a machine-readable reason (`wrong_audience`, `nonce_mismatch`,
     `token_replayed`, `not_provisioned`, `no_role_assigned`, `mfa_required`, ...)."""
+    return _complete_sso(body.id_token, body.nonce, request, session)
+
+
+@router.post("/oidc/code", response_model=TokenResponse)
+def sso_code_sign_in(
+    body: SsoCode, request: Request, session: Session = Depends(get_session)
+) -> TokenResponse:
+    """Confidential-client sign-in (Google Workspace, or any IdP with a client secret): Jackal
+    redeems the authorization code itself, then verifies the ID token exactly as `/auth/oidc`
+    does. The client secret and the IdP's access token never reach the browser."""
+    settings = get_settings()
+    try:
+        id_token = oidc.redeem_code(
+            body.code,
+            body.code_verifier,
+            body.redirect_uri,
+            settings,
+            request.app.state.oidc_token_post,
+        )
+    except oidc.OidcError as exc:
+        raise HTTPException(status_code=exc.status, detail={"reason": exc.reason}) from exc
+    return _complete_sso(id_token, body.nonce, request, session)
+
+
+def _complete_sso(id_token: str, nonce: str, request: Request, session: Session) -> TokenResponse:
     settings = get_settings()
     try:
         identity = oidc.verify_id_token(
-            body.id_token,
-            body.nonce,
+            id_token,
+            nonce,
             settings,
             request.app.state.oidc_keys,
             request.app.state.oidc_replay,

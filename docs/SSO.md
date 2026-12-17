@@ -2,14 +2,22 @@
 
 The demo signs operators in with local accounts so it runs offline. A real red team signs in
 through its own identity provider, with the IdP's MFA and its joiner/mover/leaver process, and
-turns local passwords off. Jackal supports that with OpenID Connect.
+turns local passwords off. Jackal supports that with OpenID Connect: Entra ID and Okta as a
+browser (public) client, and Google Workspace, or any IdP you'd rather give a client secret, as a
+server-side (confidential) client.
 
 ## How it works
 
 1. The sign-in page asks `GET /auth/config` which methods exist and shows the SSO button.
-2. The browser runs the **authorization code flow with PKCE** against the IdP (a public SPA
-   client, no client secret) and redeems the code for an ID token.
-3. The browser posts the ID token and the nonce it generated to `POST /auth/oidc`.
+2. The browser runs the **authorization code flow with PKCE** against the IdP.
+3. It finishes one of two ways:
+   - **Browser exchange** (public client, no secret): the browser redeems the code for an ID token
+     and posts it, with the nonce it generated, to `POST /auth/oidc`.
+   - **Server exchange** (`JACKAL_OIDC_CLIENT_SECRET` set): the browser posts the code, PKCE
+     verifier, redirect URI and nonce to `POST /auth/oidc/code`. Jackal checks the redirect URI
+     against its allowlist, redeems the code with the client secret, keeps only the ID token and
+     discards the IdP's access token. The secret never reaches the browser, and an IdP error is
+     passed back as its OAuth code only (`idp_invalid_grant`), never its free-text description.
 4. Jackal verifies the token and issues its own short-lived session (the same token every other
    route already checks, including revocation and step-up).
 
@@ -24,6 +32,7 @@ Jackal never receives an IdP password. What it checks on every ID token:
 | Issued within `JACKAL_OIDC_MAX_AGE_SECONDS` (600) and used once | `token_too_old`, `token_replayed` |
 | `amr` shows a second factor, when `JACKAL_OIDC_REQUIRE_MFA=on` | `mfa_required` |
 | A username claim that is an address; `email_verified` is not false | `no_username`, `email_unverified` |
+| Google: the `hd` claim equals `JACKAL_OIDC_HOSTED_DOMAIN` | `wrong_hosted_domain` |
 
 Then it maps the person to an operator:
 
@@ -63,17 +72,33 @@ Register a **single-page application** with the redirect URI `https://<jackal-ui
 | `JACKAL_OIDC_ROLE_CLAIM` | `roles` (app roles) | `groups` (add a groups claim) |
 
 Copy the exact URLs from the IdP's `/.well-known/openid-configuration`. Then set
-`JACKAL_OIDC_CLIENT_ID`, `JACKAL_OIDC_ROLE_MAP` (for example
+`JACKAL_OIDC_CLIENT_ID` (and `JACKAL_OIDC_CLIENT_SECRET` if you register a confidential client),
+`JACKAL_OIDC_ROLE_MAP` (for example
 `JackalLead=lead,JackalOperator=operator,JackalObserver=client_observer`) and, once an SSO sign-in
 works, `JACKAL_LOCAL_LOGIN=off`. Air-gapped deployments can point `JACKAL_OIDC_JWKS_FILE` at a
 saved JWKS instead of a URL.
 
-Google Workspace is not supported by this browser-only flow: Google's token endpoint wants a
-client secret even with PKCE, and its ID tokens carry no role claim. It needs the
-backend-for-frontend step below.
+### Google Workspace
+
+Google's token endpoint wants a client secret even with PKCE, so Google uses the server exchange.
+Create an OAuth client of type **Web application** with the redirect URI above, then set:
+
+```
+JACKAL_OIDC_ISSUER=https://accounts.google.com
+JACKAL_OIDC_CLIENT_ID=<client id>.apps.googleusercontent.com
+JACKAL_OIDC_CLIENT_SECRET=<client secret>
+JACKAL_OIDC_JWKS_URL=https://www.googleapis.com/oauth2/v3/certs
+JACKAL_OIDC_AUTHORIZE_URL=https://accounts.google.com/o/oauth2/v2/auth
+JACKAL_OIDC_TOKEN_URL=https://oauth2.googleapis.com/token
+JACKAL_OIDC_HOSTED_DOMAIN=<your workspace domain>
+```
+
+`JACKAL_OIDC_HOSTED_DOMAIN` matters: without it any Google account, personal Gmail included,
+passes the signature and audience checks, so production refuses to boot without it. Jackal also
+accepts both spellings of Google's issuer (`https://accounts.google.com` and
+`accounts.google.com`). Google ID tokens carry no role claim, so leave `JACKAL_OIDC_ROLE_MAP` and
+JIT off and pre-provision operators with their roles in Jackal.
 
 ## Limits
 
 - OpenID Connect only. A SAML-only IdP needs its OIDC bridge.
-- Tokens are verified in the API; the SPA holds the Jackal session token like the local sign-in
-  does. A backend-for-frontend with an HttpOnly cookie is the next hardening step.

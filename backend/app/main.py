@@ -75,12 +75,13 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    from app.core.oidc import JwksCache, ReplayCache
+    from app.core.oidc import JwksCache, ReplayCache, http_post_form
     from app.core.ratelimit import LoginThrottle
 
     app.state.login_throttle = LoginThrottle(settings)
     app.state.oidc_keys = JwksCache(settings)
     app.state.oidc_replay = ReplayCache()
+    app.state.oidc_token_post = http_post_form
     install_gate_handler(app)
     for module in ROUTERS:
         app.include_router(module.router)

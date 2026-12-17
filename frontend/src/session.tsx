@@ -7,7 +7,7 @@ interface SessionState {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginSso: (idToken: string, nonce: string) => Promise<void>;
+  adoptSession: (res: { access_token: string; user: User }) => void;
   logout: () => void;
   engagements: Engagement[];
   engagement: Engagement | null;
@@ -86,8 +86,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   };
 
-  const loginSso = async (idToken: string, nonce: string) => {
-    const res = await api.ssoSignIn(idToken, nonce);
+  // Single sign-on finishes outside this provider (see sso.ts) and hands the session over.
+  const adoptSession = (res: { access_token: string; user: User }) => {
     setToken(res.access_token);
     setUser(res.user);
   };
@@ -111,7 +111,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     user,
     ready,
     login,
-    loginSso,
+    adoptSession,
     logout,
     engagements,
     engagement,

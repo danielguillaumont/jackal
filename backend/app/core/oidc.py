@@ -1,11 +1,13 @@
 """Operator single sign-on: OpenID Connect ID-token verification and user mapping.
 
 Jackal's demo signs operators in with local Argon2id accounts so it runs offline. A real red team
-signs in through its own identity provider (Entra ID, Okta) with the IdP's MFA and its
-joiner/mover/leaver process, and turns local passwords off. This module is that path.
+signs in through its own identity provider (Entra ID, Okta, Google Workspace) with the IdP's MFA
+and its joiner/mover/leaver process, and turns local passwords off. This module is that path.
 
-Flow: the SPA runs the authorization-code flow with PKCE against the IdP, receives an ID token,
-and posts it here with the nonce it generated. Jackal never sees an IdP password. It verifies:
+Flow: the SPA runs the authorization-code flow with PKCE against the IdP. It either redeems the
+code itself and posts the ID token here, or (confidential client, e.g. Google Workspace) posts the
+code and Jackal redeems it with the client secret (`redeem_code`). Either way the nonce the
+browser generated comes with it. Jackal never sees an IdP password. It verifies:
 
 - the signature, against the IdP's published JWKS, with an asymmetric algorithm only (`none` and
   HMAC are refused, so a token can't be signed with a public key used as a shared secret);
@@ -26,6 +28,8 @@ import hmac
 import json
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -51,6 +55,8 @@ JWKS_MIN_REFRESH_SECONDS = 60
 MFA_AMR = frozenset({"mfa", "hwk", "swk", "otp", "sms", "fido", "face", "fpt", "iris", "sc"})
 # A stored hash no password can ever verify against: SSO-only accounts have no local password.
 SSO_ONLY_HASH = "!sso-only"
+# Google issues ID tokens with either spelling of its issuer.
+GOOGLE_ISSUERS = ("https://accounts.google.com", "accounts.google.com")
 # Least privilege wins when the IdP maps one person to several Jackal roles.
 _PRIVILEGE = {Role.client_observer: 0, Role.operator: 1, Role.lead: 2}
 
@@ -153,6 +159,77 @@ class ReplayCache:
             return True
 
 
+# --- server-side code exchange (confidential client) -----------------------------------------
+
+
+Poster = Callable[[str, dict[str, str]], tuple[int, bytes]]
+
+
+def http_post_form(url: str, form: dict[str, str]) -> tuple[int, bytes]:
+    data = urllib.parse.urlencode(form).encode()
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 (https at boot)
+            body: bytes = resp.read(1024 * 1024)
+            return resp.status, body
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read(64 * 1024)
+    except (urllib.error.URLError, TimeoutError) as exc:
+        raise OidcError("idp_unreachable", 502) from exc
+
+
+def redeem_code(
+    code: str,
+    code_verifier: str,
+    redirect_uri: str,
+    settings: Settings,
+    post: Poster = http_post_form,
+) -> str:
+    """Redeem an authorization code at the IdP's token endpoint with the client secret, and
+    return the ID token. The browser never holds the secret or the IdP's access token: Jackal
+    keeps only the ID token, verifies it like any other, and discards the rest."""
+    if not settings.oidc_server_exchange() or not settings.oidc_token_url:
+        raise OidcError("server_exchange_not_configured", 503)
+    if redirect_uri not in settings.oidc_redirect_uris():
+        # The IdP checks this too; refusing here stops Jackal being used to redeem codes that
+        # were issued to some other redirect.
+        raise OidcError("redirect_uri_not_allowed", 400)
+    status, body = post(
+        settings.oidc_token_url,
+        {
+            "grant_type": "authorization_code",
+            "code": code,
+            "code_verifier": code_verifier,
+            "redirect_uri": redirect_uri,
+            "client_id": settings.oidc_client_id,
+            "client_secret": settings.oidc_client_secret,
+        },
+    )
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        payload = {}
+    if status != 200:
+        # Pass the IdP's OAuth error code through (e.g. invalid_grant); never its description,
+        # which can echo request values.
+        error = payload.get("error") if isinstance(payload, dict) else None
+        reason = (
+            error if isinstance(error, str) and error.isidentifier() else "code_exchange_failed"
+        )
+        raise OidcError(f"idp_{reason}", 401)
+    id_token = payload.get("id_token") if isinstance(payload, dict) else None
+    if not isinstance(id_token, str):
+        raise OidcError("no_id_token", 502)
+    return id_token
+
+
 # --- verification ------------------------------------------------------------------------------
 
 
@@ -161,6 +238,12 @@ class VerifiedIdentity:
     username: str
     role: Role | None
     claims: dict[str, Any]
+
+
+def _issuers(settings: Settings) -> list[str]:
+    if settings.oidc_issuer in GOOGLE_ISSUERS:
+        return list(GOOGLE_ISSUERS)
+    return [settings.oidc_issuer]
 
 
 def _verify_signature(token: str, settings: Settings, keys: JwksCache) -> dict[str, Any]:
@@ -180,7 +263,7 @@ def _verify_signature(token: str, settings: Settings, keys: JwksCache) -> dict[s
             key.key,
             algorithms=[alg],
             audience=settings.oidc_client_id,
-            issuer=settings.oidc_issuer,
+            issuer=_issuers(settings),
             leeway=CLOCK_SKEW_SECONDS,
             options={"require": ["iss", "aud", "sub", "exp", "iat"]},
         )
@@ -239,6 +322,11 @@ def verify_id_token(
         amr = claims.get("amr")
         if not isinstance(amr, list) or not MFA_AMR.intersection(str(a).lower() for a in amr):
             raise OidcError("mfa_required", 403)
+
+    if settings.oidc_hosted_domain:
+        hd = claims.get("hd")
+        if not isinstance(hd, str) or hd.lower() != settings.oidc_hosted_domain:
+            raise OidcError("wrong_hosted_domain", 403)
 
     claim = settings.oidc_username_claim
     username = claims.get(claim)

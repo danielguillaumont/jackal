@@ -102,7 +102,8 @@ class Settings:
     )
 
     # Operator single sign-on (OpenID Connect). Empty issuer = SSO off; the offline demo uses
-    # local Argon2id accounts. See docs/SSO.md for the IdP-side setup (Entra ID, Okta).
+    # local Argon2id accounts. See docs/SSO.md for the IdP-side setup (Entra ID, Okta, Google
+    # Workspace).
     oidc_issuer: str = field(default_factory=lambda: _env("JACKAL_OIDC_ISSUER", "").rstrip("/"))
     oidc_client_id: str = field(default_factory=lambda: _env("JACKAL_OIDC_CLIENT_ID", ""))
     # Signing keys: a JWKS URL (fetched, cached, refreshed on an unknown key id) or a JWKS file
@@ -112,6 +113,17 @@ class Settings:
     # Where the SPA sends the browser (authorization code + PKCE) and redeems the code.
     oidc_authorize_url: str = field(default_factory=lambda: _env("JACKAL_OIDC_AUTHORIZE_URL", ""))
     oidc_token_url: str = field(default_factory=lambda: _env("JACKAL_OIDC_TOKEN_URL", ""))
+    # Confidential client: when set, the browser hands Jackal the authorization code and Jackal
+    # redeems it server-side with this secret (needed for Google, which wants a secret even with
+    # PKCE). Never sent to the browser.
+    oidc_client_secret: str = field(default_factory=lambda: _env("JACKAL_OIDC_CLIENT_SECRET", ""))
+    # Exact redirect URI the IdP sends the browser back to. Empty = each CORS origin + "/".
+    oidc_redirect_uri: str = field(default_factory=lambda: _env("JACKAL_OIDC_REDIRECT_URI", ""))
+    # Google Workspace: only accept accounts from this domain (the `hd` claim). Without it any
+    # Google account, personal Gmail included, passes signature and audience checks.
+    oidc_hosted_domain: str = field(
+        default_factory=lambda: _env("JACKAL_OIDC_HOSTED_DOMAIN", "").strip().lower()
+    )
     oidc_scopes: str = field(
         default_factory=lambda: _env("JACKAL_OIDC_SCOPES", "openid email profile")
     )
@@ -138,6 +150,15 @@ class Settings:
 
     def oidc_enabled(self) -> bool:
         return bool(self.oidc_issuer)
+
+    def oidc_server_exchange(self) -> bool:
+        """True when Jackal, not the browser, redeems the authorization code."""
+        return bool(self.oidc_client_secret)
+
+    def oidc_redirect_uris(self) -> list[str]:
+        if self.oidc_redirect_uri:
+            return [self.oidc_redirect_uri]
+        return [o.strip().rstrip("/") + "/" for o in self.cors_origins if o.strip()]
 
     def is_production(self) -> bool:
         """True for staging/prod — the environments where the boot guard is fail-closed."""

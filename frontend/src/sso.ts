@@ -1,11 +1,12 @@
-// Operator SSO: OpenID Connect authorization code flow with PKCE, run in the browser.
+// Operator SSO: OpenID Connect authorization code flow with PKCE.
 //
-// The browser never handles an IdP password; it redirects to the IdP, comes back with a one-time
-// code, redeems it (with the PKCE verifier) for an ID token, and hands that token to Jackal with
-// the nonce generated here. Jackal verifies signature, issuer, audience, nonce and freshness
-// before it issues its own session.
+// The browser never handles an IdP password; it redirects to the IdP and comes back with a
+// one-time code. With a public client ("browser" exchange) it redeems the code for an ID token
+// itself; with a confidential client ("server" exchange, e.g. Google Workspace) it hands the code
+// to Jackal, which redeems it with the client secret. Either way Jackal verifies signature,
+// issuer, audience, nonce and freshness before it issues its own session.
 
-import type { AuthConfig } from "./api/client";
+import { api, type AuthConfig, type User } from "./api/client";
 
 type Sso = NonNullable<AuthConfig["sso"]>;
 
@@ -54,13 +55,14 @@ export async function startSso(sso: Sso): Promise<void> {
     nonce: pending.nonce,
     code_challenge: await challenge(pending.verifier),
     code_challenge_method: "S256",
+    ...(sso.hosted_domain ? { hd: sso.hosted_domain } : {}),
   }).toString();
   window.location.assign(url.toString());
 }
 
-/** On return from the IdP: check state, redeem the code, and return the ID token + nonce.
+/** On return from the IdP: check state, redeem the code, and return Jackal's session.
  *  Returns null when this page load is not an SSO callback. */
-export async function finishSso(sso: Sso): Promise<{ idToken: string; nonce: string } | null> {
+export async function finishSso(sso: Sso): Promise<{ access_token: string; user: User } | null> {
   const params = new URLSearchParams(window.location.search);
   const code = params.get("code");
   const error = params.get("error");
@@ -73,6 +75,9 @@ export async function finishSso(sso: Sso): Promise<{ idToken: string; nonce: str
   const pending = JSON.parse(raw) as Pending;
   if (params.get("state") !== pending.state)
     throw new Error("Sign-in state mismatch; start again.");
+  if (sso.exchange === "server") {
+    return api.ssoCodeSignIn(code ?? "", pending.verifier, pending.redirect, pending.nonce);
+  }
 
   const res = await fetch(sso.token_url, {
     method: "POST",
@@ -94,5 +99,5 @@ export async function finishSso(sso: Sso): Promise<{ idToken: string; nonce: str
       `The identity provider did not issue an ID token (${body.error ?? res.status}).`,
     );
   }
-  return { idToken: body.id_token, nonce: pending.nonce };
+  return api.ssoSignIn(body.id_token, pending.nonce);
 }

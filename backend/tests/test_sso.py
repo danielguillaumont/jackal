@@ -424,3 +424,143 @@ def test_boot_refuses_a_deployment_nobody_can_sign_in_to() -> None:
 def test_boot_flags_prod_without_sso_as_advisory() -> None:
     s = replace(Settings(), env="prod", oidc_issuer="", local_login=True)
     assert _codes(s)["sso_unset"] == "warning"
+
+
+# --- server-side code exchange (Google Workspace and other confidential clients) ---------------
+
+CLIENT_SECRET = "GOCSPX-test-only-" + "k3Qm9VzX2pL7wRt5Ny8Bc"
+REDIRECT = "http://localhost:5173/"
+VERIFIER = "v" * 43
+
+
+class TokenEndpoint:
+    """Stands in for the IdP's token endpoint and records what Jackal sent it."""
+
+    def __init__(self, respond: Any) -> None:
+        self.respond = respond
+        self.calls: list[tuple[str, dict[str, str]]] = []
+
+    def __call__(self, url: str, form: dict[str, str]) -> tuple[int, bytes]:
+        self.calls.append((url, form))
+        status, body = self.respond(form)
+        return status, json.dumps(body).encode()
+
+
+def _server_client(make_client, endpoint: TokenEndpoint, **env: str) -> TestClient:  # type: ignore[no-untyped-def]
+    client: TestClient = make_client(JACKAL_OIDC_CLIENT_SECRET=CLIENT_SECRET, **env)
+    client.app.state.oidc_token_post = endpoint  # type: ignore[attr-defined]
+    return client
+
+
+def _code_sign_in(client: TestClient, nonce: str, redirect: str = REDIRECT) -> Any:
+    return client.post(
+        "/auth/oidc/code",
+        json={
+            "code": "auth-code-123",
+            "code_verifier": VERIFIER,
+            "redirect_uri": redirect,
+            "nonce": nonce,
+        },
+    )
+
+
+def test_server_exchange_redeems_the_code_with_the_secret(
+    make_client, idp: Idp, operator: User
+) -> None:  # type: ignore[no-untyped-def]
+    n = _nonce()
+    endpoint = TokenEndpoint(lambda form: (200, {"id_token": idp.token(n), "access_token": "x"}))
+    client = _server_client(make_client, endpoint)
+    resp = _code_sign_in(client, n)
+    assert resp.status_code == 200, resp.text
+    url, form = endpoint.calls[0]
+    assert url == ISSUER + "/token"
+    assert form["client_secret"] == CLIENT_SECRET
+    assert form["code_verifier"] == VERIFIER and form["grant_type"] == "authorization_code"
+    # The IdP's access token is not passed on; only Jackal's own session is returned.
+    assert set(resp.json()) == {"access_token", "token_type", "user"}
+    assert resp.json()["access_token"] != "x"
+
+
+def test_config_says_server_exchange_and_never_leaks_the_secret(make_client) -> None:  # type: ignore[no-untyped-def]
+    client = make_client(JACKAL_OIDC_CLIENT_SECRET=CLIENT_SECRET)
+    raw = client.get("/auth/config").text
+    assert json.loads(raw)["sso"]["exchange"] == "server"
+    assert CLIENT_SECRET not in raw
+
+
+def test_server_exchange_still_verifies_the_id_token(make_client, idp: Idp, operator: User) -> None:  # type: ignore[no-untyped-def]
+    n = _nonce()
+    endpoint = TokenEndpoint(lambda form: (200, {"id_token": idp.token(n, aud="other-app")}))
+    resp = _code_sign_in(_server_client(make_client, endpoint), n)
+    assert resp.status_code == 401 and _reason(resp) == "wrong_audience"
+
+
+def test_redirect_uri_must_be_allowlisted(make_client, idp: Idp, operator: User) -> None:  # type: ignore[no-untyped-def]
+    endpoint = TokenEndpoint(lambda form: (200, {}))
+    resp = _code_sign_in(_server_client(make_client, endpoint), _nonce(), "https://evil.example/")
+    assert resp.status_code == 400 and _reason(resp) == "redirect_uri_not_allowed"
+    assert endpoint.calls == []  # never forwarded to the IdP
+
+
+def test_idp_error_code_is_passed_through_but_not_its_text(make_client) -> None:  # type: ignore[no-untyped-def]
+    endpoint = TokenEndpoint(
+        lambda form: (400, {"error": "invalid_grant", "error_description": "code auth-code-123"})
+    )
+    resp = _code_sign_in(_server_client(make_client, endpoint), _nonce())
+    assert resp.status_code == 401 and _reason(resp) == "idp_invalid_grant"
+    assert "auth-code-123" not in resp.text
+
+
+def test_server_exchange_off_without_a_secret(make_client) -> None:  # type: ignore[no-untyped-def]
+    resp = _code_sign_in(make_client(), _nonce())
+    assert resp.status_code == 503 and _reason(resp) == "server_exchange_not_configured"
+
+
+def _google(make_client, idp: Idp, endpoint: TokenEndpoint, **env: str) -> TestClient:  # type: ignore[no-untyped-def]
+    return _server_client(
+        make_client,
+        endpoint,
+        JACKAL_OIDC_ISSUER="https://accounts.google.com",
+        JACKAL_OIDC_HOSTED_DOMAIN="jackal.test",
+        JACKAL_OIDC_ROLE_MAP="",
+        **env,
+    )
+
+
+def test_google_workspace_sign_in_accepts_both_issuer_spellings(
+    make_client, idp: Idp, operator: User
+) -> None:  # type: ignore[no-untyped-def]
+    for iss in ("https://accounts.google.com", "accounts.google.com"):
+        n = _nonce()
+        endpoint = TokenEndpoint(
+            lambda form, n=n, iss=iss: (
+                200,
+                {"id_token": idp.token(n, iss=iss, hd="jackal.test", roles=None)},
+            )
+        )
+        resp = _code_sign_in(_google(make_client, idp, endpoint), n)
+        assert resp.status_code == 200, (iss, resp.text)
+        assert resp.json()["user"]["role"] == "operator"  # pre-provisioned role kept
+
+
+@pytest.mark.parametrize("hd", [None, "gmail.com", "other-company.test"])
+def test_google_accounts_outside_the_workspace_domain_are_refused(
+    make_client, idp: Idp, operator: User, hd: str | None
+) -> None:  # type: ignore[no-untyped-def]
+    n = _nonce()
+    token = idp.token(n, iss="https://accounts.google.com", hd=hd, roles=None)
+    endpoint = TokenEndpoint(lambda form: (200, {"id_token": token}))
+    resp = _code_sign_in(_google(make_client, idp, endpoint), n)
+    assert resp.status_code == 403 and _reason(resp) == "wrong_hosted_domain"
+
+
+def test_boot_flags_google_without_a_domain_and_secret_without_token_url() -> None:
+    google = _sso(env="prod", oidc_issuer="https://accounts.google.com", oidc_role_map="")
+    assert _codes(google)["oidc_google_without_domain"] == "error"
+    assert "oidc_google_without_domain" not in _codes(
+        replace(google, oidc_hosted_domain="jackal.test")
+    )
+    no_url = _sso(oidc_client_secret=CLIENT_SECRET, oidc_token_url="")
+    assert "oidc_token_url_unset" in _codes(no_url)
+    weak = _sso(env="prod", oidc_client_secret="short", oidc_token_url=ISSUER + "/token")
+    assert _codes(weak)["oidc_client_secret_weak"] == "error"
