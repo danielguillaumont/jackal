@@ -1,0 +1,73 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '3d26dfd0-0da8-5856-be67-ad5d7e789776')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Anomalous / replayed token",
+    "description": "Entra ID Protection flags a token whose properties don't match issuance \u2014 a direct AiTM/replay indicator.\n\nResponse: Confirm with sign-in correlation; auto-remediate via a risk-based Conditional Access policy where available.\n\nJackal detection det-anomalous-token.",
+    "severity": "High",
+    "enabled": true,
+    "query": "AADUserRiskEvents\n| where TimeGenerated > ago(24h)\n| where RiskEventType in ('anomalousToken','tokenIssuerAnomaly','attackerinTheMiddle')\n| project TimeGenerated, UserPrincipalName, RiskEventType, RiskLevel, IpAddress",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "DefenseEvasion",
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078",
+     "T1550"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IpAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

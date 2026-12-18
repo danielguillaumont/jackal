@@ -1,0 +1,112 @@
+[
+ {
+  "detection_id": "det-token-replay",
+  "rule_id": "189dfd40-c211-526a-8c68-db3e26d2eefd",
+  "enabled": true,
+  "severity": "High",
+  "query_period": "PT1H",
+  "notes": []
+ },
+ {
+  "detection_id": "det-hosting-asn",
+  "rule_id": "838bc170-99ed-5148-ad5d-0b67f8a3244d",
+  "enabled": false,
+  "severity": "Medium",
+  "query_period": "P1D",
+  "notes": [
+   "Disabled: set JACKAL_HOSTING_ASNS to your hosting/VPS ASN watchlist and re-export."
+  ]
+ },
+ {
+  "detection_id": "det-missing-deviceid",
+  "rule_id": "03b8c182-b478-599b-863c-3778b54204c0",
+  "enabled": true,
+  "severity": "Low",
+  "query_period": "P1D",
+  "notes": []
+ },
+ {
+  "detection_id": "det-anomalous-token",
+  "rule_id": "3d26dfd0-0da8-5856-be67-ad5d7e789776",
+  "enabled": true,
+  "severity": "High",
+  "query_period": "P1D",
+  "notes": []
+ },
+ {
+  "detection_id": "det-devicecode",
+  "rule_id": "0bbf7406-2000-5f02-bcc3-502bd0ff1fa0",
+  "enabled": true,
+  "severity": "Medium",
+  "query_period": "P1D",
+  "notes": []
+ },
+ {
+  "detection_id": "det-consent",
+  "rule_id": "c4aafa28-5e6d-5224-9c7e-bc3c114707d3",
+  "enabled": true,
+  "severity": "Medium",
+  "query_period": "P1D",
+  "notes": []
+ },
+ {
+  "detection_id": "det-mfa-reset-register",
+  "rule_id": "f102184b-251f-54c5-974c-15db5e9d6e14",
+  "enabled": true,
+  "severity": "High",
+  "query_period": "P1D",
+  "notes": []
+ },
+ {
+  "detection_id": "det-signin-after-reset",
+  "rule_id": "186c886a-e47c-59a8-a503-0ae45428ffa2",
+  "enabled": true,
+  "severity": "High",
+  "query_period": "P14D",
+  "notes": [
+   "Baseline shortened from ago(30d) to ago(14d): Sentinel scheduled rules look back at most 14 days."
+  ]
+ },
+ {
+  "detection_id": "det-password-spray",
+  "rule_id": "739c3ab2-ee86-5250-a517-ab55456b1ed2",
+  "enabled": true,
+  "severity": "Medium",
+  "query_period": "PT1H",
+  "notes": []
+ },
+ {
+  "detection_id": "det-mfa-fatigue",
+  "rule_id": "57d0dfcc-fb0c-5ec6-b53d-fcb9af19b3cb",
+  "enabled": true,
+  "severity": "Medium",
+  "query_period": "PT1H",
+  "notes": []
+ },
+ {
+  "detection_id": "det-mfa-fatigue-accept",
+  "rule_id": "9a2e5427-1dc5-50f9-8c0e-f1a11e8792a3",
+  "enabled": true,
+  "severity": "High",
+  "query_period": "PT1H",
+  "notes": []
+ },
+ {
+  "detection_id": "det-quishing-mobile",
+  "rule_id": "382f32e9-3dce-5be0-8515-e94e13766802",
+  "enabled": true,
+  "severity": "Medium",
+  "query_period": "P14D",
+  "notes": [
+   "Baseline shortened from ago(30d) to ago(14d): Sentinel scheduled rules look back at most 14 days."
+  ]
+ },
+ {
+  "detection_id": "det-sim-swap",
+  "rule_id": "4c58796a-0d3e-5ec0-89ea-49437753f186",
+  "enabled": true,
+  "severity": "High",
+  "query_period": "PT3H",
+  "notes": []
+ }
+]

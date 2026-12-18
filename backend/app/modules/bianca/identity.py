@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -36,6 +36,18 @@ from app.modules.bianca.catalog import SigmaRuleSpec
 DETECTIONS_SCHEMA = "jackal.identity_detections.v1"
 DETECTION_FILES = ("identity_detections.json", "identity_detections_extra.json")
 SOURCE = f"fixtures/{DETECTION_FILES[0]}"
+
+
+class SentinelSpec(BaseModel):
+    """How a detection deploys as a Microsoft Sentinel scheduled analytics rule."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    severity: Literal["Informational", "Low", "Medium", "High"]
+    # Sentinel entity type -> the output column that carries it.
+    entities: dict[Literal["Account", "IP"], str]
+    # Override when the query has no ago() window of its own (ISO 8601 duration).
+    query_period: str | None = None
 
 
 class IdentityDetection(BaseModel):
@@ -52,6 +64,7 @@ class IdentityDetection(BaseModel):
     # Sigma v2 correlation: {"rules": [named base rules], "correlation": correlation doc}.
     sigma_correlation: dict[str, Any] | None = None
     response: str = ""
+    sentinel: SentinelSpec | None = None
     source: str = SOURCE  # the fixture file this detection was loaded from
 
     @property

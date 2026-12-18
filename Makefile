@@ -4,7 +4,7 @@
 COMPOSE ?= docker compose
 UI_PORT ?= $(or $(JACKAL_UI_PORT),8088)
 
-.PHONY: demo demo-postgres up seed down reset logs test test-postgres e2e lint mirage-regress verify-receipt test-fire readiness detection-pack openapi chart-check
+.PHONY: demo demo-postgres up seed down reset logs test test-postgres e2e lint mirage-regress verify-receipt test-fire readiness detection-pack openapi chart-check sentinel
 
 demo:  ## Build, boot API + UI, and load the seeded engagement
 	$(COMPOSE) --profile demo up --build -d
@@ -68,6 +68,9 @@ lint:
 
 openapi:  ## Regenerate the API contract (docs/openapi.json) after an intended API change
 	python scripts/export_openapi.py
+
+sentinel:  ## Regenerate the Microsoft Sentinel rules in deploy/sentinel/ after changing a detection
+	python scripts/export_sentinel.py
 
 chart-check:  ## Lint the Helm chart and validate every rendered manifest (needs helm, kubeconform)
 	helm lint deploy/helm/jackal --strict --set disposal.enabled=true --set disposal.actorEmail=lead@example.com

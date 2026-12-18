@@ -1,0 +1,64 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', 'c4aafa28-5e6d-5224-9c7e-bc3c114707d3')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Illicit OAuth consent / permission grant",
+    "description": "An app is granted sensitive delegated Graph scopes (Mail.Read, offline_access) \u2014 consent-phishing persistence that survives password resets.\n\nResponse: Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers.\n\nJackal detection det-consent.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "AuditLogs\n| where TimeGenerated > ago(24h)\n| where OperationName in ('Consent to application','Add delegated permission grant','Add OAuth2PermissionGrant')\n| mv-expand target = TargetResources\n| extend props = tostring(target.modifiedProperties)\n| where props has_any ('Mail.Read','Mail.ReadWrite','offline_access','Files.ReadWrite.All')\n| project TimeGenerated, InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName), OperationName, props",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Collection",
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1114",
+     "T1528"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "InitiatedByUser"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

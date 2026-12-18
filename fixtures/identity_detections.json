@@ -23,7 +23,13 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Correlation/time-window logic \u2014 expressed as KQL rather than a single Sigma selection.",
-      "response": "Revoke sessions (revokeSignInSessions), reset credentials, and raise user risk. Investigate mailbox rules created during the window."
+      "response": "Revoke sessions (revokeSignInSessions), reset credentials, and raise user risk. Investigate mailbox rules created during the window.",
+      "sentinel": {
+        "severity": "High",
+        "entities": {
+          "Account": "UserPrincipalName"
+        }
+      }
     },
     {
       "id": "det-hosting-asn",
@@ -42,7 +48,14 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Maintain a watchlist of known hosting/VPS ASNs to join against.",
-      "response": "Correlate with det-token-replay; treat a hosting-ASN session for a normally on-prem user as high-signal."
+      "response": "Correlate with det-token-replay; treat a hosting-ASN session for a normally on-prem user as high-signal.",
+      "sentinel": {
+        "severity": "Medium",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        }
+      }
     },
     {
       "id": "det-missing-deviceid",
@@ -62,7 +75,14 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Tune to users/groups expected to always use managed devices.",
-      "response": "Verify device compliance via Conditional Access; a missing device ID for a managed-only user warrants session revocation."
+      "response": "Verify device compliance via Conditional Access; a missing device ID for a managed-only user warrants session revocation.",
+      "sentinel": {
+        "severity": "Low",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        }
+      }
     },
     {
       "id": "det-anomalous-token",
@@ -81,7 +101,14 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Surfaced by Entra ID Protection directly; ingest the risk events into Sentinel to correlate.",
-      "response": "Confirm with sign-in correlation; auto-remediate via a risk-based Conditional Access policy where available."
+      "response": "Confirm with sign-in correlation; auto-remediate via a risk-based Conditional Access policy where available.",
+      "sentinel": {
+        "severity": "High",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IpAddress"
+        }
+      }
     },
     {
       "id": "det-devicecode",
@@ -118,7 +145,14 @@
         ]
       },
       "sigma_note": "Noisy if device-code is used legitimately; scope out expected service accounts.",
-      "response": "Block the device-code flow via Conditional Access where it isn't needed; revoke tokens for flagged users."
+      "response": "Block the device-code flow via Conditional Access where it isn't needed; revoke tokens for flagged users.",
+      "sentinel": {
+        "severity": "Medium",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        }
+      }
     },
     {
       "id": "det-consent",
@@ -164,7 +198,13 @@
         ]
       },
       "sigma_note": null,
-      "response": "Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers."
+      "response": "Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers.",
+      "sentinel": {
+        "severity": "Medium",
+        "entities": {
+          "Account": "InitiatedByUser"
+        }
+      }
     },
     {
       "id": "det-mfa-reset-register",
@@ -265,6 +305,13 @@
             "attack.t1098.005"
           ]
         }
+      },
+      "sentinel": {
+        "severity": "High",
+        "entities": {
+          "Account": "Target",
+          "IP": "RegIp"
+        }
       }
     },
     {
@@ -293,7 +340,14 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Needs the user's IP history and the registration time \u2014 a correlation, not a single-event Sigma rule.",
-      "response": "Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window."
+      "response": "Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window.",
+      "sentinel": {
+        "severity": "High",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        }
+      }
     },
     {
       "id": "det-password-spray",
@@ -360,6 +414,12 @@
             "attack.credential-access",
             "attack.t1110.003"
           ]
+        }
+      },
+      "sentinel": {
+        "severity": "Medium",
+        "entities": {
+          "IP": "IPAddress"
         }
       }
     },
@@ -428,6 +488,12 @@
             "attack.t1621"
           ]
         }
+      },
+      "sentinel": {
+        "severity": "Medium",
+        "entities": {
+          "Account": "UserPrincipalName"
+        }
       }
     },
     {
@@ -452,7 +518,14 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Correlation between a failure burst and a later success \u2014 expressed as KQL.",
-      "response": "Revoke the session immediately, reset the password, remove any method registered after the approval, and review mailbox rules."
+      "response": "Revoke the session immediately, reset the password, remove any method registered after the approval, and review mailbox rules.",
+      "sentinel": {
+        "severity": "High",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        }
+      }
     },
     {
       "id": "det-quishing-mobile",
@@ -474,7 +547,14 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Needs the user's device history (a baseline) \u2014 expressed as KQL rather than a single Sigma selection.",
-      "response": "Confirm with the user, revoke sessions, and require compliant devices for browser access to mail through Conditional Access."
+      "response": "Confirm with the user, revoke sessions, and require compliant devices for browser access to mail through Conditional Access.",
+      "sentinel": {
+        "severity": "Medium",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        }
+      }
     },
     {
       "id": "det-sim-swap",
@@ -499,7 +579,15 @@
       ],
       "sigma_rule": null,
       "sigma_note": "Correlation across AuditLogs and SigninLogs over a time window \u2014 expressed as KQL rather than a single Sigma selection.",
-      "response": "Revoke sessions, remove the attacker-controlled phone method, reset credentials, and require a re-enrolment from a managed device. Prefer phishing-resistant FIDO2/passkeys over SMS for high-value accounts."
+      "response": "Revoke sessions, remove the attacker-controlled phone method, reset credentials, and require a re-enrolment from a managed device. Prefer phishing-resistant FIDO2/passkeys over SMS for high-value accounts.",
+      "sentinel": {
+        "severity": "High",
+        "entities": {
+          "Account": "UserPrincipalName",
+          "IP": "IPAddress"
+        },
+        "query_period": "PT3H"
+      }
     }
   ]
 }

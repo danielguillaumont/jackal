@@ -1,0 +1,733 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '189dfd40-c211-526a-8c68-db3e26d2eefd')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - AiTM session-token replay / impossible travel",
+    "description": "The same issued session is used from two networks: the hallmark of AiTM. There is no failed sign-in \u2014 look at the session after issuance.\n\nResponse: Revoke sessions (revokeSignInSessions), reset credentials, and raise user risk. Investigate mailbox rules created during the window.\n\nJackal detection det-token-replay.",
+    "severity": "High",
+    "enabled": true,
+    "query": "AADNonInteractiveUserSignInLogs\n| where TimeGenerated > ago(1h)\n| extend country = tostring(parse_json(LocationDetails).countryOrRegion)\n| summarize countries = make_set(country), ips = make_set(IPAddress), firstSeen = min(TimeGenerated), lastSeen = max(TimeGenerated)\n    by UserPrincipalName, SessionId\n| where array_length(countries) > 1 and (lastSeen - firstSeen) < 30m\n| project UserPrincipalName, SessionId, countries, ips, firstSeen, lastSeen",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Collection",
+     "CredentialAccess",
+     "DefenseEvasion"
+    ],
+    "techniques": [
+     "T1114",
+     "T1550",
+     "T1557"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '838bc170-99ed-5148-ad5d-0b67f8a3244d')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Interactive-token use from a hosting-provider ASN",
+    "description": "A session for a user who normally signs in from corporate/residential IPs is seen from a datacenter ASN \u2014 common for attacker replay infrastructure.\n\nResponse: Correlate with det-token-replay; treat a hosting-ASN session for a normally on-prem user as high-signal.\n\nJackal detection det-hosting-asn. Disabled: set JACKAL_HOSTING_ASNS to your hosting/VPS ASN watchlist and re-export.",
+    "severity": "Medium",
+    "enabled": false,
+    "query": "AADNonInteractiveUserSignInLogs\n| where TimeGenerated > ago(24h)\n| where AutonomousSystemNumber in (dynamic([0]))\n| project TimeGenerated, UserPrincipalName, IPAddress, AutonomousSystemNumber, AppDisplayName",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1557"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '03b8c182-b478-599b-863c-3778b54204c0')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Non-interactive sign-in missing device ID",
+    "description": "A user who always authenticates from managed devices has a non-interactive session with no device ID \u2014 consistent with a replayed cookie off an unmanaged host.\n\nResponse: Verify device compliance via Conditional Access; a missing device ID for a managed-only user warrants session revocation.\n\nJackal detection det-missing-deviceid.",
+    "severity": "Low",
+    "enabled": true,
+    "query": "AADNonInteractiveUserSignInLogs\n| where TimeGenerated > ago(24h)\n| extend deviceId = tostring(parse_json(DeviceDetail).deviceId)\n| where isempty(deviceId)\n| summarize count() by UserPrincipalName, IPAddress, AppDisplayName",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "DefenseEvasion"
+    ],
+    "techniques": [
+     "T1550"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '3d26dfd0-0da8-5856-be67-ad5d7e789776')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Anomalous / replayed token",
+    "description": "Entra ID Protection flags a token whose properties don't match issuance \u2014 a direct AiTM/replay indicator.\n\nResponse: Confirm with sign-in correlation; auto-remediate via a risk-based Conditional Access policy where available.\n\nJackal detection det-anomalous-token.",
+    "severity": "High",
+    "enabled": true,
+    "query": "AADUserRiskEvents\n| where TimeGenerated > ago(24h)\n| where RiskEventType in ('anomalousToken','tokenIssuerAnomaly','attackerinTheMiddle')\n| project TimeGenerated, UserPrincipalName, RiskEventType, RiskLevel, IpAddress",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "DefenseEvasion",
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078",
+     "T1550"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IpAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '0bbf7406-2000-5f02-bcc3-502bd0ff1fa0')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Device-code authentication anomaly",
+    "description": "A deviceCode sign-in for a user/app that shouldn't use it, often against a common first-party client ID \u2014 the device-code phishing signature.\n\nResponse: Block the device-code flow via Conditional Access where it isn't needed; revoke tokens for flagged users.\n\nJackal detection det-devicecode.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where AuthenticationProtocol == 'deviceCode'\n| project TimeGenerated, UserPrincipalName, IPAddress, AppDisplayName, ResourceDisplayName",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Collection",
+     "CredentialAccess",
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078",
+     "T1114",
+     "T1528"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', 'c4aafa28-5e6d-5224-9c7e-bc3c114707d3')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Illicit OAuth consent / permission grant",
+    "description": "An app is granted sensitive delegated Graph scopes (Mail.Read, offline_access) \u2014 consent-phishing persistence that survives password resets.\n\nResponse: Revoke the service principal's grants, disable the app registration, and restrict user consent to verified publishers.\n\nJackal detection det-consent.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "AuditLogs\n| where TimeGenerated > ago(24h)\n| where OperationName in ('Consent to application','Add delegated permission grant','Add OAuth2PermissionGrant')\n| mv-expand target = TargetResources\n| extend props = tostring(target.modifiedProperties)\n| where props has_any ('Mail.Read','Mail.ReadWrite','offline_access','Files.ReadWrite.All')\n| project TimeGenerated, InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName), OperationName, props",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Collection",
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1114",
+     "T1528"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "InitiatedByUser"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', 'f102184b-251f-54c5-974c-15db5e9d6e14')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Password reset followed by new MFA registration",
+    "description": "A help-desk password reset is followed within an hour by the same user registering a new authentication method: the footprint of a social-engineered MFA reset.\n\nResponse: Call the user back on a directory number, revoke sessions, remove the newly registered method, and review the help-desk ticket and who approved it.\n\nJackal detection det-mfa-reset-register.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let resets = AuditLogs\n| where TimeGenerated > ago(24h)\n| where OperationName in ('Reset user password','Reset password (by admin)')\n| extend Target = tostring(TargetResources[0].userPrincipalName)\n| project ResetTime = TimeGenerated, Target, ResetBy = tostring(InitiatedBy.user.userPrincipalName);\nAuditLogs\n| where TimeGenerated > ago(24h)\n| where OperationName == 'User registered security info'\n| extend Target = tostring(InitiatedBy.user.userPrincipalName), RegIp = tostring(InitiatedBy.user.ipAddress)\n| join kind=inner resets on Target\n| where TimeGenerated between (ResetTime .. ResetTime + 60m)\n| project ResetTime, RegTime = TimeGenerated, Target, ResetBy, RegIp",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Persistence"
+    ],
+    "techniques": [
+     "T1098"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "Target"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "RegIp"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '186c886a-e47c-59a8-a503-0ae45428ffa2')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - First sign-in from a new IP right after an MFA reset",
+    "description": "Minutes after a reset-and-register sequence, the account signs in from an IP it has never used. A legitimate session with fresh MFA \u2014 nothing fails, so correlate.\n\nResponse: Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window.\n\nJackal detection det-signin-after-reset. Baseline shortened from ago(30d) to ago(14d): Sentinel scheduled rules look back at most 14 days.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let registrations = AuditLogs\n| where TimeGenerated > ago(24h) and OperationName == 'User registered security info'\n| project RegTime = TimeGenerated, UserPrincipalName = tostring(InitiatedBy.user.userPrincipalName);\nlet known = SigninLogs\n| where TimeGenerated between (ago(14d) .. ago(1d))\n| summarize KnownIps = make_set(IPAddress) by UserPrincipalName;\nSigninLogs\n| where TimeGenerated > ago(24h) and ResultType == 0\n| join kind=inner registrations on UserPrincipalName\n| where TimeGenerated between (RegTime .. RegTime + 2h)\n| join kind=leftouter known on UserPrincipalName\n| where not(set_has_element(KnownIps, IPAddress))\n| project TimeGenerated, UserPrincipalName, IPAddress, RegTime",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P14D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P7D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '739c3ab2-ee86-5250-a517-ab55456b1ed2')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Password spray from one source",
+    "description": "One IP fails password sign-in for five or more different users within fifteen minutes: the spray that usually precedes MFA fatigue.\n\nResponse: Block the source IP, check every sprayed account for a later success, and enforce a banned-password list.\n\nJackal detection det-password-spray.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "SigninLogs\n| where TimeGenerated > ago(1h)\n| where ResultType == 50126\n| summarize Users = dcount(UserPrincipalName), Attempts = count() by IPAddress, bin(TimeGenerated, 15m)\n| where Users >= 5",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1110"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '57d0dfcc-fb0c-5ec6-b53d-fcb9af19b3cb')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - MFA push bombing",
+    "description": "Five or more denied or unanswered MFA prompts for one user within ten minutes: an attacker with the password trying to wear the user down.\n\nResponse: Call the user on a directory number, reset the password, and move them to number matching or phishing-resistant MFA.\n\nJackal detection det-mfa-fatigue.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "SigninLogs\n| where TimeGenerated > ago(1h)\n| where ResultType == 500121\n| summarize Prompts = count(), IPs = make_set(IPAddress) by UserPrincipalName, bin(TimeGenerated, 10m)\n| where Prompts >= 5",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1621"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '9a2e5427-1dc5-50f9-8c0e-f1a11e8792a3')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Sign-in approved after an MFA prompt storm",
+    "description": "A successful sign-in from the same IP that, minutes earlier, triggered three or more denied MFA prompts for that user: the user gave in.\n\nResponse: Revoke the session immediately, reset the password, remove any method registered after the approval, and review mailbox rules.\n\nJackal detection det-mfa-fatigue-accept.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let storm = SigninLogs\n| where TimeGenerated > ago(1h) and ResultType == 500121\n| summarize Denied = count(), Last = max(TimeGenerated) by UserPrincipalName, IPAddress\n| where Denied >= 3;\nSigninLogs\n| where TimeGenerated > ago(1h) and ResultType == 0\n| join kind=inner storm on UserPrincipalName, IPAddress\n| where TimeGenerated between (Last .. Last + 15m)\n| project TimeGenerated, UserPrincipalName, IPAddress, Denied",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '382f32e9-3dce-5be0-8515-e94e13766802')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - First sign-in from an unmanaged phone",
+    "description": "A user who signs in from managed devices suddenly authenticates from an unmanaged iOS or Android browser: the device switch a QR-code lure is built to cause.\n\nResponse: Confirm with the user, revoke sessions, and require compliant devices for browser access to mail through Conditional Access.\n\nJackal detection det-quishing-mobile. Baseline shortened from ago(30d) to ago(14d): Sentinel scheduled rules look back at most 14 days.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "let managed = SigninLogs\n| where TimeGenerated > ago(14d) and tobool(DeviceDetail.isManaged)\n| distinct UserPrincipalName;\nSigninLogs\n| where TimeGenerated > ago(1h) and ResultType == 0\n| where tostring(DeviceDetail.operatingSystem) in ('iOS','Android') and not(tobool(DeviceDetail.isManaged))\n| where UserPrincipalName in (managed)\n| project TimeGenerated, UserPrincipalName, IPAddress, DeviceDetail",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P14D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P7D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  },
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '4c58796a-0d3e-5ec0-89ea-49437753f186')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - SIM-swap: new SMS method then SMS-satisfied sign-in from a new IP",
+    "description": "A phone/SMS auth method is added to an account and an SMS one-time-code sign-in then succeeds from a never-seen IP within the hour. The carrier SIM-swap is invisible; this is its identity-side shadow.\n\nResponse: Revoke sessions, remove the attacker-controlled phone method, reset credentials, and require a re-enrolment from a managed device. Prefer phishing-resistant FIDO2/passkeys over SMS for high-value accounts.\n\nJackal detection det-sim-swap.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let phoneReg = AuditLogs\n| where OperationName == \"User registered security info\"\n| mv-expand TargetResources\n| where tostring(TargetResources.displayName) has_any (\"Phone\",\"SMS\",\"Text\")\n| project user = tostring(TargetResources.userPrincipalName), regTime = TimeGenerated;\nSigninLogs\n| where ResultType == 0 and tostring(parse_json(MfaDetail).authMethod) has \"SMS\"\n| join kind=inner phoneReg on $left.UserPrincipalName == $right.user\n| where TimeGenerated between (regTime .. (regTime + 2h))\n| project UserPrincipalName, IPAddress, TimeGenerated, regTime",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT3H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess",
+     "Persistence"
+    ],
+    "techniques": [
+     "T1078",
+     "T1098"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT3H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

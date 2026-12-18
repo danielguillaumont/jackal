@@ -1,0 +1,71 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '9a2e5427-1dc5-50f9-8c0e-f1a11e8792a3')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Sign-in approved after an MFA prompt storm",
+    "description": "A successful sign-in from the same IP that, minutes earlier, triggered three or more denied MFA prompts for that user: the user gave in.\n\nResponse: Revoke the session immediately, reset the password, remove any method registered after the approval, and review mailbox rules.\n\nJackal detection det-mfa-fatigue-accept.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let storm = SigninLogs\n| where TimeGenerated > ago(1h) and ResultType == 500121\n| summarize Denied = count(), Last = max(TimeGenerated) by UserPrincipalName, IPAddress\n| where Denied >= 3;\nSigninLogs\n| where TimeGenerated > ago(1h) and ResultType == 0\n| join kind=inner storm on UserPrincipalName, IPAddress\n| where TimeGenerated between (Last .. Last + 15m)\n| project TimeGenerated, UserPrincipalName, IPAddress, Denied",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

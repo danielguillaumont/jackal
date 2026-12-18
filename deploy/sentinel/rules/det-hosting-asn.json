@@ -1,0 +1,71 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '838bc170-99ed-5148-ad5d-0b67f8a3244d')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Interactive-token use from a hosting-provider ASN",
+    "description": "A session for a user who normally signs in from corporate/residential IPs is seen from a datacenter ASN \u2014 common for attacker replay infrastructure.\n\nResponse: Correlate with det-token-replay; treat a hosting-ASN session for a normally on-prem user as high-signal.\n\nJackal detection det-hosting-asn. Disabled: set JACKAL_HOSTING_ASNS to your hosting/VPS ASN watchlist and re-export.",
+    "severity": "Medium",
+    "enabled": false,
+    "query": "AADNonInteractiveUserSignInLogs\n| where TimeGenerated > ago(24h)\n| where AutonomousSystemNumber in (dynamic([0]))\n| project TimeGenerated, UserPrincipalName, IPAddress, AutonomousSystemNumber, AppDisplayName",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1557"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

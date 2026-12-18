@@ -136,7 +136,7 @@ jobs:
 
   deploy-check:
     # The Helm chart renders and every manifest validates against the Kubernetes schemas; the
-    # workflows themselves pass actionlint.
+    # workflows themselves pass actionlint; the Sentinel templates pass Microsoft's checkers.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -150,3 +150,10 @@ jobs:
         run: make chart-check
       - name: Lint the workflows
         run: actionlint
+      - name: Validate the Sentinel rules with arm-ttk and the KQL parser
+        run: |
+          git clone -q https://github.com/Azure/arm-ttk.git /tmp/arm-ttk
+          git -C /tmp/arm-ttk checkout -q 2aa61e7b9d4eb764c4e3bce7f07973adf633eeff
+          curl -sSfL -o /tmp/kusto.zip https://api.nuget.org/v3-flatcontainer/microsoft.azure.kusto.language/12.2.0/microsoft.azure.kusto.language.12.2.0.nupkg
+          unzip -q /tmp/kusto.zip -d /tmp/kusto
+          pwsh -NoProfile -File scripts/check_sentinel.ps1 -ArmTtk /tmp/arm-ttk/arm-ttk -KustoDll /tmp/kusto/lib/net6.0/Kusto.Language.dll

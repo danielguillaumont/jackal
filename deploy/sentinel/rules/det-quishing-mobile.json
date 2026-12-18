@@ -1,0 +1,71 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '382f32e9-3dce-5be0-8515-e94e13766802')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - First sign-in from an unmanaged phone",
+    "description": "A user who signs in from managed devices suddenly authenticates from an unmanaged iOS or Android browser: the device switch a QR-code lure is built to cause.\n\nResponse: Confirm with the user, revoke sessions, and require compliant devices for browser access to mail through Conditional Access.\n\nJackal detection det-quishing-mobile. Baseline shortened from ago(30d) to ago(14d): Sentinel scheduled rules look back at most 14 days.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "let managed = SigninLogs\n| where TimeGenerated > ago(14d) and tobool(DeviceDetail.isManaged)\n| distinct UserPrincipalName;\nSigninLogs\n| where TimeGenerated > ago(1h) and ResultType == 0\n| where tostring(DeviceDetail.operatingSystem) in ('iOS','Android') and not(tobool(DeviceDetail.isManaged))\n| where UserPrincipalName in (managed)\n| project TimeGenerated, UserPrincipalName, IPAddress, DeviceDetail",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P14D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P7D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

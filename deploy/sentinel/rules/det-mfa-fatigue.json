@@ -1,0 +1,62 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '57d0dfcc-fb0c-5ec6-b53d-fcb9af19b3cb')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - MFA push bombing",
+    "description": "Five or more denied or unanswered MFA prompts for one user within ten minutes: an attacker with the password trying to wear the user down.\n\nResponse: Call the user on a directory number, reset the password, and move them to number matching or phishing-resistant MFA.\n\nJackal detection det-mfa-fatigue.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "SigninLogs\n| where TimeGenerated > ago(1h)\n| where ResultType == 500121\n| summarize Prompts = count(), IPs = make_set(IPAddress) by UserPrincipalName, bin(TimeGenerated, 10m)\n| where Prompts >= 5",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "CredentialAccess"
+    ],
+    "techniques": [
+     "T1621"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

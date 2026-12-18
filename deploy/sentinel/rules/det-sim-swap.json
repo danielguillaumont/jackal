@@ -1,0 +1,73 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '4c58796a-0d3e-5ec0-89ea-49437753f186')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - SIM-swap: new SMS method then SMS-satisfied sign-in from a new IP",
+    "description": "A phone/SMS auth method is added to an account and an SMS one-time-code sign-in then succeeds from a never-seen IP within the hour. The carrier SIM-swap is invisible; this is its identity-side shadow.\n\nResponse: Revoke sessions, remove the attacker-controlled phone method, reset credentials, and require a re-enrolment from a managed device. Prefer phishing-resistant FIDO2/passkeys over SMS for high-value accounts.\n\nJackal detection det-sim-swap.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let phoneReg = AuditLogs\n| where OperationName == \"User registered security info\"\n| mv-expand TargetResources\n| where tostring(TargetResources.displayName) has_any (\"Phone\",\"SMS\",\"Text\")\n| project user = tostring(TargetResources.userPrincipalName), regTime = TimeGenerated;\nSigninLogs\n| where ResultType == 0 and tostring(parse_json(MfaDetail).authMethod) has \"SMS\"\n| join kind=inner phoneReg on $left.UserPrincipalName == $right.user\n| where TimeGenerated between (regTime .. (regTime + 2h))\n| project UserPrincipalName, IPAddress, TimeGenerated, regTime",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT3H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess",
+     "Persistence"
+    ],
+    "techniques": [
+     "T1078",
+     "T1098"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT3H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

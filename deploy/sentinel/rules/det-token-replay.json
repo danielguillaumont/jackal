@@ -1,0 +1,66 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '189dfd40-c211-526a-8c68-db3e26d2eefd')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - AiTM session-token replay / impossible travel",
+    "description": "The same issued session is used from two networks: the hallmark of AiTM. There is no failed sign-in \u2014 look at the session after issuance.\n\nResponse: Revoke sessions (revokeSignInSessions), reset credentials, and raise user risk. Investigate mailbox rules created during the window.\n\nJackal detection det-token-replay.",
+    "severity": "High",
+    "enabled": true,
+    "query": "AADNonInteractiveUserSignInLogs\n| where TimeGenerated > ago(1h)\n| extend country = tostring(parse_json(LocationDetails).countryOrRegion)\n| summarize countries = make_set(country), ips = make_set(IPAddress), firstSeen = min(TimeGenerated), lastSeen = max(TimeGenerated)\n    by UserPrincipalName, SessionId\n| where array_length(countries) > 1 and (lastSeen - firstSeen) < 30m\n| project UserPrincipalName, SessionId, countries, ips, firstSeen, lastSeen",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "PT1H",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Collection",
+     "CredentialAccess",
+     "DefenseEvasion"
+    ],
+    "techniques": [
+     "T1114",
+     "T1550",
+     "T1557"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "PT1H",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

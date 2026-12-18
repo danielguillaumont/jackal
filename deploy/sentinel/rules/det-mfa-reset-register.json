@@ -1,0 +1,71 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', 'f102184b-251f-54c5-974c-15db5e9d6e14')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Password reset followed by new MFA registration",
+    "description": "A help-desk password reset is followed within an hour by the same user registering a new authentication method: the footprint of a social-engineered MFA reset.\n\nResponse: Call the user back on a directory number, revoke sessions, remove the newly registered method, and review the help-desk ticket and who approved it.\n\nJackal detection det-mfa-reset-register.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let resets = AuditLogs\n| where TimeGenerated > ago(24h)\n| where OperationName in ('Reset user password','Reset password (by admin)')\n| extend Target = tostring(TargetResources[0].userPrincipalName)\n| project ResetTime = TimeGenerated, Target, ResetBy = tostring(InitiatedBy.user.userPrincipalName);\nAuditLogs\n| where TimeGenerated > ago(24h)\n| where OperationName == 'User registered security info'\n| extend Target = tostring(InitiatedBy.user.userPrincipalName), RegIp = tostring(InitiatedBy.user.ipAddress)\n| join kind=inner resets on Target\n| where TimeGenerated between (ResetTime .. ResetTime + 60m)\n| project ResetTime, RegTime = TimeGenerated, Target, ResetBy, RegIp",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Persistence"
+    ],
+    "techniques": [
+     "T1098"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "Target"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "RegIp"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

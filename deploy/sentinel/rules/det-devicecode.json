@@ -1,0 +1,75 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '0bbf7406-2000-5f02-bcc3-502bd0ff1fa0')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Device-code authentication anomaly",
+    "description": "A deviceCode sign-in for a user/app that shouldn't use it, often against a common first-party client ID \u2014 the device-code phishing signature.\n\nResponse: Block the device-code flow via Conditional Access where it isn't needed; revoke tokens for flagged users.\n\nJackal detection det-devicecode.",
+    "severity": "Medium",
+    "enabled": true,
+    "query": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where AuthenticationProtocol == 'deviceCode'\n| project TimeGenerated, UserPrincipalName, IPAddress, AppDisplayName, ResourceDisplayName",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "Collection",
+     "CredentialAccess",
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078",
+     "T1114",
+     "T1528"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

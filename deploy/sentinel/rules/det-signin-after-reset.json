@@ -1,0 +1,71 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '186c886a-e47c-59a8-a503-0ae45428ffa2')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - First sign-in from a new IP right after an MFA reset",
+    "description": "Minutes after a reset-and-register sequence, the account signs in from an IP it has never used. A legitimate session with fresh MFA \u2014 nothing fails, so correlate.\n\nResponse: Revoke the session, disable the account until the user is reached on a known number, and check mailbox rules and MFA methods added during the window.\n\nJackal detection det-signin-after-reset. Baseline shortened from ago(30d) to ago(14d): Sentinel scheduled rules look back at most 14 days.",
+    "severity": "High",
+    "enabled": true,
+    "query": "let registrations = AuditLogs\n| where TimeGenerated > ago(24h) and OperationName == 'User registered security info'\n| project RegTime = TimeGenerated, UserPrincipalName = tostring(InitiatedBy.user.userPrincipalName);\nlet known = SigninLogs\n| where TimeGenerated between (ago(14d) .. ago(1d))\n| summarize KnownIps = make_set(IPAddress) by UserPrincipalName;\nSigninLogs\n| where TimeGenerated > ago(24h) and ResultType == 0\n| join kind=inner registrations on UserPrincipalName\n| where TimeGenerated between (RegTime .. RegTime + 2h)\n| join kind=leftouter known on UserPrincipalName\n| where not(set_has_element(KnownIps, IPAddress))\n| project TimeGenerated, UserPrincipalName, IPAddress, RegTime",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P14D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "InitialAccess"
+    ],
+    "techniques": [
+     "T1078"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P7D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,71 @@
+{
+ "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+ "contentVersion": "1.0.0.0",
+ "parameters": {
+  "workspace": {
+   "type": "string",
+   "metadata": {
+    "description": "The Log Analytics workspace Sentinel runs on."
+   }
+  }
+ },
+ "resources": [
+  {
+   "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+   "apiVersion": "2023-02-01",
+   "name": "[concat(parameters('workspace'), '/Microsoft.SecurityInsights/', '03b8c182-b478-599b-863c-3778b54204c0')]",
+   "kind": "Scheduled",
+   "properties": {
+    "displayName": "Jackal - Non-interactive sign-in missing device ID",
+    "description": "A user who always authenticates from managed devices has a non-interactive session with no device ID \u2014 consistent with a replayed cookie off an unmanaged host.\n\nResponse: Verify device compliance via Conditional Access; a missing device ID for a managed-only user warrants session revocation.\n\nJackal detection det-missing-deviceid.",
+    "severity": "Low",
+    "enabled": true,
+    "query": "AADNonInteractiveUserSignInLogs\n| where TimeGenerated > ago(24h)\n| extend deviceId = tostring(parse_json(DeviceDetail).deviceId)\n| where isempty(deviceId)\n| summarize count() by UserPrincipalName, IPAddress, AppDisplayName",
+    "queryFrequency": "PT1H",
+    "queryPeriod": "P1D",
+    "triggerOperator": "GreaterThan",
+    "triggerThreshold": 0,
+    "suppressionDuration": "PT5H",
+    "suppressionEnabled": false,
+    "tactics": [
+     "DefenseEvasion"
+    ],
+    "techniques": [
+     "T1550"
+    ],
+    "entityMappings": [
+     {
+      "entityType": "Account",
+      "fieldMappings": [
+       {
+        "identifier": "FullName",
+        "columnName": "UserPrincipalName"
+       }
+      ]
+     },
+     {
+      "entityType": "IP",
+      "fieldMappings": [
+       {
+        "identifier": "Address",
+        "columnName": "IPAddress"
+       }
+      ]
+     }
+    ],
+    "incidentConfiguration": {
+     "createIncident": true,
+     "groupingConfiguration": {
+      "enabled": true,
+      "reopenClosedIncident": false,
+      "lookbackDuration": "P1D",
+      "matchingMethod": "AllEntities"
+     }
+    },
+    "eventGroupingSettings": {
+     "aggregationKind": "AlertPerResult"
+    }
+   }
+  }
+ ]
+}

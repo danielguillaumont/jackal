@@ -15,6 +15,9 @@ The pack exports all of it in the layout detection-engineering teams already use
     tests/events.json, tests/expected.json   labelled synthetic events, and per identity
                                              detection the exact events it must fire on (it must
                                              stay quiet on the benign baseline)
+    sentinel/azuredeploy.json                each Entra ID detection as a Microsoft Sentinel
+                                             scheduled analytics rule, in one ARM template
+                                             (sentinel/rules/ holds one template per rule)
     manifest.json                            per file: sha256; per rule: id, ATT&CK ids,
                                              placeholders still to tune
     README.md                                how to use it (sigma-cli, CI)
@@ -36,7 +39,7 @@ from typing import Any
 
 import yaml
 
-from app.modules.bianca import correlation, identity, sigma, testfire, translate
+from app.modules.bianca import correlation, identity, sentinel, sigma, testfire, translate
 from app.modules.bianca.catalog import load_catalog
 from app.modules.killchain.logstore import load_events
 
@@ -202,6 +205,7 @@ def build(today: date | None = None) -> dict[str, str]:
         + "\n"
     )
     files["tests/expected.json"] = json.dumps(expected, indent=1) + "\n"
+    files.update(sentinel.files())
 
     files["README.md"] = _readme(today, rules)
     manifest = {
@@ -232,6 +236,11 @@ def _readme(today: date, rules: list[dict[str, Any]]) -> str:
         "- `tests/` `events.json` holds labelled synthetic events; `expected.json` lists, per "
         "identity detection, the exact events it must fire on, and that it stays quiet on the "
         "benign baseline. Replay them through your pipeline as a regression test.",
+        "- `sentinel/` Microsoft Sentinel analytics rules, ready to deploy: "
+        "`az deployment group create -g <resource group> --template-file "
+        "sentinel/azuredeploy.json --parameters workspace=<workspace name>`. Rules run hourly, "
+        "map account and IP entities, and group repeats into one incident; "
+        "`sentinel/rules.json` lists any rule shipped disabled and why.",
         "- `manifest.json` SHA-256 of every file, plus ATT&CK ids and open placeholders per rule.",
         "",
         "Validate an identity detection on real logs with `python scripts/test_fire.py <exports>`.",

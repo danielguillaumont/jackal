@@ -9,6 +9,11 @@ parameter or field there is a major version.
 
 ### Added
 
+- **Microsoft Sentinel rules.** The 13 Entra ID detections as scheduled analytics rules in one ARM
+  template (`deploy/sentinel/`, also in the detection pack), with entity mapping, incident
+  grouping and ATT&CK tactics. They deploy with `az deployment group create` or a Deploy to
+  Azure button. CI checks them with arm-ttk and the Kusto KQL parser ([docs/SENTINEL.md](docs/SENTINEL.md)).
+
 - **Windows without make.** `scripts/jackal.ps1` runs the demo with Docker Desktop alone
   (`demo`, `demo -Postgres`, `status`, `seed`, `logs`, `down`, `reset`) and waits until the API
   reports ready.
