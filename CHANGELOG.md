@@ -7,6 +7,24 @@ parameter or field there is a major version.
 
 ## [Unreleased]
 
+### Added
+
+- **Windows without make.** `scripts/jackal.ps1` runs the demo with Docker Desktop alone
+  (`demo`, `demo -Postgres`, `status`, `seed`, `logs`, `down`, `reset`) and waits until the API
+  reports ready.
+
+### Changed
+
+- **The API scales out.** The login throttle and the SSO replay cache moved from process memory
+  into the database, so every replica shares them; the Helm chart now runs two API replicas.
+  Throttle and replay keys are stored as SHA-256 digests.
+
+### Fixed
+
+- **The audit chain can't fork under concurrent writes.** Appends lock the engagement row on
+  PostgreSQL, and each event's previous hash is unique per engagement, so two requests racing for
+  the same chain tip can no longer both append after it (migration 0021).
+
 ## [1.0.0] - 2026-12-17
 
 The first release meant to run a real engagement end to end: authorized, audited, proven on the

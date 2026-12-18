@@ -19,6 +19,7 @@ from app.core.clock import utcnow
 from app.core.hashing import GENESIS_HASH, chain_hash, payload_hash
 from app.core.observability import METRICS
 from app.models.audit import AuditCheckpoint, AuditEvent
+from app.models.engagement import Engagement
 
 
 class AuditImmutableError(RuntimeError):
@@ -70,6 +71,13 @@ def last_hash(session: Session, engagement_id: int) -> str:
     return last.hash if last else GENESIS_HASH
 
 
+def _lock_chain(session: Session, engagement_id: int) -> None:
+    if session.get_bind().dialect.name != "sqlite":
+        session.execute(
+            select(Engagement.id).where(Engagement.id == engagement_id).with_for_update()
+        )
+
+
 def record(
     session: Session,
     *,
@@ -80,8 +88,13 @@ def record(
     payload: dict[str, Any] | None = None,
     commit: bool = False,
 ) -> AuditEvent:
-    """Append an event to the engagement's chain. Flushes so the id/hash are available."""
+    """Append an event to the engagement's chain. Flushes so the id/hash are available.
+
+    On PostgreSQL the engagement row is locked first, so concurrent writers (other requests, other
+    API replicas) append one after another instead of racing for the same chain tip. The unique
+    (engagement_id, prev_hash) index is the backstop on every database."""
     body = payload or {}
+    _lock_chain(session, engagement_id)
     ev = AuditEvent(
         engagement_id=engagement_id,
         actor_id=actor_id,

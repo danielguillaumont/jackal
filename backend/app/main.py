@@ -91,12 +91,9 @@ def create_app() -> FastAPI:
 
     configure_logging(settings.log_format, settings.log_level)
     app.add_middleware(ObservabilityMiddleware)
-    from app.core.oidc import JwksCache, ReplayCache, http_post_form
-    from app.core.ratelimit import LoginThrottle
+    from app.core.oidc import JwksCache, http_post_form
 
-    app.state.login_throttle = LoginThrottle(settings)
     app.state.oidc_keys = JwksCache(settings)
-    app.state.oidc_replay = ReplayCache()
     app.state.oidc_token_post = http_post_form
     from app.modules.commission.streaming import http_post
 

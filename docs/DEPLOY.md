@@ -77,8 +77,20 @@ What the chart does:
   - A nightly disposal CronJob runs under the lead you name.
 - **Metrics.** An optional ServiceMonitor scrapes `/metrics` with `JACKAL_METRICS_TOKEN`.
 
-Keep the API at one replica unless your identity provider enforces lockout and single-use
-codes: Jackal's login throttle and SSO replay cache are per process.
+The API runs as two replicas by default, and you can run more. Everything they must agree on
+lives in PostgreSQL:
+
+- **Login throttle.** Failed sign-ins count against the identity whichever replica took them, so
+  spreading guesses across replicas gains nothing. Rows hold a SHA-256 digest, not the email.
+- **SSO replay cache.** An ID token signs someone in once across all replicas, not once per
+  replica.
+- **Audit chain.** Each append locks the engagement's row, so concurrent writers take turns, and a
+  unique index on each event's previous hash makes a forked chain impossible even if a lock were
+  skipped.
+
+Per-process state that remains is harmless to share-nothing scaling: Prometheus metrics (sum
+across pods) and the cached IdP signing keys. Rate-limit by source address at the ingress, which
+sees the real client address. SQLite is for the single-container demo only.
 
 CI runs `make chart-check`, which lints the chart and validates every rendered manifest against
 the Kubernetes schemas.

@@ -114,8 +114,8 @@ def login(
     """
     if not get_settings().local_login:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="local_login_disabled")
-    throttle: LoginThrottle = request.app.state.login_throttle
-    key = body.email.strip().lower()
+    throttle = LoginThrottle(get_settings(), session)
+    key = body.email
     retry = throttle.retry_after(key)
     if retry:
         auth_failure("login_throttled")
@@ -203,7 +203,7 @@ def _complete_sso(
             nonce,
             settings,
             request.app.state.oidc_keys,
-            request.app.state.oidc_replay,
+            oidc.ReplayCache(session),
         )
         user = oidc.resolve_user(session, identity, settings)
     except oidc.OidcError as exc:

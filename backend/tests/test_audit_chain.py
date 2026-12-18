@@ -101,3 +101,61 @@ def test_no_mutating_audit_routes(client: TestClient) -> None:
     for path, ops in paths.items():
         if "/audit" in path:
             assert set(ops) <= {"get"}, f"{path} exposes {set(ops)}"
+
+
+def test_chain_cannot_fork(client: TestClient, world: World, session: Session) -> None:
+    """Two writers (say, two API replicas) that read the same chain tip can't both append after
+    it: the second insert is refused instead of silently branching the log."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.core.hashing import payload_hash
+
+    tip = session.exec(
+        select(AuditEvent)
+        .where(AuditEvent.engagement_id == world.engagement_id)
+        .order_by(AuditEvent.id.desc())  # type: ignore[union-attr]
+    ).first()
+    assert tip is not None
+    session.add(
+        AuditEvent(
+            engagement_id=world.engagement_id,
+            module="test",
+            action="forked",
+            payload_json={},
+            payload_hash=payload_hash({}),
+            prev_hash=tip.prev_hash,  # the tip a racing writer would have read
+            hash="0" * 64,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+
+def test_concurrent_writers_append_in_turn(engine, world: World) -> None:  # type: ignore[no-untyped-def]
+    """On PostgreSQL a second writer waits for the first to commit, then appends after it."""
+    import threading
+
+    from app.core import audit
+
+    if engine.dialect.name == "sqlite":
+        pytest.skip("row locks are a PostgreSQL behaviour; SQLite serialises writers itself")
+    eid = world.engagement_id
+    with Session(engine) as first:
+        audit.record(first, engagement_id=eid, actor_id=None, module="test", action="one")
+        done = threading.Event()
+
+        def second_writer() -> None:
+            with Session(engine) as second:
+                audit.record(second, engagement_id=eid, actor_id=None, module="test", action="two")
+                second.commit()
+            done.set()
+
+        t = threading.Thread(target=second_writer)
+        t.start()
+        assert not done.wait(0.5)  # blocked on the first writer's lock
+        first.commit()
+    t.join(10)
+    assert done.is_set()
+    with Session(engine) as s:
+        assert audit.verify_chain(s, eid).valid

@@ -3,6 +3,7 @@
 from app.models.api_token import ApiToken
 from app.models.audit import AuditCheckpoint, AuditEvent
 from app.models.audit_sink import AuditSink
+from app.models.auth_state import LoginThrottleState, SsoReplay
 from app.models.campaign import Campaign, PretextTemplate, SimEvent
 from app.models.debrief import DebriefReport
 from app.models.detection import DetectionArtifact, TrainerAttempt
@@ -32,11 +33,13 @@ __all__ = [
     "EngagementKey",
     "EngagementMembership",
     "LedgerEntry",
+    "LoginThrottleState",
     "MirageRun",
     "Persona",
     "PretextTemplate",
     "RemediationItem",
     "SimEvent",
+    "SsoReplay",
     "Commission",
     "DebriefReport",
     "DetectionArtifact",

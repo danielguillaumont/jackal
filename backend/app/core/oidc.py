@@ -24,6 +24,7 @@ Every refusal carries a machine-readable reason, like the authorization gate's.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import threading
@@ -37,10 +38,12 @@ from pathlib import Path
 from typing import Any
 
 import jwt
-from sqlalchemy import func
-from sqlmodel import Session, select
+from sqlalchemy import delete, func
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, col, select
 
 from app.core.config import Settings
+from app.models.auth_state import SsoReplay
 from app.models.enums import Role
 from app.models.user import User
 
@@ -142,21 +145,29 @@ class JwksCache:
 
 class ReplayCache:
     """Remembers accepted (issuer, subject, nonce) triples until the token could no longer pass
-    the freshness check anyway, so each ID token signs someone in exactly once."""
+    the freshness check anyway, so each ID token signs someone in exactly once.
 
-    def __init__(self) -> None:
-        self._seen: dict[str, float] = {}
-        self._lock = threading.Lock()
+    The cache is a database table (`ssoreplay`) so that every API replica shares it: a captured
+    token redeemed on one replica is refused on all of them. The primary key makes the claim
+    atomic: two replicas racing on the same token both try to insert, and only one succeeds."""
+
+    def __init__(self, session: Session, now_fn: Callable[[], float] = time.time) -> None:
+        self._session = session
+        self._now = now_fn
 
     def claim(self, key: str, until: float) -> bool:
-        now = time.time()
-        with self._lock:
-            if len(self._seen) > 10_000:
-                self._seen = {k: t for k, t in self._seen.items() if t > now}
-            if self._seen.get(key, 0) > now:
-                return False
-            self._seen[key] = until
-            return True
+        digest = hashlib.sha256(key.encode()).hexdigest()
+        now = self._now()
+        # Expired entries can't be replayed anyway (the token is too old), so clear them first;
+        # that also frees this key if an old token happened to carry the same triple.
+        self._session.execute(delete(SsoReplay).where(col(SsoReplay.expires) <= now))
+        self._session.add(SsoReplay(key=digest, expires=until))
+        try:
+            self._session.commit()
+        except IntegrityError:
+            self._session.rollback()
+            return False
+        return True
 
 
 # --- server-side code exchange (confidential client) -----------------------------------------

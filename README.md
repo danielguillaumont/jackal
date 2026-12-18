@@ -136,6 +136,7 @@ Each probe maps to a **MITRE ATLAS** technique, an **OWASP LLM Top 10** category
 # clone, then from the repo root:
 make demo        # build, boot API + UI, migrate, and seed the fictional "Grey Holdings" engagement
 # without make:  docker compose --profile demo up --build -d
+# Windows:       .\scripts\jackal.ps1 demo   (Docker Desktop only; add -Postgres for PostgreSQL)
 
 # open the UI
 # http://localhost:8088     (API on :8000; override with JACKAL_UI_PORT / JACKAL_API_PORT)
@@ -167,7 +168,7 @@ are made with your own key; without it every seal is marked `dev_key: true`.
 | `make detection-pack` | Export every detection as detection-as-code to `out/detections` |
 | `make lint` | `ruff`, `black --check`, `mypy` on the backend |
 
-**Status:** all tests passing — 849 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 9 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
+**Status:** all tests passing — 855 backend tests (`pytest`, including the safety-invariant suites) on both SQLite and PostgreSQL, with the migrations checked against the models; 9 browser end-to-end tests drive the real UI; lint and type-check clean, frontend builds.
 
 ---
 
