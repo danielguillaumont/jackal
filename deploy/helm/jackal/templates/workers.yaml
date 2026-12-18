@@ -70,3 +70,56 @@ spec:
               volumeMounts:
                 - { name: tmp, mountPath: /tmp }
 {{- end }}
+{{- if .Values.readiness.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}-readiness
+  labels:
+    {{- include "jackal.labels" . | nindent 4 }}
+    app.kubernetes.io/component: readiness
+spec:
+  schedule: {{ .Values.readiness.schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        metadata:
+          labels:
+            {{- include "jackal.labels" . | nindent 12 }}
+            app.kubernetes.io/component: readiness
+        spec:
+          restartPolicy: Never
+          {{- include "jackal.backendPod" . | nindent 10 }}
+          containers:
+            - name: readiness
+              image: {{ include "jackal.image" (dict "root" . "name" .Values.image.backend) }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              command:
+                - python
+                - /srv/scripts/test_fire.py
+                - --workspace
+                - {{ required "readiness.workspaceId is required" .Values.readiness.workspaceId | quote }}
+                - --days
+                - {{ .Values.readiness.days | quote }}
+                - --cloud
+                - {{ .Values.readiness.cloud | quote }}
+                - --upload
+                - {{ printf "http://%s-backend:8000" $name | quote }}
+                - --allow-http
+                - --engagement
+                - {{ required "readiness.engagementId is required" .Values.readiness.engagementId | quote }}
+                - --label
+                - scheduled
+                - --fail-on
+                - regressed
+              envFrom:
+                - secretRef:
+                    name: {{ required "readiness.existingSecret is required" .Values.readiness.existingSecret }}
+              resources: {{ toYaml .Values.readiness.resources | nindent 16 }}
+              securityContext: {{ toYaml .Values.containerSecurityContext | nindent 16 }}
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+{{- end }}

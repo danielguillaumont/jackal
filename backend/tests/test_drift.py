@@ -181,3 +181,38 @@ def test_the_debrief_reports_a_regression_with_a_remediation(
     assert finding["severity"] == "medium" and any("IPAddress" in e for e in finding["evidence"])
     assert any(finding["id"] in x["addresses"] for x in body["report"]["remediation"])
     assert title in body["markdown"]
+
+
+def test_a_regression_is_audited_for_the_siem(
+    client: TestClient, users: Users, world: World, session: Any
+) -> None:
+    """Audit streaming ships every audit event, so a regressed run alerts the client's SIEM."""
+    from sqlmodel import select
+
+    from app.models.audit import AuditEvent
+
+    eid = world.engagement_id
+
+    def regressions() -> list[AuditEvent]:
+        session.expire_all()
+        return list(
+            session.exec(
+                select(AuditEvent).where(
+                    AuditEvent.engagement_id == eid, AuditEvent.action == "testfire.regressed"
+                )
+            )
+        )
+
+    first = _post(client, users, eid, SIGNINS)["run"]["id"]
+    _post(client, users, eid, SIGNINS)
+    assert regressions() == []  # stable runs stay quiet
+    second = _post(client, users, eid, _without("ipAddress"))["run"]["id"]
+    events = regressions()
+    assert len(events) == 1
+    payload = events[0].payload_json
+    assert payload["run_id"] == second and payload["compared_to_run_id"] != first
+    assert {c["detection_id"] for c in payload["changes"]} >= {"det-password-spray"}
+    text = json.dumps(payload)
+    assert "@" not in text  # ids and verdicts only, no users
+    _post(client, users, eid, SIGNINS)  # recovered: no new alert
+    assert len(regressions()) == 1

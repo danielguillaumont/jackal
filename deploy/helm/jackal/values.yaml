@@ -56,6 +56,24 @@ disposal:
   schedule: "17 3 * * *"
   actorEmail: ""
 
+# Scheduled readiness (docs/TEST_FIRE.md): pulls the client's Log Analytics workspace, records a
+# Test Fire run in the engagement, and fails the Job when readiness regressed. The regression is
+# also an audit event, so the SIEM stream alerts on it. existingSecret holds JACKAL_API_TOKEN
+# (scopes testfire:write, testfire:read) and JACKAL_LA_TOKEN or AZURE_TENANT_ID,
+# AZURE_CLIENT_ID and AZURE_CLIENT_SECRET (an app with Log Analytics Reader). It does not get the
+# API's own secret.
+readiness:
+  enabled: false
+  schedule: "23 * * * *"
+  workspaceId: ""
+  engagementId: 0
+  days: 1
+  cloud: public
+  existingSecret: ""
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
 service:
   type: ClusterIP
   port: 80

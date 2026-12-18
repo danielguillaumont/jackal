@@ -984,9 +984,46 @@ def record_run(
             "firing": sorted(r.id for r in report.detections if r.fired_rows),
         },
     )
+    _audit_regression(session, actor, engagement_id, row)
     session.commit()
     session.refresh(row)
     return row
+
+
+def _audit_regression(session: Any, actor: Any, engagement_id: int, row: Any) -> None:
+    """A run that lost readiness writes its own audit event, so the client's SIEM (fed by audit
+    streaming) alerts on it the moment a scheduled Test Fire uploads. Ids and verdicts only."""
+    from app.core import audit
+    from app.modules.bianca import drift
+
+    report = drift.report(engagement_id, runs(session, engagement_id))
+    if report.status != "regressed" or report.latest_run_id != row.id:
+        return
+    audit.record(
+        session,
+        engagement_id=engagement_id,
+        actor_id=actor.id,
+        module="bianca",
+        action="testfire.regressed",
+        payload={
+            "run_id": row.id,
+            "compared_to_run_id": report.compared_to_run_id,
+            "changes": [
+                {
+                    "detection_id": c.detection_id,
+                    "kind": c.kind,
+                    "before": c.before,
+                    "after": c.after,
+                    "severity": c.severity,
+                    "newly_missing": c.newly_missing,
+                }
+                for c in report.changes
+                if c.kind in ("regressed", "dropped", "noisier")
+            ],
+            "volume_dropped": bool(report.volume and report.volume.dropped),
+            "summary": report.summary,
+        },
+    )
 
 
 def get_run(session: Any, engagement_id: int, run_id: int) -> Any:

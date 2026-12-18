@@ -22,6 +22,14 @@ Accepted: Microsoft Graph JSON (signIns, directoryAudits, riskDetections), Log A
 JSON, NDJSON or CSV, the Entra admin center sign-in CSV download, the Okta System Log
 (/api/v1/logs) and Google Workspace Admin SDK Reports (login, admin, user_accounts, token).
 
+Or pull straight from a Log Analytics workspace (Microsoft Sentinel) instead of files, for a
+scheduled check. Credentials come from the environment: a token in JACKAL_LA_TOKEN (for example
+`az account get-access-token --resource https://api.loganalytics.io --query accessToken -o tsv`),
+or an app with Log Analytics Reader via AZURE_TENANT_ID, AZURE_CLIENT_ID and AZURE_CLIENT_SECRET.
+Only the columns the detections read are pulled (see docs/TEST_FIRE.md):
+
+    python scripts/test_fire.py --workspace <workspace id> --days 7 --fail-on blind
+
 For a pull request or a CI job summary, add a Markdown report. It holds counts, readiness and
 missing fields only, never a user name or IP address from the logs, so it is safe to post:
 
@@ -44,6 +52,7 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 
+from app.connectors import log_analytics  # noqa: E402
 from app.modules.bianca import testfire  # noqa: E402
 
 MARK = {"ready": "READY   ", "degraded": "DEGRADED", "blind": "BLIND   "}
@@ -66,12 +75,43 @@ def _bundle(paths: list[Path]) -> bytes:
     return json.dumps({"exports": exports}).encode()
 
 
+def _pull(args: argparse.Namespace) -> bytes:
+    """Pull the workspace's identity tables with credentials from the environment."""
+    token = os.environ.get("JACKAL_LA_TOKEN", "")
+    if not token:
+        tenant, client, secret = (
+            os.environ.get(k, "")
+            for k in ("AZURE_TENANT_ID", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET")
+        )
+        if not (tenant and client and secret):
+            raise ValueError(
+                "--workspace needs JACKAL_LA_TOKEN, or AZURE_TENANT_ID, AZURE_CLIENT_ID and "
+                "AZURE_CLIENT_SECRET for an app with Log Analytics Reader"
+            )
+        token = log_analytics.client_credentials_token(tenant, client, secret, args.cloud)
+    pulled = log_analytics.pull(args.workspace, token, days=args.days, cloud=args.cloud)
+    counts = ", ".join(f"{t} {n}" for t, n in pulled.per_table.items())
+    print(f"pulled {len(pulled.rows)} events over {args.days} days: {counts}", file=sys.stderr)
+    for t in pulled.missing_tables:
+        print(f"  {t}: not in this workspace (its data connector isn't sending)", file=sys.stderr)
+    return log_analytics.to_export(pulled)
+
+
 def upload(
-    base_url: str, engagement: int, body: bytes, params: dict[str, str], token: str
+    base_url: str,
+    engagement: int,
+    body: bytes,
+    params: dict[str, str],
+    token: str,
+    allow_http: bool = False,
 ) -> dict[str, object]:
     """Record the run in Jackal: the server re-runs the detections on the same bytes."""
-    if not base_url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
-        raise ValueError("--upload must be https:// (or a loopback http:// address)")
+    if not base_url.startswith(("https://", "http://127.0.0.1", "http://localhost")) and not (
+        allow_http and base_url.startswith("http://")
+    ):
+        raise ValueError(
+            "--upload must be https:// (or loopback; --allow-http for an in-cluster service)"
+        )
     query = urllib.parse.urlencode({k: v for k, v in params.items() if v not in ("", None)})
     url = f"{base_url.rstrip('/')}/bianca/engagements/{engagement}/test-fire?{query}"
     req = urllib.request.Request(
@@ -189,7 +229,10 @@ def render_markdown(report: testfire.TestFireReport, drift: dict[str, object] | 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("files", nargs="+", type=Path, help="exported log files")
+    ap.add_argument("files", nargs="*", type=Path, help="exported log files")
+    ap.add_argument("--workspace", metavar="ID", help="pull from this Log Analytics workspace id")
+    ap.add_argument("--days", type=int, default=7, help="with --workspace: days to pull")
+    ap.add_argument("--cloud", choices=list(log_analytics.CLOUDS), default="public")
     ap.add_argument("--table", choices=list(testfire.LOG_TABLES), help="force the table")
     ap.add_argument("--baseline", action="store_true", help="the window is known clean")
     ap.add_argument("--spray-users", type=int, default=5)
@@ -209,6 +252,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engagement", type=int, help="engagement id for --upload")
     ap.add_argument("--label", default="", help="label for the recorded run")
     ap.add_argument(
+        "--allow-http",
+        action="store_true",
+        help="allow a plain http:// --upload URL; only for an in-cluster service address",
+    )
+    ap.add_argument(
         "--markdown",
         metavar="PATH",
         help="also append a Markdown report (no user names or IPs) to PATH, e.g. a PR comment "
@@ -216,6 +264,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     token = os.environ.get("JACKAL_API_TOKEN", "")
+    if bool(args.files) == bool(args.workspace):
+        print("test fire: give exported files or --workspace, not both", file=sys.stderr)
+        return 2
     if args.upload and (args.engagement is None or not token):
         print("test fire: --upload needs --engagement and JACKAL_API_TOKEN", file=sys.stderr)
         return 2
@@ -234,9 +285,9 @@ def main(argv: list[str] | None = None) -> int:
             hosting_asns=[int(x) for x in _csv(args.hosting_asns)],
             trusted_networks=_csv(args.trusted),
         )
-        body = _bundle(args.files)
+        body = _pull(args) if args.workspace else _bundle(args.files)
         report = testfire.run(body, table_hint=args.table, baseline=args.baseline, tuning=tuning)
-    except (testfire.TestFireError, ValueError, OSError) as exc:
+    except (testfire.TestFireError, log_analytics.LogAnalyticsError, ValueError, OSError) as exc:
         print(f"test fire: {exc}", file=sys.stderr)
         return 2
     print(report.model_dump_json(indent=2) if args.json else render(report))
@@ -254,7 +305,9 @@ def main(argv: list[str] | None = None) -> int:
             "trusted_networks": args.trusted,
         }
         try:
-            recorded = upload(args.upload, args.engagement, body, params, token)
+            recorded = upload(
+                args.upload, args.engagement, body, params, token, allow_http=args.allow_http
+            )
         except (RuntimeError, ValueError) as exc:
             print(f"test fire: {exc}", file=sys.stderr)
             return 3

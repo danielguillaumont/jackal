@@ -75,6 +75,9 @@ What the chart does:
   - One audit-stream Deployment runs. It is a single replica because delivery is ordered per
     sink.
   - A nightly disposal CronJob runs under the lead you name.
+  - An optional hourly readiness CronJob pulls the client's Log Analytics workspace and records
+    a Test Fire run. It fails, and audits the regression for the SIEM stream, when a detection
+    loses readiness ([guide](TEST_FIRE.md#scheduled-readiness-on-kubernetes)).
 - **Metrics.** An optional ServiceMonitor scrapes `/metrics` with `JACKAL_METRICS_TOKEN`.
 
 The API runs as two replicas by default, and you can run more. Everything they must agree on

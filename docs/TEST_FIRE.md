@@ -119,6 +119,52 @@ more than half in events per day. Add `--fail-on regressed` to the uploading job
 the week a log-pipeline change quietly removes a field a detection needs, even if no detection
 is fully blind yet.
 
+A run that regresses also writes a `testfire.regressed` audit event. It carries detection ids
+and verdicts only, no users or IPs. If the engagement streams its audit chain to the client's
+SIEM ([audit streaming](AUDIT_STREAMING.md)), the SOC gets an alert on the run that lost
+readiness, without anyone reading a CI log.
+
+### Pull straight from the workspace
+
+Exports are fine for one exercise. To check every hour, let the Test Fire query the Log Analytics
+workspace behind Sentinel itself:
+
+```bash
+JACKAL_LA_TOKEN=$(az account get-access-token --resource https://api.loganalytics.io \
+  --query accessToken -o tsv) \
+python scripts/test_fire.py --workspace <workspace id> --days 1 --fail-on blind
+```
+
+For an unattended job, use an app registration with the **Log Analytics Reader** role instead.
+Set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`, and add `--cloud usgov` or
+`--cloud china` for those clouds.
+
+- **What it pulls.** It queries `SigninLogs`, `AADNonInteractiveUserSignInLogs`, `AuditLogs` and
+  `AADUserRiskEvents` for the window. It keeps only the columns the detections, the readiness
+  checks and the evidence rows read. A test pins that this projection gives the same verdicts as
+  the full events.
+- **Missing tables.** A table the workspace has never received is reported as missing, and its
+  detections as blind. That is the finding, so the run doesn't fail on it.
+- **Where requests go.** The credentials are sent only to that cloud's Log Analytics API and
+  token endpoint. They stay in the job: Jackal's server never holds Azure credentials.
+
+### Scheduled readiness on Kubernetes
+
+The Helm chart can run the pull as a CronJob that uploads each run and fails when readiness
+regresses:
+
+```yaml
+readiness:
+  enabled: true
+  schedule: "23 * * * *"
+  workspaceId: <workspace id>
+  engagementId: 3
+  existingSecret: jackal-readiness
+```
+
+The `jackal-readiness` Secret holds `JACKAL_API_TOKEN` (scopes `testfire:write`, `testfire:read`)
+and the Azure credentials above. The job gets only that Secret, not the API's.
+
 ## 5. Ship the detections
 
 `python scripts/export_sigma.py out/detections` (or **Download the detection pack** in Bianca)

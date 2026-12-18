@@ -13,6 +13,13 @@ parameter or field there is a major version.
   template (`deploy/sentinel/`, also in the detection pack), with entity mapping, incident
   grouping and ATT&CK tactics. They deploy with `az deployment group create` or a Deploy to
   Azure button. CI checks them with arm-ttk and the Kusto KQL parser ([docs/SENTINEL.md](docs/SENTINEL.md)).
+- **Live Test Fire.** `scripts/test_fire.py --workspace <id>` queries a Log Analytics workspace
+  directly, with a token or an app with Log Analytics Reader. It pulls only the columns the
+  detections read, from Azure's own hosts only, and reports a table the workspace never received
+  as blind.
+- **Scheduled readiness.** An optional Helm CronJob runs the live Test Fire hourly, records each
+  run in the engagement and fails when readiness regresses. A regressed run writes a
+  `testfire.regressed` audit event, so audit streaming alerts the client's SIEM.
 
 - **Windows without make.** `scripts/jackal.ps1` runs the demo with Docker Desktop alone
   (`demo`, `demo -Postgres`, `status`, `seed`, `logs`, `down`, `reset`) and waits until the API

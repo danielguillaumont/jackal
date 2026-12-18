@@ -76,4 +76,6 @@ chart-check:  ## Lint the Helm chart and validate every rendered manifest (needs
 	helm lint deploy/helm/jackal --strict --set disposal.enabled=true --set disposal.actorEmail=lead@example.com
 	helm template ci deploy/helm/jackal --set disposal.enabled=true --set disposal.actorEmail=lead@example.com \
 		--set ingress.enabled=true --set metrics.serviceMonitor.enabled=true \
+		--set readiness.enabled=true --set readiness.workspaceId=00000000-0000-0000-0000-000000000000 \
+		--set readiness.engagementId=1 --set readiness.existingSecret=jackal-readiness \
 		| kubeconform -strict -summary -skip ServiceMonitor
