@@ -86,7 +86,7 @@ jobs:
           name: sbom-${{ matrix.component }}
           path: jackal-${{ matrix.component }}-${{ env.VERSION }}.spdx.json
       - name: Build provenance attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
